@@ -64,6 +64,7 @@ body {
 }
 [hidden] { display: none !important; }
 .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 22px; }
+.wrap > .wrap { width: 100%; }   /* binder panels use the full page width instead of shrinking to their content */
 a { color: var(--you); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -230,6 +231,29 @@ body:not(.values) .price, body:not(.values) .scale { display: none; }
 .tile.unowned .art img { filter: grayscale(1) brightness(.55) contrast(.9); }
 .tile.unowned .tn, .tile.unowned .sub { opacity: .6; }
 
+/* Foil: holographic text, the Foil Binder tab, the trade-board foil group, and the sheen used when foil art is missing */
+:root { --holo: linear-gradient(100deg, #f6d97a 0%, #f3a6c8 22%, #b7a8ff 40%, #9fd8f5 58%, #b9f5c8 76%, #f6d97a 100%); }
+.holo-t { background: var(--holo); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 7s linear infinite; }
+@keyframes holo { to { background-position: -220% 0; } }
+.tabs .foil-tab { position: relative; border-radius: 9px 9px 0 0; }
+.tabs .foil-tab:hover { background: linear-gradient(180deg, rgba(243,166,200,.08), rgba(159,216,245,.06)); }
+.tabs .foil-tab[aria-selected="true"] { border-bottom-color: transparent; background: linear-gradient(180deg, rgba(243,166,200,.10), rgba(159,216,245,.05)); }
+.tabs .foil-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--holo); }
+.foilgroup { padding: 10px; margin: 0 -4px; border-radius: 12px; border: 1px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, linear-gradient(100deg, rgba(246,217,122,.45), rgba(243,166,200,.45), rgba(159,216,245,.45), rgba(185,245,200,.45)) border-box; }
+.fxrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 4px; }
+.fxrow .vswitch { font-size: 12px; }
+.fxrow .vswitch .track { width: 28px; height: 16px; }
+.fxrow .vswitch .track::after { width: 12px; height: 12px; }
+.fxrow .vswitch[aria-checked="true"] .track { background: #c9a8ff; }
+.fxrow .vswitch[aria-checked="true"] .track::after { transform: translateX(12px); }
+.fxnote { font-size: 12px; color: var(--muted); }
+.tile .art.shimmer::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: .55;
+  background: linear-gradient(115deg, transparent 10%, #f3a6c8 30%, #9fd8f5 48%, #b9f5c8 62%, transparent 85%); }
+.tile.unowned .art.shimmer::after { opacity: .2; filter: grayscale(1); }
+.foil-sum { gap: 0; }
+.foil-sum h4 .rng { font-family: var(--body); }
+
 footer { color: var(--muted); font-size: 12px; display: grid; gap: 4px; }
 
 @media (max-width: 820px) {
@@ -256,6 +280,8 @@ footer { color: var(--muted); font-size: 12px; display: grid; gap: 4px; }
   .tray-toggle #trayMini { font-family: var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tray:not(.open) .scale-row, .tray:not(.open) .verdict, .tray:not(.open) .pnote, .tray:not(.open) .tray-offer { display: none; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .tabs { gap: 0; }
+  .tabs button { padding: 10px 9px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 360px) {
@@ -308,6 +334,7 @@ footer { color: var(--muted); font-size: 12px; display: grid; gap: 4px; }
   <div class="tabs" role="tablist" id="tabs" hidden>
     <button role="tab" id="tab-trade" aria-selected="true" aria-controls="trade">Trade board</button>
     <button role="tab" id="tab-binder" aria-selected="false" aria-controls="binder">Binders</button>
+    <button role="tab" id="tab-foil" class="foil-tab" aria-selected="false" aria-controls="foil"><span class="holo-t">✦ Foil Binder</span></button>
   </div>
 
   <section id="trade" role="tabpanel" aria-labelledby="tab-trade" hidden>
@@ -320,6 +347,12 @@ footer { color: var(--muted); font-size: 12px; display: grid; gap: 4px; }
   <section id="binder" role="tabpanel" aria-labelledby="tab-binder" class="wrap" style="gap:18px">
     <div class="filters" id="filters"></div>
     <div id="tribes" class="wrap" style="gap:26px"></div>
+  </section>
+
+  <section id="foil" role="tabpanel" aria-labelledby="tab-foil" class="wrap" style="gap:18px" hidden>
+    <article class="set foil-sum" id="foilSummary"></article>
+    <div class="filters" id="foilFilters"></div>
+    <div id="foilTribes" class="wrap" style="gap:26px"></div>
   </section>
 
   <div class="tray" id="tray" hidden>
@@ -364,7 +397,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const poss = n => n + (/s$/i.test(n) ? "'" : "'s");
 const sol = v => v == null ? "—" : v.toFixed(v < 1 ? 4 : 2) + " SOL";
 
-const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false };
+const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false, foilExtra: false, foilFilter: "all" };
 const prices = new Map();   // "num|finish" -> number | null
 const pending = new Map();
 // Floor-price snapshot published next to this page every 30 minutes by a GitHub Actions workflow.
@@ -425,7 +458,7 @@ async function loadWallet(addr, label) {
     next = j.next; page++;
     setStatus(`Reading ${poss(label)} binder… ${items.length} cards`);
   } while (next && page < 60);
-  const inv = { addr, cards: new Map(), total: items.length, images: new Map() };
+  const inv = { addr, cards: new Map(), total: items.length, images: new Map(), fimages: new Map() };
   for (const n of items) {
     const t = Object.fromEntries((n.traits || []).map(a => [a.trait_type, a.value]));
     const num = parseInt(t["Card Number"], 10);
@@ -435,6 +468,7 @@ async function loadWallet(addr, label) {
     const slot = inv.cards.get(num); slot[f] = (slot[f] || 0) + 1;
     const img = n.display_image_url || n.image_url;
     if (img && (!inv.images.has(num) || f === "Base")) inv.images.set(num, img);
+    if (img && !inv.fimages.has(num + "|" + f)) inv.fimages.set(num + "|" + f, img);   // this wallet's own art for each finish
   }
   return inv;
 }
@@ -485,17 +519,27 @@ function spares(inv) {
   const out = [];
   for (const [num, fins] of inv.cards) {
     const sp = spareOf(fins);
-    for (const [f, n] of Object.entries(sp)) if (n > 0) out.push({ num, finish: f, spare: n, fins });
+    for (const [f, n] of Object.entries(sp)) if (n > 0) out.push({ num, finish: f, spare: n, fins, img: inv.fimages && inv.fimages.get(num + "|" + f) });
   }
   return out.sort((a, b) => a.num - b.num || FINISH_ORDER(a.finish) - FINISH_ORDER(b.finish));
 }
-// Spare rules: a Foil, Serialized or Cracked Ice copy is spare only when the wallet has more than one of that finish.
-// Base copies are all spare when the wallet also holds the card in a rarer finish; otherwise one Base is kept.
+// Spare rule, per finish: one copy of each finish is kept, so collectors can build a Base binder and a foil binder
+// separately. 3 Base + 1 Foil = 2 spare Base; 1 Base + 1 Foil = no spares; 2 Foil = 1 spare Foil.
 function spareOf(fins) {
-  const rarer = Object.keys(fins).some(f => f !== "Base"), out = {};
-  for (const [f, n] of Object.entries(fins)) out[f] = f === "Base" ? n - (rarer ? 0 : 1) : n - 1;
+  const out = {};
+  for (const [f, n] of Object.entries(fins)) out[f] = n - 1;
   return out;
 }
+// Premium = any finish above Base (Foil, Serialized, Cracked Ice 1/1). The Foil Binder counts a card as collected
+// when the wallet holds it in any premium finish.
+const isPremium = f => f !== "Base";
+function premiumOf(inv, num) {
+  const f = inv && inv.cards.get(num); if (!f) return null;
+  const p = Object.entries(f).filter(([k, n]) => isPremium(k) && n > 0);
+  return p.length ? Object.fromEntries(p) : null;
+}
+const ownsFoil = (inv, num) => !!premiumOf(inv, num);
+function hasSpareFoil(inv, num) { const p = premiumOf(inv, num); return !!p && Object.values(p).some(n => n > 1); }
 function finishList(fins) {
   return Object.entries(fins).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0]))
     .filter(([, n]) => n > 0).map(([f, n]) => `${n} ${finishLabel(f)}`).join(", ");
@@ -510,16 +554,26 @@ function counts(inv) {
 }
 // Base-finish art for all 120 cards (one verified copy of each card on OpenSea), so every tile has art
 // even when neither wallet owns the card or before a comparison is run. Format: mint:file, in card order.
-const ART = "6WisnXGa9Pe3XwQMjKhfzNk3ukg3Txfj6ZaXDYcgdtTJ:65d24191081315fe75c399671a7e9850,4uX6EsnrfX7Vjvr8Tr6yfRkXNDv3mYgorW46MwEjTkcn:95ac5e2d0b341d1c0c1d6948629f24e0,9Vy2ftRtFdiKGaG3Kxn4az8eTaG1DGGa6zEJLMKHdX8T:e6961aaf10a8fcc684e02f0f9a96e314,8QJptm77thtW9zGCczW8HwoN13rgKx38YgMU9Lnb8F9L:aa9a16ee4258b4ad1d4ef3bfcc65ff6a,FSq7QoBdJ8jnrTGSMayLVrFpWo1utqAXDWuGnTbu7wx4:50b5e7e3acf9b9376a00b6e889bfbaa8,FmPAoqiFVssYypLZSs1nqb5RnUas2TFbVXwoq8jKGtHG:3546e14f2fe1e2c0c0b726d6db213d5e,7U3KkNAREY8sVn9MrpQprWsWpzjnyhWkA6iLWrc5JM6d:cf11d23895d9f54355a498ca08841b1b,Eckx3H5FRWFZFCBJarupYPFKuTcBv4rjZWWJBNAr7Qe3:5d86664fc8c3c9be5f70285b6c688d95,ENocKW7Z6MXGP1Q4gCgUC2UxEkmt2RDy9KE87XHARHUg:11ef43fb9731f422e948df06b4ee7798,BbYsSAAwcfLanVoMjZUn4SsgJAjrDCPBq6nFFVY7h5p4:0a6aa977e44bdf5af4cbc00f00b1d959,6bn8r6sk89Z6idMwwzewC9aR7JyupYWYAcFQQrBSSy5e:8bdc2cbc7f859eb059dcd39c62d82155,2vTeX2NgaXABNLrTTonDX4potbHdTxic3Jn9FAVedv9r:4c5e85c176af2ab8e8fa2dac07da0240,DXorjuThf3rjJoSUatBBqsmmvhyXThJV3FcP2e4ukEJz:624e6e8c29f35b318a88bf29fa00a6af,3n7gk4oKHMm93sJwRgLniuanyX9oN9cdVs9YrwNirgaD:9a29e10d826fde5e93518f0c186f4ee2,5vrWmnxNLp1mEc4bWfvZ8uK4wcZUHmne1CVF9M8eGJRY:8bcfe452cc739afc669fb35cbba57d87,7N7FJqGy9ush6SRES7ic2vaYEkp4nKiFgSmWtVogn8qU:7875534c6a7a9f65c98396cacb867eec,CCKPFPD5H8gKKg6a2yqjMyJBqQ6N8TQgYg2tLwhJETRD:5bf1719edc5e4b8b0395187b9d048e96,EN7kJxube8eEThQ8rvEz7zuCn2QVUPd4KTnqLgRtjeJZ:2fa4dc3c0a31b4c085095e5b047a83bb,9aHbBgxaRQ6Y1MKzKympcwsGwdZf8EPnENa4kM6rDG7o:00c7c32b76107418b207ab5c80a9ed0c,8NtoZuR8RvrJokKLjraynWmBQh7xEXBggCiuy3VH1NzT:29cb2c852920c09a32a2cc90999a47a9,Fx5FixuixFnUhPSAdybj99EL6Jei5EjBfQgNaMhZrcQQ:8394923e0ea74bc6e2b074bbce3cef9f,tGtBe3M4icLZmpWStWQeqhPEfwpctq8y288W3TYRzcP:d1424c92c029281e9de0f74492f3c365,24o9FZpcGKGU11AcwbaCHxzc9BhoQ3PHwUyXP4aE2gtq:60b3b36b6dd1138e2b4d3ee1b87bb736,CrcAkUB21pPodkEAL9xUzutFvyerT5BsVRFLCvZa951H:53dddd4bdeb18a609cee7c1c111f2402,6iDCYxK1FGzfLYAxskHtrNVuj7hBDM8MNYGticRD8UEk:9ecfb544afc3dbbbf636d8abf2b132c5,9pG34adzkQ4vG3o5dDA9mWPcxXQ8eD5hoJnVcMJckNzw:622409e95e4550dadd5e9c66509d9544,2wzxbV6JVzV6JM3qMn1ypPqUUi49F1HSSeiiKDRS13Hp:1f452917de58fe6886032cc494df2110,5LEGHa977yBK1g641f63WGM9MDG3UkzZcxJ8XCsTqEiu:8345d5548cc368adbbe835c99f72bce5,5voVe7WMfTt1gvqrXYxmi3yn6NwXdVto1tysUxuxheEs:ff72e76b0019fe3c264aabfac8ec4a07,2AkBne9omXkkp4RxGQ1mrrvC8vzNXP3CdHXrYRPHE6QJ:d12f8669f1168c32cb88174b357de89b,FDT9yp368B2hQZvrZ4WHDjs2nfExgKxFf3UZ5bhE58fj:1437d6f5f60b9522e12a7694aae79a04,EYQSdHif3JHtfacZo7miG9b7YhDKP3cfHg961uDJBmu7:da636a9536104e9de0e62cd7cacea4a7,5bnqHNUBjfhGvaTeDDtRwRiEi2LzrMedJN8ymMk2Wip5:48aeafd34b6e2d3b5c8dcf75fddd934a,GmXnBRyxxSAq4FKEMmDRdUpdGEGBoXJjji5STpYpF4Pg:7cec825c7f1384e0a9fb2e222a8b9e68,HHkSCPHQDERKDv4MZhUwqxLsWGdPGtf1NxGzDAoRcbYh:9cfb83fdc73dc8c8bd427904cff2d963,DL7SAAiFbAZVTpLe1QLWTRtqaFD8axz1QXPNEH7iiNi:38c26227058f6c3fe88e1ac423ff3003,8YSAsqbtpHtBKbfQDMLiwXe5LoYUagE7h1bKrULp2Avu:3cd07970ca2bca931d9680b36323901b,AxtXejtihfxQM4Fqg8ihjrk8cjG85kwx2VdtRxsQXRSg:b56b7652df4856c27e5854b9a208ee54,H29JA3JHSGeS9gSsbfymqLGyqfpwjBvAj2u7vVvH2nfW:592a07479de8ede621f3e9234050fa50,AhNBdSAu7FLS1KhMAftSzAPXwHnV6uC1YqKUeK8kkPLX:e814944d28150ec8492b0976d0cbc7a2,5iZmwCSgBM5mjjgfdN1E2QqiWPa3urAmxmn3ZSpaN8L8:93bc6431422044c8cdea7facbb993894,J8Rh9fFmG3xYVgysqYMzN1RGKNFQP2bN9ANMJgUuhRNq:da8ce6d8821dd374c080445d63fb8aa4,FY8y6f83dJqHwqoKoNAG6RP55hJpWiFKaDQYjQ1ru4e5:f0b7b1ec8c22c449ef56dbb31dc21fd1,3AiCsyydzSor3TTmRmghcbLhDeu1iCnRrK1HUtQub9AC:fcfe79ab1cceac4024aeceabcf054ec0,EnPwCEKbmXW9LeB6adjXZz5GXyFuVxU49N5AEQsee5ov:c34ad51cf0bfc71df76e117705bf3449,Da9471TFwNi6AW6vEhGyGU8wiBbvyazk1Miff29VZL2X:246d08f7972de2658267f4da75d8feb5,AjUWN1k9UgoApfrppr11j9KZ3NYjm3ajvgY2nnyoPF7V:16f2024d7db95a51f49e15181a92f7e3,Dndi7dfNbaPMGcuY5wYJdMdAtdGnJ3iD8EaiziX42dLx:4450ab5fea57a9caf4b0aa580b85fc79,E8kuJ9rarRJsFPDCFfXcRR1EvL5brscmWRuoY3uhRtmW:77b277c44f26cd2ed2e54d64cc37a602,E3sFXVqeBBzEYqjwH38KdpQJ2RHykEnvv9XjJ7wHCtEU:378cc56d9f72e90a11ae295785a06b4f,4BQ66uE1EYuTke3K1ZZpwa1pX6JikihTJ5ZSQSNuWh59:19b9e825f781381e07b4b28e353d426e,74VdTbihuRP5HZ3wW5PAmzWCbq56U6EetEQeAivzUJ3w:08bd7ce826fc1d6129b7b1fe11c0d77d,4nrbJjXiXkieAz2tVnRJZtqnbEVzUeRBNmYCywrm6y4h:0d9b3328931b90976db32032d2037ca3,3j9LG6AzAs5rsr6hsyb31E2DWVgGjUorKxWoT694Eevn:cecace8a6589db3af5192ab21e3a1779,FayMSy3tCRbPJFCpZZxKVMQj6daKszaDyJxxC6uKiNj3:e869052ce799794b582e2029723703e3,2yTdNDYFE5wsjtjvuRQY9bumySvVsXjXjqkf1KBaogqv:5584c556421a48cb78652831e2f7e092,HbvQTTr8PhHFQopzXiKqMMeZE2Tic1ehDkDGpEP8ZcXD:e1b36ae0b995156dfa1a83803e9c872b,4b9U272uVSma3TZ9jvE52m6vLu3gQBARjz84MoXjbAia:1efeb0a7331fbb4142d85d50f9f7b9e9,JAhxXB7zKesvCxff1CADDo8EVnn34gVzTMtfvTtgVXX:4790a3ca5377ea7171ed5a48adbbfe29,CRkMkARKy22tPxM6y5GyXagxzwtcUvHR4ZEmxiUaV3k7:898ab6a666e96a629f5dc618ddd32520,CPrMqy1YuheSv7ykJgHCZB9TZfGtU7zr56ofcArKB7Q3:db925d0c6a61c6a600a9625392c29c45,ALwmmi67R7PFo66TiYiZGDNVPZoLxaR3UMP67dZiH2ie:c4d0e6611201886088d29d92999d5171,Av4jHbKKohRAHA83SPvgARGghcNPj8HJhxcjREoUN9vb:230bea5e1e72de9a535f6eebefcbe312,Enofm8uAePmkDsA87xnfL6tvMPAQAJite2kjeguDCWZ5:c462af8302c7dbbef78059571e0bec9e,HMaoH2JZHLJCvphRckKWuKYDfXsE5DYLnB2qUvJrhPVW:6a2efcb67b850963efbc157250591ca7,EcpznFqUJQzrZvY3wpTmgpVhw4fVw4BTjkZV1QUTNJmk:e0da61e937daf9d0e4a439deb08b4caa,49jw7Muhvq8eWcbUVmMw2S6VW3r4dWRH2KCtjHidALqk:43f082dcbfcd43f67e7eca5d9f9ff717,FRfszcC3jjpMVbD1M4v34xsR1GpQPkV8jdCHWvkyDKNR:00239ff4714cc2886e9cb83d33fd720b,2mKn8e8traC14CjDGgZjQjNNNHTak58AcFua1wNAswcg:fe2285fb5ed8712bdf8d4098b2c12a7f,B93NhfqHwFwPnRuDpPfxLjRKYVzRqLVcThZMPdP2QjWW:fed582de75c6e83aaa458ec303d30a9e,3mTHwkd2FiKzsBAk2WGuAGoNVp3k3tmxMEvVBCgr4iS1:92e946993ab9b7123b7da5948d3467ac,Ctt3muMBUJd74AukMdKqxDopQUwJyFozHHUTsVLu4cg6:37315c6532c1adb5654dffe771f60413,Fn2ufAEv8SDXqbcn7DfGFTAYPn8d2u34YyvbeGxBeAHn:9b485e1f1342695df1e7c4549114b3ab,8nL9LxbiqHKTifpL44AReFXPXrTUq2rxRHTZhwgeBGwi:bbde1257946f185570a1a3c6db57e487,7FBnvFueWNcrrwi1dLbmwEq5AGLU4V2YEWx9nDACSwkQ:f1b2516faef986ee6a23ce23447215b5,CtSrDi9bzVEdBU6gtzYEyTYWJArC7ouNFE1qHS4e9zVz:d4b4844fbb38a4fe36adea63fab3fcd5,5DMdtG8gqBetAByTmXrZdydRjpKr5zuGN4YfvNxoqDCQ:654bdbbfbeb209d895901d26a94e7312,JEYGeiLeRq97J7oRKmqdd71eQbnrYd414XLGMuSud3q:510902ab233db7e2b4b3ccf2923f598b,9B7486jMWwrqtJv8iGhjcPt4CqsnnvXLjVAkAkS7bG3i:1bc4bd3bea908b9dedcccffa31915e15,DNj1oRkWMbxeojQBGLbYUQQn9hRyJHcNmQCXieCGiR65:49ee3f33cd2c10dd730f899ec1383663,3krFmPHwm2ekewQE8u711Uv2oNuo9SJztgQDvpbkxS6p:c76bf0ccb0019571d2aebce239d616ef,7wbx5JZRtBKCoqUTFNicfzEodECaKqdQoaqyV3vPTBZX:3ef988df500f6e19c1fd7a8f8d238f2c,3XeAVtTXkgoe2hwSRnz9KeT4RLPVVsHoDk55sxz2dDmJ:ffa36ca522e39743383ea8a0b1a4aa16,7wSvNVuBmRiJ2LHn7JxnwH6h1kZbNz91xyirnXBf6SQ2:f0444a8fedae14a8fcd5f6b96d5566ff,Av9Q1dBdeVsgroWZLaSNmyugQcY7vmxCAZmzi44UvmZZ:02a41e6c0cc013f32afbf6e6b9cbf4e3,HWwajnb3tKFc4WEQAu5nXbha66JeL5dCRCcasXANip3d:c926d0171a0f5973a8c474c723f3d2c6,FM5wNMbatw7Vxp8UoYJQjXpGZWWGLjxNWYvjGmAwqMuK:f72d7ca29c20d471a5fabec299767ccb,3gig4DgXe9tt8QqwwGRsPt9jmgrU5Ls5sJduXMoRDP7S:48df67aef1d744dd45d22220d513fe29,BkYpa3ZfSTXAmL8bNy2EcZmzQpXfGhpRXW68rSXLbgk5:84dc11ad9bda9ea44a8e1920ed095539,9jeNNPX25HqeupJNeeTDTCZ5AbYhss2zS3F9BY5UPjxF:279d6195a0a78bcfd99c3ca5b3f8393e,5h3Xk5PFdfMXdvJeyAx48St2xdCG1xJAXwXBWV28g5Rr:0c3aeb050fb7e331b6aeb8f65a47825e,BwkDH99S7H932BAgD4aKYqH3KrwkqUAYuhWpPEgwk1xc:b07e49622754c0aa7636a832fb73c280,B2C8zmFZcBeRcY6WK3NVfWL8qorPwPhNLxS13uwAcFxw:f77e4fbcea58df26e445b3121011606b,CvnVBProe6aHP61TZRPy2M7SZ2vzdkr2mCY6HnjeRjM4:db14adec201502676a9159d484680a03,7feSYmkGtsKeMbroGtyMixwXSNTuB6Bv3QWfKDxP997R:a0d41f88a1a26e238bbb64aaa19112f5,CwecS9eANvBNoo1TNz2XxQNLgjJ83qQWzwrjQmDNjCbs:d785658fafee51a51884db789674b674,ogQQTrU1DinsAWRa2VYZqpMtjCzgcUgBcGk2XzgRzT9:9e90b211d4631c763672a8ee664ccc3f,8nyjb1WgcR8cNrTMHLR7iyKyQ6BSqr1fpT7RNiMBFgAx:af78a841328f2bef04d6135ca791950f,9F28ubKZCb12x3eAkeX2vRvi2bnjZ5bJVgAggYHrqj5X:5fdedabb36f14ac1e28cc06d3b38ac34,9rAuc38zRu6ysMZfndbBwUwvUMa62ssGJhp1uP4xowmd:750aba9336952db40731776b8db83237,9M9423N9iRiar7cajpWQLnQ7xjZUSFnhmdpejesgTmoa:66781d4a396b5dedb63e59fad64b12b8,9ku6ExUD596cjGuK1Y6gMHc44jFsABtLPnUd7foQ3cJz:a94aed04d50ff84f44570836528d839d,8UR48PvoLVRuSviTbUvpG6fL5gDqdrS9rf7U6zyNBhv7:e98cab68f8273c90163b9715bdccc1fd,3mHXqUAVxHbhmQvPiSTebGXLVfLb3Gt4utGVhKzZjCmc:bcb0cc248cc83e5781ff06db8dd052cc,9XnW3WQNu7y4enyYfyBQVvJEptBbJHToQJ64zvTeF5vf:823654064978b91cac004257d3e6c20c,GtFDVpyc27fNmkpEN9siLHX36Yfcx8QqPKXLWEwLzbn4:9bca4ab8a4b6474edf522aa6d24ccc0f,9ejYQ4waa2YH2shxswv2F8GTxBPBMpZyLLC8Nm8qxnc:d48ed86c08609c637f6b6b2bfb51da32,61ThGoyhPmf3jG5tqbSRi2QWtpgveHMPs7kvoJG65Xjp:9152e530eb9da7f8563d4b8e8f7ea536,8V9ZwCjkg31MkWpnD3J6cFBRmbmwZvNic6XvJRbqasrA:e3e373df9ceb821533cc7c46707d172f,7XEjyetQ7ZRwkziFBwhcJ1z6V3xN6d6sDzm2vKYGyaGe:e9e052f4ca16e1df8917a01da8b4ea73,DYk1wfRmwCC2dTax29Cpb9b4LfRMz7ECACFF81UEfJjQ:7cf70944936514153bffdb482056ca63,AX78Q1cCTNuuM4g4nQ4STde7d4a9q2ouinCmiqmGRb47:d34e770ddb5c8b2bd60f1deffa639597,8hXWQZypvJtAZitXQ9YFFZmFqdcTiFHEEvLM4nf3Pkge:1899dc1e65c84c4ca8b6a4fce14f5c8a,9kwp6Pp4S49qLQDd494U9JaQ3BXk2WSQGgyo3Duaw439:1f8e4bdf6f37f2e17ebf31644203013b,H83MwcvAMpp2GYjPC379GeWWoFMAwd5ETpq4TeeXFKQh:64752b64dc46856efe8a1a107afcfe5f,Hfov6CePsdzsVJLwNnG7TnHU6mpCsi3rbGbiXWpxQyQj:76b891fece23a20b0c801711d067584a,3dNeZos1qKcD8cg9BQEszVqBWVX8uhKAoaJsS4PHV5ri:9febc3368ddfb5ac3311f31e5851bc25,BniVNHuom7xJ53hBjYtH5UL1XTNKYnD6KgsdU4fbb5rN:c42cd11f1a31df8be7aba0abfd9ceb4a,6tnW1ZLiuGPDWcWrwfFGeuM87TN6XYCScwURhBYDcXQG:8cee13d175fb521a4961688016f6f516,ChvXkKjRUvX5M8ZG22ybyUbvTtwG2TpF2PGeEK52R3LB:2d81384c021274b00f05c277c6717689".split(",").map(r => { const [m, f] = r.split(":"); return `https://i2c.seadn.io/solana/${m}/${f.slice(2)}/${f}.png`; });
+const ART = "6WisnXGa9Pe3XwQMjKhfzNk3ukg3Txfj6ZaXDYcgdtTJ:65d24191081315fe75c399671a7e9850,4uX6EsnrfX7Vjvr8Tr6yfRkXNDv3mYgorW46MwEjTkcn:95ac5e2d0b341d1c0c1d6948629f24e0,9Vy2ftRtFdiKGaG3Kxn4az8eTaG1DGGa6zEJLMKHdX8T:e6961aaf10a8fcc684e02f0f9a96e314,8QJptm77thtW9zGCczW8HwoN13rgKx38YgMU9Lnb8F9L:aa9a16ee4258b4ad1d4ef3bfcc65ff6a,FSq7QoBdJ8jnrTGSMayLVrFpWo1utqAXDWuGnTbu7wx4:50b5e7e3acf9b9376a00b6e889bfbaa8,FmPAoqiFVssYypLZSs1nqb5RnUas2TFbVXwoq8jKGtHG:3546e14f2fe1e2c0c0b726d6db213d5e,7U3KkNAREY8sVn9MrpQprWsWpzjnyhWkA6iLWrc5JM6d:cf11d23895d9f54355a498ca08841b1b,Eckx3H5FRWFZFCBJarupYPFKuTcBv4rjZWWJBNAr7Qe3:5d86664fc8c3c9be5f70285b6c688d95,ENocKW7Z6MXGP1Q4gCgUC2UxEkmt2RDy9KE87XHARHUg:11ef43fb9731f422e948df06b4ee7798,BbYsSAAwcfLanVoMjZUn4SsgJAjrDCPBq6nFFVY7h5p4:0a6aa977e44bdf5af4cbc00f00b1d959,6bn8r6sk89Z6idMwwzewC9aR7JyupYWYAcFQQrBSSy5e:8bdc2cbc7f859eb059dcd39c62d82155,2vTeX2NgaXABNLrTTonDX4potbHdTxic3Jn9FAVedv9r:4c5e85c176af2ab8e8fa2dac07da0240,DXorjuThf3rjJoSUatBBqsmmvhyXThJV3FcP2e4ukEJz:624e6e8c29f35b318a88bf29fa00a6af,3n7gk4oKHMm93sJwRgLniuanyX9oN9cdVs9YrwNirgaD:9a29e10d826fde5e93518f0c186f4ee2,5vrWmnxNLp1mEc4bWfvZ8uK4wcZUHmne1CVF9M8eGJRY:8bcfe452cc739afc669fb35cbba57d87,7N7FJqGy9ush6SRES7ic2vaYEkp4nKiFgSmWtVogn8qU:7875534c6a7a9f65c98396cacb867eec,CCKPFPD5H8gKKg6a2yqjMyJBqQ6N8TQgYg2tLwhJETRD:5bf1719edc5e4b8b0395187b9d048e96,EN7kJxube8eEThQ8rvEz7zuCn2QVUPd4KTnqLgRtjeJZ:2fa4dc3c0a31b4c085095e5b047a83bb,9aHbBgxaRQ6Y1MKzKympcwsGwdZf8EPnENa4kM6rDG7o:00c7c32b76107418b207ab5c80a9ed0c,8NtoZuR8RvrJokKLjraynWmBQh7xEXBggCiuy3VH1NzT:29cb2c852920c09a32a2cc90999a47a9,Fx5FixuixFnUhPSAdybj99EL6Jei5EjBfQgNaMhZrcQQ:8394923e0ea74bc6e2b074bbce3cef9f,tGtBe3M4icLZmpWStWQeqhPEfwpctq8y288W3TYRzcP:d1424c92c029281e9de0f74492f3c365,24o9FZpcGKGU11AcwbaCHxzc9BhoQ3PHwUyXP4aE2gtq:60b3b36b6dd1138e2b4d3ee1b87bb736,CrcAkUB21pPodkEAL9xUzutFvyerT5BsVRFLCvZa951H:53dddd4bdeb18a609cee7c1c111f2402,6iDCYxK1FGzfLYAxskHtrNVuj7hBDM8MNYGticRD8UEk:9ecfb544afc3dbbbf636d8abf2b132c5,9pG34adzkQ4vG3o5dDA9mWPcxXQ8eD5hoJnVcMJckNzw:622409e95e4550dadd5e9c66509d9544,2wzxbV6JVzV6JM3qMn1ypPqUUi49F1HSSeiiKDRS13Hp:1f452917de58fe6886032cc494df2110,5LEGHa977yBK1g641f63WGM9MDG3UkzZcxJ8XCsTqEiu:8345d5548cc368adbbe835c99f72bce5,5voVe7WMfTt1gvqrXYxmi3yn6NwXdVto1tysUxuxheEs:ff72e76b0019fe3c264aabfac8ec4a07,2AkBne9omXkkp4RxGQ1mrrvC8vzNXP3CdHXrYRPHE6QJ:d12f8669f1168c32cb88174b357de89b,FDT9yp368B2hQZvrZ4WHDjs2nfExgKxFf3UZ5bhE58fj:1437d6f5f60b9522e12a7694aae79a04,EYQSdHif3JHtfacZo7miG9b7YhDKP3cfHg961uDJBmu7:da636a9536104e9de0e62cd7cacea4a7,5bnqHNUBjfhGvaTeDDtRwRiEi2LzrMedJN8ymMk2Wip5:48aeafd34b6e2d3b5c8dcf75fddd934a,GmXnBRyxxSAq4FKEMmDRdUpdGEGBoXJjji5STpYpF4Pg:7cec825c7f1384e0a9fb2e222a8b9e68,HHkSCPHQDERKDv4MZhUwqxLsWGdPGtf1NxGzDAoRcbYh:9cfb83fdc73dc8c8bd427904cff2d963,DL7SAAiFbAZVTpLe1QLWTRtqaFD8axz1QXPNEH7iiNi:38c26227058f6c3fe88e1ac423ff3003,8YSAsqbtpHtBKbfQDMLiwXe5LoYUagE7h1bKrULp2Avu:3cd07970ca2bca931d9680b36323901b,AxtXejtihfxQM4Fqg8ihjrk8cjG85kwx2VdtRxsQXRSg:b56b7652df4856c27e5854b9a208ee54,H29JA3JHSGeS9gSsbfymqLGyqfpwjBvAj2u7vVvH2nfW:592a07479de8ede621f3e9234050fa50,AhNBdSAu7FLS1KhMAftSzAPXwHnV6uC1YqKUeK8kkPLX:e814944d28150ec8492b0976d0cbc7a2,5iZmwCSgBM5mjjgfdN1E2QqiWPa3urAmxmn3ZSpaN8L8:93bc6431422044c8cdea7facbb993894,J8Rh9fFmG3xYVgysqYMzN1RGKNFQP2bN9ANMJgUuhRNq:da8ce6d8821dd374c080445d63fb8aa4,FY8y6f83dJqHwqoKoNAG6RP55hJpWiFKaDQYjQ1ru4e5:f0b7b1ec8c22c449ef56dbb31dc21fd1,3AiCsyydzSor3TTmRmghcbLhDeu1iCnRrK1HUtQub9AC:fcfe79ab1cceac4024aeceabcf054ec0,EnPwCEKbmXW9LeB6adjXZz5GXyFuVxU49N5AEQsee5ov:c34ad51cf0bfc71df76e117705bf3449,Da9471TFwNi6AW6vEhGyGU8wiBbvyazk1Miff29VZL2X:246d08f7972de2658267f4da75d8feb5,AjUWN1k9UgoApfrppr11j9KZ3NYjm3ajvgY2nnyoPF7V:16f2024d7db95a51f49e15181a92f7e3,Dndi7dfNbaPMGcuY5wYJdMdAtdGnJ3iD8EaiziX42dLx:4450ab5fea57a9caf4b0aa580b85fc79,E8kuJ9rarRJsFPDCFfXcRR1EvL5brscmWRuoY3uhRtmW:77b277c44f26cd2ed2e54d64cc37a602,E3sFXVqeBBzEYqjwH38KdpQJ2RHykEnvv9XjJ7wHCtEU:378cc56d9f72e90a11ae295785a06b4f,4BQ66uE1EYuTke3K1ZZpwa1pX6JikihTJ5ZSQSNuWh59:19b9e825f781381e07b4b28e353d426e,74VdTbihuRP5HZ3wW5PAmzWCbq56U6EetEQeAivzUJ3w:08bd7ce826fc1d6129b7b1fe11c0d77d,4nrbJjXiXkieAz2tVnRJZtqnbEVzUeRBNmYCywrm6y4h:0d9b3328931b90976db32032d2037ca3,3j9LG6AzAs5rsr6hsyb31E2DWVgGjUorKxWoT694Eevn:cecace8a6589db3af5192ab21e3a1779,FayMSy3tCRbPJFCpZZxKVMQj6daKszaDyJxxC6uKiNj3:e869052ce799794b582e2029723703e3,2yTdNDYFE5wsjtjvuRQY9bumySvVsXjXjqkf1KBaogqv:5584c556421a48cb78652831e2f7e092,HbvQTTr8PhHFQopzXiKqMMeZE2Tic1ehDkDGpEP8ZcXD:e1b36ae0b995156dfa1a83803e9c872b,4b9U272uVSma3TZ9jvE52m6vLu3gQBARjz84MoXjbAia:1efeb0a7331fbb4142d85d50f9f7b9e9,JAhxXB7zKesvCxff1CADDo8EVnn34gVzTMtfvTtgVXX:4790a3ca5377ea7171ed5a48adbbfe29,CRkMkARKy22tPxM6y5GyXagxzwtcUvHR4ZEmxiUaV3k7:898ab6a666e96a629f5dc618ddd32520,CPrMqy1YuheSv7ykJgHCZB9TZfGtU7zr56ofcArKB7Q3:db925d0c6a61c6a600a9625392c29c45,ALwmmi67R7PFo66TiYiZGDNVPZoLxaR3UMP67dZiH2ie:c4d0e6611201886088d29d92999d5171,Av4jHbKKohRAHA83SPvgARGghcNPj8HJhxcjREoUN9vb:230bea5e1e72de9a535f6eebefcbe312,Enofm8uAePmkDsA87xnfL6tvMPAQAJite2kjeguDCWZ5:c462af8302c7dbbef78059571e0bec9e,HMaoH2JZHLJCvphRckKWuKYDfXsE5DYLnB2qUvJrhPVW:6a2efcb67b850963efbc157250591ca7,EcpznFqUJQzrZvY3wpTmgpVhw4fVw4BTjkZV1QUTNJmk:e0da61e937daf9d0e4a439deb08b4caa,49jw7Muhvq8eWcbUVmMw2S6VW3r4dWRH2KCtjHidALqk:43f082dcbfcd43f67e7eca5d9f9ff717,FRfszcC3jjpMVbD1M4v34xsR1GpQPkV8jdCHWvkyDKNR:00239ff4714cc2886e9cb83d33fd720b,2mKn8e8traC14CjDGgZjQjNNNHTak58AcFua1wNAswcg:fe2285fb5ed8712bdf8d4098b2c12a7f,B93NhfqHwFwPnRuDpPfxLjRKYVzRqLVcThZMPdP2QjWW:fed582de75c6e83aaa458ec303d30a9e,3mTHwkd2FiKzsBAk2WGuAGoNVp3k3tmxMEvVBCgr4iS1:92e946993ab9b7123b7da5948d3467ac,Ctt3muMBUJd74AukMdKqxDopQUwJyFozHHUTsVLu4cg6:37315c6532c1adb5654dffe771f60413,Fn2ufAEv8SDXqbcn7DfGFTAYPn8d2u34YyvbeGxBeAHn:9b485e1f1342695df1e7c4549114b3ab,8nL9LxbiqHKTifpL44AReFXPXrTUq2rxRHTZhwgeBGwi:bbde1257946f185570a1a3c6db57e487,7FBnvFueWNcrrwi1dLbmwEq5AGLU4V2YEWx9nDACSwkQ:f1b2516faef986ee6a23ce23447215b5,CtSrDi9bzVEdBU6gtzYEyTYWJArC7ouNFE1qHS4e9zVz:d4b4844fbb38a4fe36adea63fab3fcd5,5DMdtG8gqBetAByTmXrZdydRjpKr5zuGN4YfvNxoqDCQ:654bdbbfbeb209d895901d26a94e7312,JEYGeiLeRq97J7oRKmqdd71eQbnrYd414XLGMuSud3q:510902ab233db7e2b4b3ccf2923f598b,9B7486jMWwrqtJv8iGhjcPt4CqsnnvXLjVAkAkS7bG3i:1bc4bd3bea908b9dedcccffa31915e15,DNj1oRkWMbxeojQBGLbYUQQn9hRyJHcNmQCXieCGiR65:49ee3f33cd2c10dd730f899ec1383663,3krFmPHwm2ekewQE8u711Uv2oNuo9SJztgQDvpbkxS6p:c76bf0ccb0019571d2aebce239d616ef,7wbx5JZRtBKCoqUTFNicfzEodECaKqdQoaqyV3vPTBZX:3ef988df500f6e19c1fd7a8f8d238f2c,3XeAVtTXkgoe2hwSRnz9KeT4RLPVVsHoDk55sxz2dDmJ:ffa36ca522e39743383ea8a0b1a4aa16,7wSvNVuBmRiJ2LHn7JxnwH6h1kZbNz91xyirnXBf6SQ2:f0444a8fedae14a8fcd5f6b96d5566ff,Av9Q1dBdeVsgroWZLaSNmyugQcY7vmxCAZmzi44UvmZZ:02a41e6c0cc013f32afbf6e6b9cbf4e3,HWwajnb3tKFc4WEQAu5nXbha66JeL5dCRCcasXANip3d:c926d0171a0f5973a8c474c723f3d2c6,FM5wNMbatw7Vxp8UoYJQjXpGZWWGLjxNWYvjGmAwqMuK:f72d7ca29c20d471a5fabec299767ccb,3gig4DgXe9tt8QqwwGRsPt9jmgrU5Ls5sJduXMoRDP7S:48df67aef1d744dd45d22220d513fe29,BkYpa3ZfSTXAmL8bNy2EcZmzQpXfGhpRXW68rSXLbgk5:84dc11ad9bda9ea44a8e1920ed095539,9jeNNPX25HqeupJNeeTDTCZ5AbYhss2zS3F9BY5UPjxF:279d6195a0a78bcfd99c3ca5b3f8393e,5h3Xk5PFdfMXdvJeyAx48St2xdCG1xJAXwXBWV28g5Rr:0c3aeb050fb7e331b6aeb8f65a47825e,BwkDH99S7H932BAgD4aKYqH3KrwkqUAYuhWpPEgwk1xc:b07e49622754c0aa7636a832fb73c280,B2C8zmFZcBeRcY6WK3NVfWL8qorPwPhNLxS13uwAcFxw:f77e4fbcea58df26e445b3121011606b,CvnVBProe6aHP61TZRPy2M7SZ2vzdkr2mCY6HnjeRjM4:db14adec201502676a9159d484680a03,7feSYmkGtsKeMbroGtyMixwXSNTuB6Bv3QWfKDxP997R:a0d41f88a1a26e238bbb64aaa19112f5,CwecS9eANvBNoo1TNz2XxQNLgjJ83qQWzwrjQmDNjCbs:d785658fafee51a51884db789674b674,ogQQTrU1DinsAWRa2VYZqpMtjCzgcUgBcGk2XzgRzT9:9e90b211d4631c763672a8ee664ccc3f,8nyjb1WgcR8cNrTMHLR7iyKyQ6BSqr1fpT7RNiMBFgAx:af78a841328f2bef04d6135ca791950f,9F28ubKZCb12x3eAkeX2vRvi2bnjZ5bJVgAggYHrqj5X:5fdedabb36f14ac1e28cc06d3b38ac34,9rAuc38zRu6ysMZfndbBwUwvUMa62ssGJhp1uP4xowmd:750aba9336952db40731776b8db83237,9M9423N9iRiar7cajpWQLnQ7xjZUSFnhmdpejesgTmoa:66781d4a396b5dedb63e59fad64b12b8,9ku6ExUD596cjGuK1Y6gMHc44jFsABtLPnUd7foQ3cJz:a94aed04d50ff84f44570836528d839d,8UR48PvoLVRuSviTbUvpG6fL5gDqdrS9rf7U6zyNBhv7:e98cab68f8273c90163b9715bdccc1fd,3mHXqUAVxHbhmQvPiSTebGXLVfLb3Gt4utGVhKzZjCmc:bcb0cc248cc83e5781ff06db8dd052cc,9XnW3WQNu7y4enyYfyBQVvJEptBbJHToQJ64zvTeF5vf:823654064978b91cac004257d3e6c20c,GtFDVpyc27fNmkpEN9siLHX36Yfcx8QqPKXLWEwLzbn4:9bca4ab8a4b6474edf522aa6d24ccc0f,9ejYQ4waa2YH2shxswv2F8GTxBPBMpZyLLC8Nm8qxnc:d48ed86c08609c637f6b6b2bfb51da32,61ThGoyhPmf3jG5tqbSRi2QWtpgveHMPs7kvoJG65Xjp:9152e530eb9da7f8563d4b8e8f7ea536,8V9ZwCjkg31MkWpnD3J6cFBRmbmwZvNic6XvJRbqasrA:e3e373df9ceb821533cc7c46707d172f,7XEjyetQ7ZRwkziFBwhcJ1z6V3xN6d6sDzm2vKYGyaGe:e9e052f4ca16e1df8917a01da8b4ea73,DYk1wfRmwCC2dTax29Cpb9b4LfRMz7ECACFF81UEfJjQ:7cf70944936514153bffdb482056ca63,AX78Q1cCTNuuM4g4nQ4STde7d4a9q2ouinCmiqmGRb47:d34e770ddb5c8b2bd60f1deffa639597,8hXWQZypvJtAZitXQ9YFFZmFqdcTiFHEEvLM4nf3Pkge:1899dc1e65c84c4ca8b6a4fce14f5c8a,9kwp6Pp4S49qLQDd494U9JaQ3BXk2WSQGgyo3Duaw439:1f8e4bdf6f37f2e17ebf31644203013b,H83MwcvAMpp2GYjPC379GeWWoFMAwd5ETpq4TeeXFKQh:64752b64dc46856efe8a1a107afcfe5f,Hfov6CePsdzsVJLwNnG7TnHU6mpCsi3rbGbiXWpxQyQj:76b891fece23a20b0c801711d067584a,3dNeZos1qKcD8cg9BQEszVqBWVX8uhKAoaJsS4PHV5ri:9febc3368ddfb5ac3311f31e5851bc25,BniVNHuom7xJ53hBjYtH5UL1XTNKYnD6KgsdU4fbb5rN:c42cd11f1a31df8be7aba0abfd9ceb4a,6tnW1ZLiuGPDWcWrwfFGeuM87TN6XYCScwURhBYDcXQG:8cee13d175fb521a4961688016f6f516,ChvXkKjRUvX5M8ZG22ybyUbvTtwG2TpF2PGeEK52R3LB:2d81384c021274b00f05c277c6717689".split(",").map(artUrl);
+// Foil art for each card (one verified Foil copy of each on OpenSea, same format). Blank = no Foil copy found yet
+// (#84, #106): the Foil Binder shows the Base art with a foil sheen instead.
+const FOIL_ART = "rBh6RR7nwCqmNSZRgHDEaSeYNc6SYsj2jKSkWsRT4KP:183476d07051dc1df964657d673f5bf8,DNg3uisReXn8BzhECcTupzD5HKk9txVvv18eBwy5Qwfo:6ba477b54e04bc2f4f6da6d26de96fba,9s2nsD8X4a47ToGT1Njnj6qCyMgtMmcb3UcxUcXmN4ED:04b8f903abf77b51a4516645af24287d,Be7KLr6kQxiyFgrpz1jnU52xWGLekkHtarG7Ht8xXYCo:1712785a013c1d4d5c6dadaeebae118b,82QqyZv4ikdQvfHegb27u5oCTzNRJtNm22n8yVtDzmzM:f38c0ee4df6262f116b1e4f20914f475,HDQHGjcs9LGxiTS3dcWNH9kEQcEsbhVEjwuwZzVjgT4v:7c8eb553bcf8d8954fb2a148727262b7,AdSoFLkXhYVUNYPcQHAPFcEq4faVnYCdAVEGg7uWjaqs:ab21a66d843673032d92e73365d9b8a8,5pa5h9geQtvRMtCSG8iwDwtDoPYLCUjavk9c4XHnPJSt:f750efe83e7e3ee276010b7e2a85c7f2,2SxGQ2e33NeDcWncYQWBKWzqzd1oBk8oxLZR5CuSVfaz:2ae105af604e720dde8934b600fc61fd,F2eZbe3BiCtW6AqsiLi4R3NdeaQbQTdSPhHjz1E8Zyu5:74b58736e593b66abd02f6a679a51987,Hc8xmCJhC4bCCqFrmLnD9t3rF727R2AcK3X5BB6Rp8uc:ec57d16aedf1248b226381adb11676aa,FPyhdX97ArYzb9You27nMbt59d7YUutg2un2EyWuPAnK:1ca6304ef630edc0783413e1b8fbecde,H2HdpZatYozt139VrFiy5W9Z7JMWDq1xsp9NYecv5AVC:f78973c10318cdd069fdc09e8f503737,49CRuLPxpcrceYUfwmFcNvVpgK7FLFye6VSRyBAgkxRk:42755024a03c93e63fb13fda609b01dc,G7CuCn4RM8LQYYfVbaeeF1WVMWY5AxXSRW4qJcFpfiu6:768a089e1cd7df1ffcf06e6d5d7ec98d,5hdRGMzQXfLp1MMpa3qfUvNGtp8BxQUATcGDSrjyNRt2:85a105a650807b211fac73a841351d0a,8bA3H71TJuzMFAmfY7rURGTdafV6rV9SYF4JfDeX28wx:09d0c48c78cc431dfba2ebdb0bfb1b8d,Bw39hDALiFE64n82E2igUcRgBZwfmMFMRbNAAu2hfu86:ee5c28740ed9878fe31cf768766b3d77,Ayv1xZoKpvd3o4HrRWLsEq8gA8UYqNMDbebaUzgimHJm:1afc5b54cea179873a61ee2963a62177,EteuVyGYqcKkYAs8rRdekbpamS2yyKqLqtsT7X3BBcMP:05ab035339b325c8c93e189f1d5ab0e8,FzcfQnAiJjkNpGKRuM54kUfjeoEazejd51Sq8iMS1Qkw:d1e79f92c7d63131c675cf6287a44baa,8fTECRbjRfWjE62k5iUfuMWiXNy27V17X1F9JrTv75H2:2f268954ab4f4e82b6bd9070dd08bc24,3mzg3nG3uRk3PRtbnqFP2hVAkYwAp7V3NgJGBjWLzPPA:3d44a0a206c30ee0fec53c0800267048,KNxLj7gvaftBRMSHjR3LiH32HjeUbpv13TxYaLpwvXL:f1bc31c870fc94e889b798163093b1aa,5FBpLks19J4whi1fQLqPpPqbWgq3kQeYJGA6sXiabuaM:5686b190f9430b725707946ecd3ccb79,DMoec6jM7RtQjjHk8gjF4kMA3wt74ruGsqg2k9WZVicp:50cbcd02541164a66fd2a9f3778faf7e,Bo2ZJEeFLke7xkY5593cf1zJMpiC1oyea6TN3rs5ExVr:a4f2b50868d65b7932edbf3f6868ff67,7B3ZRDxX5QbsGuKPFbx8nkEq1UPGbAZGNuztKv5xTJyn:6c29258601fe7611a307f2d67e59caf6,47u32vjE5xWTu1nXK2cC62aReziJvjpXPwPAKQjkJTLZ:9ae8fc6f6cc847c47fe06aa3df521138,BvZmybqhHqn5o5vFxSsaBfBYntbf8HtussuT3CdVUXiC:32abaff126e27d33f8bc3a9b36daa9e0,rFu9j96LRgTTzCsRkxgmTsSadXkhXiP8ToZsPCSfBiK:79f69c6e0af2f511879815a95c436052,BbQiGRCKtvXK5kCbPmLYHJG7oVXKymHTEXRyBCvzjZxq:ec5a4ba1e7a3e452bf9c148f0068e6f1,86AXoQmct3Z3Wtuqc8DBE6MUKiUVAKH1dvPgnYLZMJPW:6393ba593f7c7f7d697baaf2089ce326,HqJtCG6CyVzap135mJH8TSrKNYn7gZai88BMKKoh35tG:68cfee0b38be2e1d0f535e2778aef20c,C1wPhBKWjYCJrV8zysj2QDXCCHTzFbaGpkjV39XrfrBh:91b1b5223d96b883fbc4dbdc82bb08da,CdsnKJCLtd4ASReuuH4kLPtG3ADhhuUsQadkLWREtvK7:1885c007041ab4fdd6afa30c9a9bef19,EdgkGVmq1R1Hgx7Q7QRVQmKBq7sSU3x4rUTRBvkwoivP:af553e43655752ae0f56e2abd9df42ff,EE5iFSuEEvdZxxt8NXN8Ro3oD7VrExzyuQTNsaS4ZjMb:e28a37deca2e60f93f5a7fc8a6f7e0aa,5NRn1AhsvgGGydzu6y6K81sotPMTRjGUd7DGk8iA1wMt:7cd68031990a162a7ae0c72552b54700,H8t46KRiUN7RqZ4ib3wroZbzBxLrcDPqxz5t42kkCWQe:2032d1d542665480904317738d681104,CbbNJEt4MJM3h6rysVo9rQriFyyCC4NEDrE7PSLFshYd:e72f9d968418390df7ca38be225a4efb,EYu8MeL6euDiYqQsTKKETYHBML41qjTMqdveXzGPJRiF:2d3db653201926626164ff5146181dd4,nkJuEpYqLEKMkiWeMQVWMPv3VKTkQi6ArrquMqTj4SZ:a39071f0f2e07c16ee3c80e258804757,6iR92iYuF4grEMvZhHAksu9nGw64fnEcootehHag1Uom:7a84fa600418fd9adece850e90b06cb7,AZJjbrFxt6TQJNhgGVrUgCCjhaB3rS2TPLtCST4dsHvj:67e005b5be856285d68db8e4ef107ed7,6E2bEairFnqHrLDYfnxVq4C6fa4MWKYnoSakyYB8ZYJ5:6a9bc7eff4b3828249aab8a36097d495,3A4S1Mjk99h2mNZEvjZNWb4cXBeNoKcn2QhbrF7AGpfX:54d1a71526627dd184229e67a6a8ebbb,8aHSBEHpsXmiWRxA28AXGDNSiuaqBX3JLMG1QFU6SYvM:0d372b32d10c12c03c016554361bf686,QTPRXkZSf7hzRGmHvFTdxBpiiFvMLbrByoSQMYRiyBA:dc42bfc9180b7f4e70881e3f11e73dc6,3eZFtLGKNUg7RDLa8WHrnNQaAGaKbULnSwwF6DUjXBzp:a0467f523790ca5114df7cc38e80221f,5GMPZ7Pbbxsf1GakrF2LHk87rHWFsN5y8YkmS82cDRVT:93b16123a4784edee26b034733b05402,Cmf3Qt56PCb7Hwu4eX9KQPLZwXmXxbbg9SEekpAXHe6m:60850c92927a687944c26ee6279adde8,9FJ9aRRKSPUunpobBzg43DPjEG4z4A1v1U4zgxhBGYCy:06c8a2ff46eaf8a2a74452baa2904836,7HHMXDWchTkar9NZvY8RTKUwuJvfrVPfCmu6enUHkMQi:d1584a03b7fb353eaf85d6b77f081542,B58hRttGXGJNG3CffmKq2G6Juew7SSLTbgjjdJ6RJmp9:3333f3a6298ca87ff11cc84502ef8cb2,DX1LooZJo7zmPpw2E7jg2Bmi539g9nCqa8P3pyG5jRAC:e4cadc8c3085852a5231da3c2abe4f77,Fd3TWGkES7QPQ79tmRWRSBgpACmhdYTLpanLSNv3Tgc9:93916f764a7910d9063273be173fb9a3,6Nw7VpVbeJ7T5qEWgnnpjgE8WnTi4iQdutXycTtmAs9u:f29fa441030339238a8248655e773d45,2pRyym5AhymkrBnNjxbbPNi5kwGUHsPi4m2xQcNERWt6:ce9bddb608314881f6244b25ed9ec70e,Bwq8CPFJusUT9VfnfZFP1E4S8f2TYwnuMSztKYDp1NQo:286f4620d6974b43ebc430b31b553ff9,GwoPUJq2ei4CXe6udWmo8mUiegK6DhRqjvhBvmJ6fcSt:15a8aeec0889d17e6291f238ced93b0a,2ufk5EQBU7KTBzXDBqzcioCZxyHAEU5j11ZoFLDDLuQo:6efb94d345b233fcb1db3b4179b4a464,2gYTSdUdAKH4Jz49BV5QSDnEr93QUx7kHYGdyCu3bHMH:04dde5c9bb0200be2527d1b0a7dbb6a0,6xrKn4RTt3EukjBhMNzzCz4jpWdzH4rdN7rxmarNbycs:a3de1a6768cc8531b7e92a7628df2470,1HmNtxQ3X4DcByo9fWWk17bVJLzuJ8bihYj3aWohJx2:d907db7818e7e4332e6ccff5c0e25aa4,7ffSvrwd4V95VWzGYk8ikgaed9C13S1SGmq5i7yA7uJV:dc911915f8480469a5b8bc0fe225f1c9,7zbycvY1sBD1XesQ4HfseNggXM3YvQkACXSwyEhUGW3t:19fa29ef5e6f4c4b602e2b13636cb91e,Gx7VbRZ1Gebgho2KjuqxibiRm5MmaZdcG736F5wek9VD:2bd21d1be879ff4cc16662b2fe15e768,9gtZ36cNqqAfpw3dRxErQQaFAPSaGjJCsDn1zHQf8JfY:44e8d92f1686b24f2f8b360a37fb8270,BphhpdjNpgLFdr6meU9xCsqPg9pJ9mtVZR5t4aHcRkV8:22569f286649214708701638fef76caa,AMBMfmqCwxH6A5fWzbA6JLu9KxKgWuVVdMwkQunAkyn9:ad535cb4516eb12ffc9f58bae33142e7,9pHWnPG48dzCuD4xzqrghik6XiRzvRdy7CX6KExqe6sB:21033868a83bca9b934f871de2e27610,Aiut5PgKs9544jsLUYDcAznidjeyx9C6fLPMFYFYL9TB:bc975ba8cf4e5b92fa4917cdefc9d7ed,HGid4ZNqEUTpye6CjZWvQrUSQZMVfqgYgjMjpDYniXcj:493be0a06bf1255450a19cae7b289fcd,GDKucDNLFiE3PWeQPYnMnV6RXxbaxkWxD7WB5X7WbNjQ:ccd64cf965bddfa1adb372c5809a922c,BZnG64Ftcuk3a46UgdUcTiX3KqcAH4aBgf8QaxGcRCFw:9b753cc8a4ff3ca25c6a59a07e190a9f,HSKruNGF6LeXMpWACSfsDHa6WRXi7Pv5RvYZcFfVqjeS:b20df88c5ae3869fa0b1091e3efd00b8,BHM7dM42oN4QpncrMLysYHDyf1rQ2e2DrBeqzexHBtab:70b109fffee74ccff05518c628904315,5JPqEdhEjJ1cwc4SXLZSwLHXnGhfR3zY4GthUbDq1HBP:03d103cd27b8993dc58f583aa93e40f2,5an6BDrNLrqNLmNpb7LWVhY9SAHbvCZyxWJhC14W6F3P:eb413ac7b66076229430c9e364c2138e,J1c7f1rtD5vcdnvmJUGEuHGausdYt9KAe351Nddyz6m1:99fb94eebda3455dea92a35fa993db30,FqWMF3d2YBhjGvhkDRiJZYaVCh3mUnwByNkj35SwbtHz:54a8a99118dad56f287f23ad979d47c4,D7FcczQt6TTSdHS1KQAL9TgHRJA3rcFUfPfXE3BhebQg:e030a16a8ee121e4fc8fb85765ea852f,,8BVoAvb24uRvSL9gAfSU5xELvKQUF7LS3h5HaEjDYNrU:946b5c3348e31586cd6f604d4810fae4,5fXvawSPzzd5vKWBfNS6jsT2Cjg73FBrFMGjz4JQFjbk:337983bc844df61cd84274404e577455,8DmJbgyRxnNDdAeAKdCHQirGLd1cx4f1CTqnqHy7pHH7:c24de1c4b85f64e1b364ff0206a1fbd3,7HyDD9tEzn6vKyXYpkQ2d2pVwPD3VoyoANT7h8kM9Jk7:0de7f0a5f98a55658c16b5a90709b43f,96mRMTEwcFc2k2yv7pzLkvNQ2k5UNF4cC2pH66HZLfBA:5c4249f6f0b78f8de7434c72e87a18f8,JDgeQZP2rdspLSV6MDyJzUs2rBk42nN5AkJav4T3hfTn:cdc5dc4971f34c896e26d5b38e7721ee,DL7KXKjTXXCYvELWkCxrx6UANVWE11fX7gi4h5J8ipc7:ab915d0d58b41fed1a6f48f6496f488b,6PVro9W3PQfawfyq1Xg9hLineKgAdpyg6zEGabpXeKxw:d7fef4272ab5cf01a0377606bb01b94e,7SurjHRz7xnrC3oQtrAK4gxZhfDDZxDqqd1rDC88bVTt:687790e321ba7a7d14023e5ff90d5d28,2W3wv5Y7hRTPtPbWvXmtbQNXtdmKCwHWLX6MG7wvuNas:5d69ba50d8fba273f4483dc3e3059322,B5LFXz5udBe9M2Q3HGDfGBqg9jLMrBbQmQwv6gRXym4v:0abd1ddf8d30ad456b0bb9bac8b1d50a,CjCqS5GBD2VvvDvrfiy496hXiSRs3FbuzouZyJAaKKYU:b830edbf55fe005d66e14a06df9fb95e,4HgTPLzVb7QonrTztiBFwGtKs3PWeaMvuw8hFQLtp44d:f24376c7ad42fd1cd9cfcf7f87c79100,CMF22qcDt4Gb7rqUTeo4wHKMckZwYQbYT32YriqPgRRR:19e49847b6ea14a027d0a994890ee42b,J5cofNaP5nNSN89hV4H9kqDyFSiswSM5KafWPwzMzRdp:74152c3b95c763af48b45aa10e253a01,FMq1bSQq5K8wPG8WV3T1rBzvqm3AZ2ghTEgpht5XCGNj:926f34aeb6bf15b6669f836cb4afdc74,DLFLEYHNDVRoChEJRYWH8vC5U7AjL9p6XzNPWL3zV4t7:85b43b418db66f15358bf72f500045f8,HAL1F2buJAuvEayom8e7c1fBPXmCqrTryXT8JzovyNki:6532afcb3b8e88d98e8a08ab17ce3ddf,6dhPJUDs2o12JEgn6ZbWcng1gGFJqMSoirs1wUf5SSch:3133ebe79a0b3cc026965959a321ff94,GwmtMKtcUix9GxNyPfqe1efNF5Gs8Z78GfMwX37Bttjx:e6252df95f1cd4f18e14e496816ba9fc,CTDeKY5Wc2x9AESoB6vvgySu9njj5F5LYnee7FhH3Dfb:cdec15e0bab5d949aec6a9bc71aef3f5,,JAUs3JyBuudn5yQrK4NFhUFHqYnbaEoQ3vAEcg7kDJLj:db129e921fbb0427bb0677f8c58dbc6b,GBTs2tqCevVsS2ASix2UWGpFeAyMaj78brVJqanu3dME:0d278680d58fb89f03b79212f062b87b,HUZouQHekEQJPJDQP11PeFRrrD3eUZatZPMwvj1qbHM6:112aab58085fdc57c089a5f16da7970d,J3xvAT5SLy8at1srEJ3Z6wt7aFWbN4Q1qSZV7JHJnDfL:f5af4bc27ef0b0dbe5fd23ee35166b49,EaDC8imHmu4VRNYuaYy9aDVm56ksu4dNrBmDUGCSCg4j:1032df4639a842b23c09a009cbdfa9c4,928ptdAnyPrQbDbKugXJe6wh26KS8C1m5uR5JRxpryk3:f7e75fe2626c513ad79aa3915fdaee75,8xqZJXPNcoj2KefaeXWZGPUgvDui4vkczLs5e86tXq9n:489766f8ad81aaaad02e35f386d018d2,FR4a9EApNJQQu3SHNtjxXfrVHU3qBo1S7G4ScAXn9dyD:cf5becfd2591d6f28c86a75a234b3181,A7mxb2PVYoEiL6XP7ZwTBdascYbTZanj4MVn1xmskMKh:0cea62d94d4c9baff5401b585fc977ca,A2pTHqAQtfqQotu9tCYWNtLFBx1UCw9qCdAhDhHYh6qa:ab92c826f487fc22b115f6096fe23b7e,H9wFSY2ekn63XvtxLPeUQMBJY1tHcW3y8Zw2nAT6uLcu:84e046dacebfd7cda06e4bb0b4ad9504,4dKbTQXEDJKKRpepmY8vUtfnRA2vhQuBrka7hD25X61t:d98c2f0d4f7eacdc329ed33eb1c17ea7,A81jog5KKWoznhuSKMAKVDuHoKJEqqcyexiuenNYFY5m:d07a1677a9208aba5abf875486b115c3,9q1v51PdtMwGuKNf1p5ZoyCtYHzhZdLAedoaWY8a3M5x:8364bfa1a013d38ecf06d23905794e29".split(",").map(artUrl);
+function artUrl(r) { if (!r) return null; const [m, f] = r.split(":"); return `https://i2c.seadn.io/solana/${m}/${f.slice(2)}/${f}.png`; }
 function imageFor(num) { return ART[num - 1] || (state.A && state.A.images.get(num)) || (state.B && state.B.images.get(num)) || null; }
 
-// Lists of what one side can send the other
+// Lists of what one side can send the other.
+// gaps  = spare Base copies of cards the other side doesn't own at all
+// foils = spare premium copies of cards the other side doesn't own at all, plus (with "Include spare foils" on)
+//         premium finishes they don't have yet for cards they already own
+// rest  = every other spare
 function offers(from, to) {
-  const s = spares(from);
+  const s = spares(from), extra = state.foilExtra;
+  const gap = x => !owns(to, x.num);
+  const foilGap = x => isPremium(x.finish) && owns(to, x.num) && !ownsFinish(to, x.num, x.finish);
   return {
-    gaps: s.filter(x => !owns(to, x.num)),
-    upgrades: s.filter(x => x.finish !== "Base" && owns(to, x.num) && !ownsFinish(to, x.num, x.finish)),
-    rest: s.filter(x => owns(to, x.num) && (x.finish === "Base" || ownsFinish(to, x.num, x.finish)))
+    gaps: s.filter(x => gap(x) && !isPremium(x.finish)),
+    foils: s.filter(x => isPremium(x.finish) && (gap(x) || (extra && foilGap(x)))),
+    rest: s.filter(x => !gap(x) && !(extra && foilGap(x)))
   };
 }
 
@@ -552,7 +606,7 @@ function dupLabel(fins) {
 }
 function itemRow(x, dir) {
   const c = CARD[x.num], k = x.num + "|" + x.finish, id = dir + ":" + k;
-  const img = imageFor(x.num);
+  const img = isPremium(x.finish) ? (x.img || FOIL_ART[x.num - 1] || imageFor(x.num)) : imageFor(x.num);
   const on = state.selected.has(id);
   const v = prices.get(k);
   return `<label class="item${on ? " on" : ""}">
@@ -585,7 +639,7 @@ function renderLane(el, dir) {
   const toName = dir === "get" ? state.nameA : state.nameB;
   const from = dir === "get" ? state.B : state.A, to = dir === "get" ? state.A : state.B;
   const o = offers(from, to);
-  [...o.gaps, ...o.upgrades].forEach(x => queuePrice(x.num, x.finish, true));
+  [...o.gaps, ...o.foils].forEach(x => queuePrice(x.num, x.finish, true));
   const dot = dir === "get" ? "them" : "you";
   const group = (title, list, empty) => `<div class="group"><h4><span>${title}</span><span>${list.length}</span></h4>${list.length ? list.map(x => itemRow(x, dir)).join("") : `<p class="empty">${empty}</p>`}</div>`;
   // "Other spares" sort: card # (default), or floor price high→low / low→high when floor values are on.
@@ -598,8 +652,11 @@ function renderLane(el, dir) {
   const sortBar = state.showAll[dir] && o.rest.length
     ? `<div class="sortbar">${sorts}<button type="button" class="more top" data-more="${dir}">Hide other spares</button></div>` : "";
   el.innerHTML = `<h3><span class="dot ${dot}"></span>${esc(fromName)} → ${esc(toName)}</h3>
-    ${group("Fills a gap", o.gaps, `None of ${esc(poss(fromName))} spares are cards ${esc(toName)} is missing. ${missingList(to, from)}`)}
-    ${group("Foil upgrade", o.upgrades, `No spare foils for cards ${esc(toName)} only has in Base.`)}
+    ${group("Fills a gap", o.gaps, `None of ${esc(poss(fromName))} spare Base cards are cards ${esc(toName)} is missing. ${missingList(to, from)}`)}
+    <div class="group foilgroup"><h4><span class="holo-t">✦ Foil fills a gap</span><span>${o.foils.length}</span></h4>
+      <div class="fxrow"><button type="button" class="vswitch fx" data-foilx role="switch" aria-checked="${state.foilExtra}"><span class="track" aria-hidden="true"></span><span>Include spare foils</span></button><span class="fxnote">Adds foils ${esc(toName)} doesn't have yet, for cards they already own.</span></div>
+      ${o.foils.length ? o.foils.map(x => itemRow(x, dir)).join("") : `<p class="empty">${state.foilExtra ? `No spare foils that ${esc(toName)} doesn't have.` : `No spare foils of cards ${esc(toName)} is missing.`}</p>`}
+    </div>
     <div class="group"><h4><span>${state.values ? "Other spares, to balance value" : `Other spares${o.rest.length > 1 ? ` <em class="h4note">(turn on floor values to sort by price)</em>` : ""}`}</span><span>${o.rest.length}</span></h4>
       ${sortBar}${restShown.map(x => itemRow(x, dir)).join("")}
       ${o.rest.length ? `<button type="button" class="more" data-more="${dir}">${state.showAll[dir] ? "Hide other spares" : `Show ${o.rest.length} other spares`}</button>` : `<p class="empty">No other spare copies.</p>`}
@@ -675,16 +732,18 @@ function renderFilters() {
 }
 function hasSpare(inv, num) { const f = inv && inv.cards.get(num); return !!f && Object.values(spareOf(f)).some(n => n > 0); }
 // Floor prices for the giver's spare finishes, shown on "can get" / "can give" tiles when values are on.
-function tilePrices(giver, num) {
+function tilePrices(giver, num, premiumOnly) {
   const sp = spareOf(giver.cards.get(num));
-  return `<div class="tprices">${Object.entries(sp).filter(([, n]) => n > 0).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0])).map(([f]) => {
+  return `<div class="tprices">${Object.entries(sp).filter(([f, n]) => n > 0 && (!premiumOnly || isPremium(f))).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0])).map(([f]) => {
     const k = num + "|" + f, v = prices.get(k); queuePrice(num, f);
     return `<div><span class="cnt ${finishClass(f)}" title="${esc(f)}">${esc(finishBadge(f))}</span><span class="price${v === null ? " na" : ""}" data-price="${esc(k)}">${prices.has(k) ? (v == null ? "no listing" : sol(v)) : "…"}</span></div>`;
   }).join("")}</div>`;
 }
 // Market floor (cheapest OpenSea listing) per finish, for cards a wallet is missing.
-function tileMarket(num) {
-  const fins = ((state.snap && state.snap.finishes) || ["Base", "Foil"]).slice().sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b));
+// premiumOnly (Foil Binder): Foil always, rarer finishes only when one is actually listed.
+function tileMarket(num, premiumOnly) {
+  let fins = ((state.snap && state.snap.finishes) || ["Base", "Foil"]).slice().sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b));
+  if (premiumOnly) fins = fins.filter(f => f === "Foil" || (isPremium(f) && prices.get(num + "|" + f) != null));
   return `<div class="tprices" title="Cheapest listing on OpenSea">${fins.map(f => {
     const k = num + "|" + f, v = prices.get(k); queuePrice(num, f);
     return `<div><span class="cnt ${finishClass(f)}" title="${esc(f)}">${esc(finishBadge(f))}</span><span class="price${v === null ? " na" : ""}" data-price="${esc(k)}">${prices.has(k) ? (v == null ? "no listing" : sol(v)) : "…"}</span></div>`;
@@ -748,13 +807,78 @@ function renderBinder() {
   renderFilters();
 }
 
+// ---------- Foil Binder ----------
+// Same layout as the Binders tab, but a card counts as collected only in a premium finish, tiles use the foil art,
+// and the filters and prices look at premium finishes only.
+function foilPasses(num) {
+  const A = state.A, B = state.B;
+  switch (state.foilFilter) {
+    case "needYou": return !ownsFoil(A, num);
+    case "needThem": return !ownsFoil(B, num);
+    case "canGet": return !ownsFoil(A, num) && hasSpareFoil(B, num);
+    case "canGive": return !ownsFoil(B, num) && hasSpareFoil(A, num);
+    default: return true;
+  }
+}
+function foilHoldings(inv, num, cls) {
+  const p = premiumOf(inv, num);
+  if (!p) return `<div><span class="dot ${cls}"></span><span class="miss">no foil</span></div>`;
+  const chips = Object.entries(p).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0]))
+    .map(([fin, n]) => `<span class="cnt ${finishClass(fin)}" title="${esc(fin)}">${esc(finishBadge(fin))}×${n}</span>`).join("");
+  return `<div><span class="dot ${cls}"></span>${chips}</div>`;
+}
+function renderFoilBinder() {
+  const A = state.A, B = state.B;
+  if (!A || !B) return;
+  $("#foilFilters").innerHTML = FILTERS.map(([k, label]) => `<button type="button" class="chip" data-ffilter="${k}" aria-pressed="${state.foilFilter === k}">${label}</button>`).join("");
+  const bar = (have, of, cls, name) => { const done = have === of;
+    return `<div><span><span class="dot ${cls}"></span> ${esc(name)}</span><span class="bar"><i style="width:${have / of * 100}%;background:var(--${cls})"></i></span><span class="num ${done ? "done" : ""}">${have}/${of}${done ? " ✓" : ""}</span></div>`; };
+  const all = inv => DATA.cards.filter(c => ownsFoil(inv, c.number)).length;
+  $("#foilSummary").innerHTML = `<div class="set-head"><h4><span class="holo-t">✦ Foil collection</span><span class="rng">Foil, Serialized or Cracked Ice 1/1</span></h4>
+    <div class="prog">${bar(all(A), 120, "you", state.nameA)}${bar(all(B), 120, "them", state.nameB)}</div></div>`;
+  let html = "";
+  for (const tribe of Object.keys(DATA.tribes)) {
+    const sets = DATA.sets.filter(s => s.tribe === tribe);
+    const nCards = sets.reduce((t, s) => t + s.cards.length, 0);
+    let setHtml = "";
+    for (const s of sets) {
+      const nums = s.cards.filter(foilPasses);
+      if (!nums.length) continue;
+      const prog = (inv, cls, name) => bar(s.cards.filter(n => ownsFoil(inv, n)).length, s.cards.length, cls, name);
+      const tiles = nums.map(n => {
+        const c = CARD[n], fart = FOIL_ART[n - 1] || A.fimages.get(n + "|Foil") || B.fimages.get(n + "|Foil");
+        const img = fart || imageFor(n), shim = !fart;
+        let flag = "";
+        if (!ownsFoil(A, n) && hasSpareFoil(B, n)) flag = "flag-you";
+        else if (!ownsFoil(B, n) && hasSpareFoil(A, n)) flag = "flag-them";
+        else if (!ownsFoil(A, n) && !ownsFoil(B, n)) flag = "unowned";
+        const f = state.foilFilter, v = state.values;
+        return `<div class="tile ${flag}">
+          <div class="art${shim ? " shimmer" : ""}"${shim ? ` title="No Foil copy of this card found on OpenSea yet, so this is the Base art with a foil sheen."` : ""}>${img ? `<img src="${esc(img)}" alt="${esc(c.name)} (Foil)" loading="lazy">` : `<span class="ph">${n}</span>`}<span class="no">#${n}</span></div>
+          <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
+          <div class="sub" style="font-size:11px"><span class="rar ${c.rarity}">${c.rarity}</span></div>
+          <div class="own">${foilHoldings(A, n, "you")}${foilHoldings(B, n, "them")}</div>
+          ${v && f === "canGet" ? tilePrices(B, n, true) : ""}${v && f === "canGive" ? tilePrices(A, n, true) : ""}${v && (f === "needYou" || f === "needThem") ? tileMarket(n, true) : ""}
+        </div>`;
+      }).join("");
+      setHtml += `<article class="set">
+        <div class="set-head"><h4>${esc(s.set)}<span class="rng">#${s.cards[0]}–${s.cards[s.cards.length - 1]}</span></h4>
+          <div class="prog">${prog(A, "you", state.nameA)}${prog(B, "them", state.nameB)}</div>
+        </div>
+        <div class="grid">${tiles}</div>
+      </article>`;
+    }
+    if (setHtml) html += `<section class="tribe"><h3 style="color:${TRIBE_COLOR[tribe]}">${tribe} <small>${nCards} cards · ${sets.length} sets</small></h3>${setHtml}</section>`;
+  }
+  $("#foilTribes").innerHTML = html || `<p class="empty">No cards match this filter.</p>`;
+}
+
 // ---------- Tabs ----------
 function showTab(name) {
-  const trade = name === "trade";
-  $("#tab-trade").setAttribute("aria-selected", trade);
-  $("#tab-binder").setAttribute("aria-selected", !trade);
-  $("#trade").hidden = !trade;
-  $("#binder").hidden = trade;
+  for (const t of ["trade", "binder", "foil"]) {
+    $("#tab-" + t).setAttribute("aria-selected", t === name);
+    $("#" + t).hidden = t !== name;
+  }
 }
 
 // ---------- Share / copy ----------
@@ -789,7 +913,7 @@ function setResult(msg) { const r = $("#result"); r.textContent = msg; r.hidden 
 function setStatus(msg, err) { const s = $("#status"); s.textContent = msg; s.classList.toggle("err", !!err); }
 
 function fillLine() {
-  const fill = (from, to) => { const g = offers(from, to).gaps; return { n: new Set(g.map(x => x.num)).size, opts: g.length }; };
+  const fill = (from, to) => { const g = spares(from).filter(x => !owns(to, x.num)); return { n: new Set(g.map(x => x.num)).size, opts: g.length }; };
   const extra = f => f.opts > f.n ? ` (${f.opts} options, counting each finish)` : "";
   const fb = fill(state.B, state.A), fa = fill(state.A, state.B);
   return `${state.nameB} can fill ${fb.n} of ${poss(state.nameA)} missing cards${extra(fb)}. ${state.nameA} can fill ${fa.n} of ${poss(state.nameB)}${extra(fa)}.`;
@@ -810,7 +934,7 @@ function swapSides() {
   $("#addrA").value = state.A.addr; $("#addrB").value = state.B.addr;
   $("#nameA").value = state.nameA === "You" ? "" : state.nameA; $("#nameB").value = state.nameB === "Them" ? "" : state.nameB;
   history.replaceState(null, "", shareUrl(true));
-  renderSummary(); renderTrade(); renderBinder();
+  renderSummary(); renderTrade(); renderBinder(); renderFoilBinder();
   setResult(`Sides swapped: ${poss(state.nameA)} binder is now on the left. ` + fillLine());
 }
 
@@ -857,14 +981,14 @@ async function compare(fromLink) {
     await snapReady;
     state.A = await loadWallet(a, state.nameA);
     state.B = await loadWallet(b, state.nameB);
-    state.selected.clear(); state.filter = "all"; state.showAll = { get: false, give: false };
+    state.selected.clear(); state.filter = "all"; state.foilFilter = "all"; state.showAll = { get: false, give: false };
     let dropped = 0;
     if (state.pendingOffer) {
       const avail = { get: offers(state.B, state.A), give: offers(state.A, state.B) };
       for (const id of state.pendingOffer) {
         const [dir, rest] = id.split(":"), [num, fin] = rest.split("|"), o = avail[dir];
         const match = x => x.num === +num && x.finish === fin;
-        if (o.gaps.some(match) || o.upgrades.some(match)) state.selected.add(id);
+        if (o.gaps.some(match) || o.foils.some(match)) state.selected.add(id);
         else if (o.rest.some(match)) { state.selected.add(id); state.showAll[dir] = true; }
         else dropped++;
       }
@@ -872,7 +996,7 @@ async function compare(fromLink) {
       state.selected.forEach(id => { const [num, fin] = id.split(":")[1].split("|"); queuePrice(+num, fin, true); });
     }
     history.replaceState(null, "", shareUrl(true));
-    renderSummary(); renderTrade(); renderBinder();
+    renderSummary(); renderTrade(); renderBinder(); renderFoilBinder();
     $("#tabs").hidden = false; $("#swap").hidden = false; $("#swapHint").hidden = false; showTab("trade");
     setStatus("");
     setResult(fillLine()
@@ -892,8 +1016,20 @@ function setValues(on, persist) {
   $("#vswitch").setAttribute("aria-checked", on);
   updateAsOf();
   if (!state.A || !state.B) return;
-  renderTrade(); renderBinder();
+  renderTrade(); renderBinder(); renderFoilBinder();
   if (on) selectedSide("give").concat(selectedSide("get")).forEach(x => queuePrice(x.num, x.finish, true));
+}
+
+// ---------- "Include spare foils" switch (trade board) ----------
+// Moves spare foils the other side doesn't have yet, for cards they already own, up into "Foil fills a gap".
+// Turning it off drops them back into "Other spares"; if a ticked card goes with them, that list opens so it stays visible.
+function toggleFoilExtra() {
+  state.foilExtra = !state.foilExtra;
+  if (!state.foilExtra && state.A && state.B) for (const dir of ["get", "give"]) {
+    const o = dir === "get" ? offers(state.B, state.A) : offers(state.A, state.B);
+    if (o.rest.some(x => state.selected.has(dir + ":" + x.num + "|" + x.finish))) state.showAll[dir] = true;
+  }
+  renderTrade();
 }
 
 // ---------- Events ----------
@@ -912,6 +1048,7 @@ $("#trayPill").addEventListener("click", () => setTrayOpen(!$("#tray").classList
 $("#vswitch").addEventListener("click", () => setValues(!state.values, true));
 $("#tab-trade").addEventListener("click", () => showTab("trade"));
 $("#tab-binder").addEventListener("click", () => showTab("binder"));
+$("#tab-foil").addEventListener("click", () => showTab("foil"));
 document.addEventListener("change", e => {
   const id = e.target.dataset && e.target.dataset.sel; if (!id) return;
   if (e.target.checked) { state.selected.add(id); const [num, finish] = id.split(":")[1].split("|"); queuePrice(+num, finish, true); }
@@ -923,7 +1060,9 @@ document.addEventListener("change", e => {
 document.addEventListener("click", e => {
   const m = e.target.closest("[data-more]"); if (m) { state.showAll[m.dataset.more] = !state.showAll[m.dataset.more]; renderTrade(); return; }
   const so = e.target.closest("[data-sort]"); if (so) { const [dir, by] = so.dataset.sort.split("|"); state.restSort[dir] = by; renderTrade(); return; }
-  const f = e.target.closest("[data-filter]"); if (f) { state.filter = f.dataset.filter; renderBinder(); }
+  const f = e.target.closest("[data-filter]"); if (f) { state.filter = f.dataset.filter; renderBinder(); return; }
+  const ff = e.target.closest("[data-ffilter]"); if (ff) { state.foilFilter = ff.dataset.ffilter; renderFoilBinder(); return; }
+  const fx = e.target.closest("[data-foilx]"); if (fx) { toggleFoilExtra(); return; }
 });
 
 // ---------- Boot ----------
