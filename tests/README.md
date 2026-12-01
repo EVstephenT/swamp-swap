@@ -1,0 +1,36 @@
+# Swamp Swap tests
+
+Automated checks for `index.html`, run before every change goes live. None of this is published: the GitHub Pages
+workflow only copies `index.html` and the images.
+
+## Running them
+
+```
+cd tests
+npm install        # once, installs jsdom
+npm test           # runs every *.test.js and prints ok / FAIL for each check
+npm run screenshots   # optional: desktop, iPhone 13 and 320px screenshots in tests/out/
+```
+
+The screenshots script needs Playwright with Chromium, which comes preinstalled in Claude's workspace. To use the real
+fonts, set `FONTS` to a folder of `@fontsource` packages; without it, the page falls back to system fonts.
+
+To test another copy of the page, set `PAGE`: `PAGE=/path/to/index.html npm test`.
+
+## How they work
+
+- The page loads in jsdom, a browser simulation, with a fake OpenSea. No network is needed. Wallets, listings and
+  `prices.json` all come from the test itself.
+- `fixtures/holdings.txt` holds two real collections, captured Nov 21, 2026, with no wallet addresses or names, so the
+  checks run on realistic data. The tests use made-up addresses (`lib.js`) and the names Alex and Blake.
+- Expected results are worked out separately in each test from the holdings, then compared with what the page shows.
+
+## What's covered
+
+| File | Checks |
+|---|---|
+| `foil-and-spares.test.js` | Per-finish spare rule; trade-board groups; "Include spare foils" switch; Foil Binder progress, filters, art fallback and foil prices; Binders "You can get"; Swap sides on the foil view |
+| `trade-board.test.js` | Copy link / Copy offer link / Copy as text; offer links re-opening with picks ticked; Swap sides; sorting Other spares by price |
+| `recent-wallets.test.js` | Remembering my wallet and the last 5 trade partners; what gets saved when someone opens a shared link |
+
+When a feature changes on purpose, update the matching check in the same commit.

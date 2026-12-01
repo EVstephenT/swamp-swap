@@ -1,0 +1,56 @@
+// Screenshots of the page at desktop, iPhone 13 and 320px widths, using the fixture holdings, for checking layout by eye.
+// Needs Playwright with Chromium (preinstalled in Claude's workspace). Output goes to tests/out/ (not committed).
+// Card art is replaced with labelled placeholders (blue = Base, rainbow = Foil), because the image servers may be
+// unreachable from where this runs. Optional: set FONTS to a folder of @fontsource packages for the real fonts.
+const { chromium, devices } = require("playwright");
+const fs = require("fs"), path = require("path");
+const { A, B, html, nftsFrom, loadFixture } = require("./lib");
+
+const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
+const [invA, invB] = loadFixture();
+const toNfts = inv => nftsFrom(inv).map(n => ({ ...n, image_url: `https://i2c.seadn.io/w/${n.traits[0].value}/${n.traits[1].value}.png` }));
+const wa = toNfts(invA), wb = toNfts(invB);
+const snap = { updated: new Date(Date.now() - 6e5).toISOString(), finishes: ["Base", "Foil", "Serialized"], prices: {} };
+for (let n = 1; n <= 120; n++) { snap.prices[n + "|Base"] = +(0.01 + n / 2000).toFixed(4); snap.prices[n + "|Foil"] = n === 84 || n === 106 ? null : +(0.08 + n / 400).toFixed(4); snap.prices[n + "|Serialized"] = null; }
+const artUrl = r => { const [m, f] = r.split(":"); return `https://i2c.seadn.io/solana/${m}/${f.slice(2)}/${f}.png`; };
+const FOILS = new Set(html.match(/const FOIL_ART = "([^"]+)"/)[1].split(",").filter(Boolean).map(artUrl));
+const svg = (foil, label) => `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="700"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${foil ? '<stop offset="0" stop-color="#f6d97a"/><stop offset=".35" stop-color="#f3a6c8"/><stop offset=".65" stop-color="#9fd8f5"/><stop offset="1" stop-color="#b9f5c8"/>' : '<stop offset="0" stop-color="#2b3f78"/><stop offset="1" stop-color="#16213f"/>'}</linearGradient></defs><rect width="500" height="700" fill="url(#g)"/><text x="250" y="380" font-size="90" text-anchor="middle" fill="${foil ? "#3a2a4a" : "#9fb0e0"}" font-family="sans-serif">${label}</text></svg>`;
+const FONTS = process.env.FONTS;
+const fontFiles = [["Bungee", "bungee/files/bungee-latin-400-normal.woff2", 400], ["IBM Plex Sans", "ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2", 400], ["IBM Plex Sans", "ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2", 600], ["IBM Plex Mono", "ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", 400]];
+const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';font-weight:${w};src:url(https://fontfile.test/${f})}`).join("");
+
+(async () => {
+  const br = await chromium.launch(); const report = {};
+  for (const [name, opts] of [["desktop", { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 }], ["iphone", devices["iPhone 13"]], ["w320", { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
+    const ctx = await br.newContext(opts), pg = await ctx.newPage(), errs = [];
+    pg.on("pageerror", e => errs.push(e.message));
+    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
+    await pg.route("https://api.opensea.io/**", r => { const u = new URL(r.request().url());
+      if (u.pathname.includes("/account/")) return r.fulfill({ json: { nfts: u.pathname.includes(A) ? wa : wb, next: null } });
+      if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value]; return r.fulfill({ json: { listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] } }); }
+      r.fulfill({ status: 404, body: "" }); });
+    if (FONTS) {
+      await pg.route("https://fonts.googleapis.com/**", r => r.fulfill({ contentType: "text/css", body: fontCss }));
+      await pg.route("https://fontfile.test/**", r => r.fulfill({ contentType: "font/woff2", body: fs.readFileSync(path.join(FONTS, new URL(r.request().url()).pathname.slice(1))) }));
+    } else await pg.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    await pg.route("https://i2c.seadn.io/**", r => { const u = r.request().url(); const m = u.match(/\/w\/(\w+)\/(\d+)\.png/);
+      return r.fulfill({ contentType: "image/svg+xml", body: svg(m ? m[1] !== "Base" : FOILS.has(u), m ? "#" + m[2] : (FOILS.has(u) ? "foil" : "base")) }); });
+    await pg.goto(`https://site.test/?a=${A}&b=${B}&an=Alex&bn=Blake`); await pg.waitForTimeout(1500);
+    const r = {};
+    r.tabsFit = await pg.evaluate(() => { const t = document.querySelector("#tabs"); return t.scrollWidth <= t.clientWidth; });
+    await pg.screenshot({ path: `${OUT}/${name}-1-top.png` });
+    await pg.click("#laneGet [data-foilx]"); await pg.waitForTimeout(400);
+    await pg.locator("#laneGet").screenshot({ path: `${OUT}/${name}-2-trade-lane.png` });
+    await pg.click("#tab-binder"); await pg.waitForTimeout(300);
+    await pg.screenshot({ path: `${OUT}/${name}-3-binders.png` });
+    await pg.click("#tab-foil"); await pg.waitForTimeout(300);
+    await pg.screenshot({ path: `${OUT}/${name}-4-foil-binder.png` });
+    await pg.click('[data-ffilter="needYou"]'); await pg.click("#vswitch"); await pg.waitForTimeout(500);
+    await pg.locator("#foilTribes .set").first().screenshot({ path: `${OUT}/${name}-5-foil-prices.png` });
+    r.noSideways = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.errors = errs; report[name] = r; await ctx.close();
+  }
+  await br.close();
+  console.log(JSON.stringify(report, null, 1));
+  console.log("Screenshots saved in " + OUT);
+})();

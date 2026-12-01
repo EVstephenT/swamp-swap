@@ -1,0 +1,12 @@
+{
+  "name": "swamp-swap-tests",
+  "private": true,
+  "description": "Checks for Swamp Swap's index.html. Not part of the published site.",
+  "scripts": {
+    "test": "node run-all.js",
+    "screenshots": "node screenshots.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}
