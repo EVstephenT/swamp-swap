@@ -1,6 +1,6 @@
 // Per-finish spare rule, trade-board groups, the "Include spare foils" switch and the Foil Binder,
 // using two real collections (tests/fixtures/holdings.txt). Expected values are worked out here independently.
-const { A, B, sleep, nft, nftsFrom, loadFixture, fakeFetch, open, check, done } = require("./lib");
+const { A, B, html, sleep, nft, nftsFrom, loadFixture, fakeFetch, open, check, done } = require("./lib");
 
 const [invA, invB] = loadFixture();
 const wa = nftsFrom(invA), wb = nftsFrom(invB);
@@ -73,8 +73,14 @@ const ALL = [...Array(120)].map((_, i) => i + 1);
     check(d.querySelector("#offerCount").textContent.includes("Blake gives 1 card"), "tray counts it", d.querySelector("#offerCount").textContent);
     check(w.location.search.includes("o=g" + extraOnly.split("|")[0] + "f"), "offer link encodes it", w.location.search);
   }
-  const foilThumb = d.querySelector("#laneGet .foilgroup .item img");
-  check(!foilThumb || /-(Foil|Serialized)\.png$/.test(foilThumb.src), "foil rows use that finish's art", foilThumb && foilThumb.src);
+  const OFF = n => html.match(/const OFFICIAL_ART = "([^"]+)"/)[1].split(";")[n - 1].split("|");
+  for (const row of d.querySelectorAll("#laneGet .foilgroup .item")) {
+    const num = +row.querySelector(".nm").textContent.match(/#(\d+)/)[1], r = OFF(num);
+    const id = /Foil/.test(row.querySelector(".sub").textContent) ? r[1] : (r[2] || r[1]);
+    check(row.querySelector("img").src === `https://assets.mudwater.bayc.com/art/w/256/bafkrei${id}.webp`, `#${num} foil row uses that finish's official art`, row.querySelector("img").src);
+  }
+  const baseRow = [...d.querySelectorAll("#laneGet .item")].find(i => !i.closest(".foilgroup"));
+  check(!baseRow || /^https:\/\/assets\.mudwater\.bayc\.com\/art\/w\/256\/bafkrei\w+\.webp$/.test(baseRow.querySelector("img").src), "trade rows use official art", baseRow && baseRow.querySelector("img").src);
 
   // Foil Binder
   d.querySelector("#tab-foil").click();
@@ -85,8 +91,8 @@ const ALL = [...Array(120)].map((_, i) => i + 1);
   const tiles = () => [...d.querySelectorAll("#foilTribes .tile")];
   const tile = n => tiles().find(t => t.querySelector(".no").textContent === "#" + n);
   check(tiles().length === 120, "120 foil tiles");
-  check(tile(84).querySelector(".art").classList.contains("shimmer"), "#84 uses the sheen fallback (no Foil art)");
-  check(/i2c\.seadn\.io\/solana\//.test(tile(1).querySelector("img").src) && !tile(1).querySelector(".art").classList.contains("shimmer"), "#1 uses real foil art");
+  for (const n of [1, 84, 106]) check(tile(n).querySelector("img").src === `https://assets.mudwater.bayc.com/art/w/512/bafkrei${OFF(n)[1]}.webp`, `#${n} uses official foil art`, tile(n).querySelector("img").src);
+  check(!d.querySelector(".shimmer"), "no sheen stand-ins left");
   const filt = async k => { d.querySelector(`[data-ffilter="${k}"]`).click(); await sleep(20); return tiles().map(t => +t.querySelector(".no").textContent.slice(1)); };
   const exp = {
     needYou: ALL.filter(n => !prem(invA.get(n))),

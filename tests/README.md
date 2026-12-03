@@ -29,7 +29,7 @@ To test another copy of the page, set `PAGE`: `PAGE=/path/to/index.html npm test
 
 | File | Checks |
 |---|---|
-| `foil-and-spares.test.js` | Per-finish spare rule; trade-board groups; "Include spare foils" switch; Foil Binder progress, filters, art fallback and foil prices; Binders "You can get"; Swap sides on the foil view |
+| `foil-and-spares.test.js` | Per-finish spare rule; trade-board groups; "Include spare foils" switch; Foil Binder progress, filters, official foil art and foil prices; official art on the trade board; Binders "You can get"; Swap sides on the foil view |
 | `trade-board.test.js` | Copy link / Copy offer link / Copy as text; offer links re-opening with picks ticked; Swap sides; sorting Other spares by price |
 | `recent-wallets.test.js` | Remembering my wallet and the last 5 trade partners; what gets saved when someone opens a shared link |
 
