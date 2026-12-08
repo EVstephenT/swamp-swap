@@ -49,6 +49,18 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click('[data-ffilter="needYou"]'); await pg.click("#vswitch"); await pg.waitForTimeout(500);
     await pg.locator("#foilTribes .set").first().screenshot({ path: `${OUT}/${name}-5-foil-prices.png` });
     r.noSideways = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    // My Collection
+    await pg.route(/api\.(coingecko|coinbase)\.com/, r => r.fulfill({ json: { solana: { usd: 59.85 } } }));
+    await pg.goto(`https://site.test/?c=${A}&cn=Alex`); await pg.waitForTimeout(1500);
+    r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
+    await pg.screenshot({ path: `${OUT}/${name}-6-collection-top.png` });
+    await pg.click('[data-goal="foil"]'); await pg.waitForTimeout(300);
+    await pg.locator("#cost").screenshot({ path: `${OUT}/${name}-7-cost-foil.png` });
+    await pg.click("#ctab-runs"); await pg.waitForTimeout(300);
+    await pg.locator("#runs").screenshot({ path: `${OUT}/${name}-8-collections.png` });
+    await pg.click('[data-tier="base|2"]'); await pg.waitForTimeout(300); await pg.click("#physEdit"); await pg.waitForTimeout(300);
+    await pg.screenshot({ path: `${OUT}/${name}-9-collection-binder.png` });
+    r.noSidewaysC = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();

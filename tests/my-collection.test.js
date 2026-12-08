@@ -1,0 +1,163 @@
+// My Collection: cost to complete (Any finish / Base / Foil) in SOL and USD, Primary/Secondary/… collections,
+// the collection Binder, physical cards, and switching between Compare and My Collection.
+// Uses a real collection (wallet A in tests/fixtures/holdings.txt); expected values are worked out here independently.
+const { A, B, sleep, nftsFrom, loadFixture, fakeFetch, open, check, done } = require("./lib");
+
+const [inv] = loadFixture();
+const wa = nftsFrom(inv);
+const prices = {};
+for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n === 22 ? null : n / 1000; prices[n + "|Foil"] = n === 84 ? null : n / 100; prices[n + "|Serialized"] = n === 50 ? 0.2 : null; }
+
+// SOL → USD: CoinGecko answers unless told to fail, then Coinbase.
+function withUsd(base, { gecko = 50, coinbase = 40 } = {}) {
+  const calls = { gecko: 0, coinbase: 0 };
+  const f = async url => {
+    const json = b => ({ ok: true, status: 200, json: async () => b });
+    if (url.includes("coingecko")) { calls.gecko++; return gecko ? json({ solana: { usd: gecko } }) : { ok: false, status: 500, json: async () => ({}) }; }
+    if (url.includes("coinbase")) { calls.coinbase++; return coinbase ? json({ data: { amount: String(coinbase), base: "SOL", currency: "USD" } }) : { ok: false, status: 500, json: async () => ({}) }; }
+    return base(url);
+  };
+  f.calls = calls; return f;
+}
+
+// ---- independent expectations ----
+const solStr = v => v.toFixed(v < 1 ? 4 : 2) + " SOL";
+const usdStr = d => "$" + d.toLocaleString("en-US", { minimumFractionDigits: d >= 100 ? 0 : 2, maximumFractionDigits: d >= 100 ? 0 : 2 });
+const ALL = [...Array(120)].map((_, i) => i + 1);
+function count(n, track, phys = {}) {
+  const f = inv.get(n) || {}, p = phys[n] || "";
+  const b = (f.Base || 0) + (p.includes("b") ? 1 : 0);
+  const fo = Object.entries(f).reduce((t, [k, c]) => t + (k !== "Base" ? c : 0), 0) + (p.includes("f") ? 1 : 0);
+  return track === "base" ? b : track === "foil" ? fo : b + fo;
+}
+function floor(n, track) {
+  const fins = track === "base" ? ["Base"] : track === "foil" ? ["Foil", "Serialized"] : ["Base", "Foil", "Serialized"];
+  const vals = fins.map(f => prices[n + "|" + f]).filter(v => v != null);
+  return vals.length ? Math.min(...vals) : null;
+}
+function expect(track, k = 1, phys) {
+  const need = ALL.filter(n => count(n, track, phys) < k);
+  let sum = 0, unlisted = 0;
+  for (const n of need) { const v = floor(n, track); if (v == null) unlisted++; else sum += v; }
+  return { n: need.length, sum, unlisted, have: 120 - need.length };
+}
+const maxTier = (track, phys) => Math.max(1, ...ALL.map(n => count(n, track, phys)));
+
+async function costAndCollections() {
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices }));
+  const p = await open(`https://x.test/swap/?c=${A}&cn=Stitches`, { fetch }).ready(1200);
+  const { d, w } = p;
+  check(d.body.classList.contains("mode-c") && !d.querySelector("#collection").hidden, "a ?c= link opens My Collection");
+  check(d.querySelector('[data-mode="c"]').getAttribute("aria-pressed") === "true" && d.querySelector("#go").textContent === "Show my collection", "mode switch and button show My Collection");
+  check(/Stitches/.test(d.querySelector("#cSummary h2").textContent), "summary shows the name");
+  check(fetch.calls.gecko === 1 && /1 SOL ≈ \$50\.00 \(CoinGecko\)/.test(d.querySelector("#cNote").textContent), "USD rate from CoinGecko is shown", d.querySelector("#cNote").textContent);
+
+  // Goals: Any finish, Base, Foil
+  for (const t of ["any", "base", "foil"]) {
+    const e = expect(t), g = d.querySelector(`[data-goal="${t}"]`);
+    const sol = g.querySelector(".gsol").textContent, usd = g.querySelector(".gusd").textContent, meta = g.querySelector(".gmeta").textContent;
+    if (!e.n) { check(sol === "Complete ✓", `${t}: complete`, sol); continue; }
+    check(sol === solStr(e.sum), `${t}: total ${solStr(e.sum)}`, sol);
+    check(usd === "≈ " + usdStr(e.sum * 50), `${t}: USD ${usdStr(e.sum * 50)}`, usd);
+    check(meta === `${e.n} card${e.n === 1 ? "" : "s"} to buy` + (e.unlisted ? ` · ${e.unlisted} with no listing` : ""), `${t}: ${e.n} to buy, ${e.unlisted} unlisted`, meta);
+    check(g.querySelector(".gprog .num").textContent === `${e.have}/120`, `${t}: ${e.have}/120 collected`);
+  }
+  // Shopping list (Foil goal): sorted by price, no-listing last, rows match the goal
+  d.querySelector('[data-goal="foil"]').click();
+  const ef = expect("foil"), rows = [...d.querySelectorAll("#cost .crow")];
+  check(rows.length === ef.n, `Foil list has ${ef.n} rows`, rows.length);
+  const vals = rows.map(r => r.querySelector(".cprice").classList.contains("na") ? null : parseFloat(r.querySelector(".cprice span").textContent));
+  const listed = vals.filter(v => v != null);
+  check(listed.every((v, i) => !i || v >= listed[i - 1]) && vals.indexOf(null) === -1 || vals.slice(vals.indexOf(null)).every(v => v == null), "list is cheapest first, no-listing cards last", vals);
+  const r50 = rows.find(r => /#50 /.test(r.textContent));
+  if (r50) check(/Serialized/.test(r50.querySelector(".fin").textContent) && /0\.2000 SOL/.test(r50.textContent), "#50 priced at its cheaper Serialized listing");
+  d.querySelector('[data-csort="num"]').click();
+  const nums = [...d.querySelectorAll("#cost .crow .nm")].map(e => +e.textContent.match(/#(\d+)/)[1]);
+  check(nums.every((v, i) => !i || v > nums[i - 1]), "Card # sort");
+  d.querySelector("#copyList").click(); await sleep(50);
+  check(p.clip().startsWith(`Mudwater: ${ef.n} card`) && p.clip().includes(`Total at floor: ${solStr(ef.sum)}, ≈ ${usdStr(ef.sum * 50)}`), "Copy list text has the cards and total", p.clip().slice(0, 200));
+
+  // Collections tab
+  d.querySelector("#ctab-runs").click();
+  check(!d.querySelector("#runs").hidden && d.querySelector("#cost").hidden, "Collections tab shows");
+  check(d.querySelectorAll('[data-tier^="base|"]').length === Math.min(4, maxTier("base")), "first 4 collections shown, the rest behind a link");
+  if (maxTier("base") > 4) d.querySelector("[data-runsall]").click();
+  for (const t of ["base", "foil"]) {
+    const tiers = [...d.querySelectorAll(`[data-tier^="${t}|"]`)];
+    check(tiers.length === maxTier(t), `${t}: ${maxTier(t)} collections listed`, tiers.length);
+    for (const [i, el] of tiers.entries()) {
+      const e = expect(t, i + 1), txt = el.querySelector(".num").textContent;
+      if (!(txt.startsWith(`${e.have}/120`))) { check(false, `${t} collection ${i + 1}: ${e.have}/120`, txt); break; }
+      if (e.n && !el.querySelector(".tcost").textContent.includes(solStr(e.sum))) { check(false, `${t} collection ${i + 1} cost ${solStr(e.sum)}`, el.querySelector(".tcost").textContent); break; }
+      if (i === tiers.length - 1) check(true, `${t}: every collection's count and cost match`);
+    }
+  }
+  check(d.querySelector('[data-tier="base|1"] .tname').textContent.startsWith("Primary") && d.querySelector('[data-tier="base|2"] .tname').textContent.startsWith("Secondary"), "collections are named Primary, Secondary…");
+  // Tap Secondary Base → Binder, Missing filter
+  d.querySelector('[data-tier="base|2"]').click();
+  const e2 = expect("base", 2);
+  check(!d.querySelector("#cbinder").hidden && d.querySelector('[data-ctier="2"]').getAttribute("aria-pressed") === "true" && d.querySelector('[data-cfilter="missing"]').getAttribute("aria-pressed") === "true", "tapping a collection opens it in the Binder, showing missing cards");
+  check(d.querySelectorAll("#cbinder .tile").length === e2.n, `Binder shows the ${e2.n} cards missing from Secondary Base`, d.querySelectorAll("#cbinder .tile").length);
+  d.querySelector('[data-ctrack="foil"]').click(); d.querySelector('[data-ctier="1"]').click(); d.querySelector('[data-cfilter="all"]').click();
+  const tiles = d.querySelectorAll("#cbinder .tile"), greyed = d.querySelectorAll("#cbinder .tile.unowned");
+  check(tiles.length === 120 && greyed.length === expect("foil").n, "Foil Primary binder: all 120, missing ones greyed", [tiles.length, greyed.length]);
+  check([...tiles].every(t => /\/w\/512\//.test(t.querySelector("img").src)), "binder uses official art");
+  check(!p.errs.length, "no script errors", p.errs);
+  return p;
+}
+
+async function physical() {
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices }), { gecko: 0, coinbase: 40 });
+  const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
+  const { d, w } = p;
+  check(fetch.calls.coinbase === 1 && /\(Coinbase\)/.test(d.querySelector("#cNote").textContent), "falls back to Coinbase when CoinGecko fails");
+  check(d.querySelector("#physSwitch").getAttribute("aria-checked") === "false", "Include physical starts off");
+  const missBase = ALL.filter(n => count(n, "base") === 0), missFoil = ALL.filter(n => count(n, "foil") === 0);
+  const nb = missBase[0], nf = missFoil[0];
+  d.querySelector("#ctab-cbinder").click(); d.querySelector('[data-ctrack="base"]').click();
+  d.querySelector("#physEdit").click();
+  const tick = sel => { const b = d.querySelector(`input[data-phys="${sel}"]`); b.checked = true; b.dispatchEvent(new w.Event("change", { bubbles: true })); };
+  tick(nb + "|b"); tick(nf + "|f");
+  const phys = { [nb]: "b" }; phys[nf] = (phys[nf] || "") + "f";
+  check(d.querySelector("#physSwitch").getAttribute("aria-checked") === "true", "marking a physical card turns Include physical on");
+  const saved = JSON.parse(w.localStorage.getItem("swampswap.physical") || "{}")[A] || {};
+  check(saved[nb] && saved[nb].includes("b") && saved[nf] && saved[nf].includes("f"), "physical cards saved in this browser, per wallet", saved);
+  const gb = d.querySelector('[data-goal="base"] .gmeta').textContent, eb = expect("base", 1, phys);
+  check(gb.startsWith(`${eb.n} card`), `Base goal counts the physical card (${eb.n} to buy)`, gb);
+  check(/P/.test([...d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent), "physical badge on the tile");
+  d.querySelector("#physSwitch").click();
+  check(d.querySelector('[data-goal="base"] .gmeta').textContent.startsWith(`${expect("base").n} card`), "turning the switch off leaves physical cards out");
+  // Reopen: still marked, switch off again
+  const q = await open(`https://x.test/swap/?c=${A}`, { fetch, storage: p.storage() }).ready(1200);
+  check(q.d.querySelector("#physSwitch").getAttribute("aria-checked") === "false" && /2 marked/.test(q.d.querySelector("#physCount").textContent), "after reopening: 2 marked, switch starts off", q.d.querySelector("#physCount").textContent);
+  check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
+}
+
+async function modesAndWallets() {
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa, [B]: wa.slice(0, 50) }, prices }));
+  // Typed in: becomes "me"; switching modes keeps the wallet and URL tidy
+  const p = await open("https://x.test/swap/", { fetch }).ready();
+  const { d, w } = p;
+  d.querySelector('[data-mode="c"]').click();
+  check(d.body.classList.contains("mode-c") && /Enter your wallet/.test(d.querySelector("#status").textContent), "switching to My Collection asks for a wallet");
+  d.querySelector("#addrA").value = A; d.querySelector("#nameA").value = "Stitches";
+  d.querySelector("#go").click(); await sleep(900);
+  check(JSON.parse(w.localStorage.getItem("swampswap.me")).addr === A && w.location.search === `?c=${A}&cn=Stitches`, "typed wallet is remembered, link updates", w.location.search);
+  d.querySelector('[data-mode="t"]').click();
+  check(!d.body.classList.contains("mode-c") && d.querySelector("#go").textContent === "Compare" && w.location.search === "", "back to Compare");
+  d.querySelector("#addrB").value = B; d.querySelector("#go").click(); await sleep(900);
+  check(!d.querySelector("#tabs").hidden && /&b=/.test(w.location.search), "Compare still works after visiting My Collection");
+  d.querySelector('[data-mode="c"]').click();
+  check(!d.querySelector("#collection").hidden && w.location.search.startsWith("?c="), "My Collection keeps its loaded wallet");
+  // Someone else's collection link doesn't replace "me"
+  const q = await open(`https://x.test/swap/?c=${B}`, { fetch, storage: { "swampswap.me": JSON.stringify({ name: "Stitches", addr: A }) } }).ready(1200);
+  check(JSON.parse(q.w.localStorage.getItem("swampswap.me")).addr === A, "someone else's ?c= link doesn't replace your saved wallet");
+  check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
+}
+
+(async () => {
+  console.log("cost and collections"); await costAndCollections();
+  console.log("physical cards"); await physical();
+  console.log("modes and wallets"); await modesAndWallets();
+  done("my-collection");
+})();
