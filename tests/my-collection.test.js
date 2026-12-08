@@ -81,8 +81,10 @@ async function costAndCollections() {
   d.querySelector("#ctab-runs").click();
   check(!d.querySelector("#runs").hidden && d.querySelector("#cost").hidden, "Collections tab shows");
   check(d.querySelectorAll('[data-tier^="base|"]').length === Math.min(4, maxTier("base")), "first 4 collections shown, the rest behind a link");
+  const order = [...d.querySelectorAll("#runs .track")].map(t => t.querySelector("[data-tier]").dataset.tier.split("|")[0]).join(",");
+  check(order === "any,base,foil", "Collections has Any finish, Base and Foil tracks, in that order", order);
   if (maxTier("base") > 4) d.querySelector("[data-runsall]").click();
-  for (const t of ["base", "foil"]) {
+  for (const t of ["any", "base", "foil"]) {
     const tiers = [...d.querySelectorAll(`[data-tier^="${t}|"]`)];
     check(tiers.length === maxTier(t), `${t}: ${maxTier(t)} collections listed`, tiers.length);
     for (const [i, el] of tiers.entries()) {
@@ -102,6 +104,9 @@ async function costAndCollections() {
   const tiles = d.querySelectorAll("#cbinder .tile"), greyed = d.querySelectorAll("#cbinder .tile.unowned");
   check(tiles.length === 120 && greyed.length === expect("foil").n, "Foil Primary binder: all 120, missing ones greyed", [tiles.length, greyed.length]);
   check([...tiles].every(t => /\/w\/512\//.test(t.querySelector("img").src)), "binder uses official art");
+  // Any finish track in the Binder
+  d.querySelector('[data-ctrack="any"]').click(); d.querySelector('[data-ctier="2"]').click(); d.querySelector('[data-cfilter="missing"]').click();
+  check(d.querySelectorAll("#cbinder .tile").length === expect("any", 2).n, `Any finish Secondary: ${expect("any", 2).n} missing`, d.querySelectorAll("#cbinder .tile").length);
   check(!p.errs.length, "no script errors", p.errs);
   return p;
 }
@@ -111,7 +116,8 @@ async function physical() {
   const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
   const { d, w } = p;
   check(fetch.calls.coinbase === 1 && /\(Coinbase\)/.test(d.querySelector("#cNote").textContent), "falls back to Coinbase when CoinGecko fails");
-  check(d.querySelector("#physSwitch").getAttribute("aria-checked") === "false", "Include physical starts off");
+  const src = (dd = d) => dd.querySelector('[data-src][aria-pressed="true"]').dataset.src;
+  check(src() === "digital", "Count starts on Digital");
   const missBase = ALL.filter(n => count(n, "base") === 0), missFoil = ALL.filter(n => count(n, "foil") === 0);
   const nb = missBase[0], nf = missFoil[0];
   d.querySelector("#ctab-cbinder").click(); d.querySelector('[data-ctrack="base"]').click();
@@ -119,17 +125,23 @@ async function physical() {
   const tick = sel => { const b = d.querySelector(`input[data-phys="${sel}"]`); b.checked = true; b.dispatchEvent(new w.Event("change", { bubbles: true })); };
   tick(nb + "|b"); tick(nf + "|f");
   const phys = { [nb]: "b" }; phys[nf] = (phys[nf] || "") + "f";
-  check(d.querySelector("#physSwitch").getAttribute("aria-checked") === "true", "marking a physical card turns Include physical on");
+  check(src() === "both", "marking a physical card switches Count to Digital + physical");
   const saved = JSON.parse(w.localStorage.getItem("swampswap.physical") || "{}")[A] || {};
   check(saved[nb] && saved[nb].includes("b") && saved[nf] && saved[nf].includes("f"), "physical cards saved in this browser, per wallet", saved);
   const gb = d.querySelector('[data-goal="base"] .gmeta').textContent, eb = expect("base", 1, phys);
   check(gb.startsWith(`${eb.n} card`), `Base goal counts the physical card (${eb.n} to buy)`, gb);
   check(/P/.test([...d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent), "physical badge on the tile");
-  d.querySelector("#physSwitch").click();
-  check(d.querySelector('[data-goal="base"] .gmeta').textContent.startsWith(`${expect("base").n} card`), "turning the switch off leaves physical cards out");
-  // Reopen: still marked, switch off again
+  // Physical only: just the marked cards count
+  d.querySelector('[data-src="physical"]').click();
+  const physOnly = { base: ALL.filter(n => (phys[n] || "").includes("b")).length, foil: ALL.filter(n => (phys[n] || "").includes("f")).length, any: Object.keys(phys).length };
+  for (const t of ["any", "base", "foil"]) check(d.querySelector(`[data-goal="${t}"] .gprog .num`).textContent === `${physOnly[t]}/120`, `Physical only: ${t} ${physOnly[t]}/120`, d.querySelector(`[data-goal="${t}"] .gprog .num`).textContent);
+  check(!/digital cards/.test(d.querySelector("#cSummary").textContent) && /Physical only/.test(d.querySelector("#cNote").textContent), "Physical only summary and note");
+  check([...d.querySelectorAll("#cbinder .tile")].every(t => !t.querySelector(".cnt:not(.phys)")), "Physical only binder shows no digital chips");
+  d.querySelector('[data-src="digital"]').click();
+  check(d.querySelector('[data-goal="base"] .gmeta').textContent.startsWith(`${expect("base").n} card`), "Digital leaves physical cards out");
+  // Reopen: still marked, Count back to Digital
   const q = await open(`https://x.test/swap/?c=${A}`, { fetch, storage: p.storage() }).ready(1200);
-  check(q.d.querySelector("#physSwitch").getAttribute("aria-checked") === "false" && /2 marked/.test(q.d.querySelector("#physCount").textContent), "after reopening: 2 marked, switch starts off", q.d.querySelector("#physCount").textContent);
+  check(src(q.d) === "digital" && /2 physical cards marked/.test(q.d.querySelector("#physCount").textContent), "after reopening: 2 marked, Count starts on Digital", q.d.querySelector("#physCount").textContent);
   check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
 }
 

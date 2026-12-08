@@ -264,7 +264,12 @@ body.mode-c #summary, body.mode-c #result, body.mode-c #tabs, body.mode-c #trade
 body:not(.mode-c) #collection { display: none !important; }
 .copts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
 .copts .pnote { max-width: 60ch; }
-.phys-sw .pcount { color: var(--muted); font-weight: 400; }
+.srcs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
+.srcs .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+.seg button { background: none; border: 0; border-radius: 999px; padding: 5px 11px; color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--you); }
+.srcs .pcount { color: var(--muted); }
 /* Cost to complete */
 .goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .goal { text-align: left; display: grid; gap: 4px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; color: var(--fg); min-width: 0; }
@@ -292,7 +297,7 @@ body:not(.mode-c) #collection { display: none !important; }
 .ctotal b { font-family: var(--mono); }
 .cdone { margin: 0; padding: 14px; text-align: center; color: var(--good); font-weight: 600; }
 /* Collections (Primary, Secondary, …) */
-.tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
 .track { gap: 6px; }
 .track.foiltrack { border-color: transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, linear-gradient(100deg, rgba(246,217,122,.45), rgba(243,166,200,.45), rgba(159,216,245,.45), rgba(185,245,200,.45)) border-box; }
 .tier { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; grid-template-areas: "n b c" "n v v"; gap: 2px 10px; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 4px; color: var(--fg); text-align: left; width: 100%; }
@@ -325,6 +330,7 @@ body:not(.mode-c) #collection { display: none !important; }
 }
 @media (max-width: 460px) {
   body.mode-c form.bench { grid-template-columns: 1fr; }
+  .seg button { padding: 5px 9px; }
   .modes button { padding: 7px 11px; font-size: 13px; }
   .cctl .lbl { min-width: 0; width: 100%; }
   .tier { grid-template-columns: 80px minmax(0, 1fr) auto; }
@@ -442,7 +448,9 @@ body:not(.mode-c) #collection { display: none !important; }
       <button role="tab" id="ctab-cbinder" aria-selected="false" aria-controls="cbinder">Binder</button>
     </div>
     <div class="copts">
-      <button type="button" class="vswitch phys-sw" id="physSwitch" role="switch" aria-checked="false"><span class="track" aria-hidden="true"></span><span>Include physical cards <span class="pcount" id="physCount"></span></span></button>
+      <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
+        <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked">Physical only</button></span>
+        <span class="pcount" id="physCount"></span></div>
       <p class="pnote" id="cNote"></p>
     </div>
     <section id="cost" role="tabpanel" aria-labelledby="ctab-cost" class="wrap" style="gap:12px"></section>
@@ -1131,12 +1139,12 @@ function toggleFoilExtra() {
 // Two tracks: Base (Base copies) and Foil (Foil, Serialized or Cracked Ice 1/1). Copies fill collections in order:
 // 3 Base copies of a card count toward the Primary, Secondary and Third Base collections; 1 copy only toward Primary.
 // "Any finish" = at least one copy of each card in any finish. Costs use the floor-price snapshot (cheapest listing).
-// Physical cards are marked by hand (one Base and/or one Foil per card), saved in this browser only, and count only
-// while "Include physical cards" is on. They never reach the trade board.
+// Physical cards are marked by hand (one Base and/or one Foil per card) and saved in this browser only. "Count" picks what
+// is counted: Digital, Digital + physical, or Physical only. Physical cards never reach the trade board.
 const TIER_NAMES = ["Primary", "Secondary", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"];
 const tierName = k => TIER_NAMES[k - 1] || k + "th";
 const TRACKS = { any: "Any finish", base: "Base", foil: "Foil" };
-Object.assign(state, { mode: "t", C: null, nameC: "You", goal: "any", csort: "asc", physOn: false, physEdit: false, ctrack: "base", ctier: 1, cfilter: "all", usd: null, runsAll: false });
+Object.assign(state, { mode: "t", C: null, nameC: "You", goal: "any", csort: "asc", src: "digital", physEdit: false, ctrack: "any", ctier: 1, cfilter: "all", usd: null, runsAll: false });
 
 // Physical cards: { [wallet]: { [num]: "b" | "f" | "bf" } }
 function physAll() { return store.get("physical", {}); }
@@ -1151,9 +1159,9 @@ function setPhys(num, code, on) {
   store.set("physical", all);
 }
 
-// How many copies of a card count toward a track (physical included only when the switch is on).
+// How many copies of a card count toward a track, depending on Count (digital, digital + physical, or physical only).
 function trackCount(num, track) {
-  const f = (state.C && state.C.cards.get(num)) || {}, ph = state.physOn ? physOf(num) : "";
+  const f = state.src === "physical" ? {} : (state.C && state.C.cards.get(num)) || {}, ph = state.src === "digital" ? "" : physOf(num);
   const base = (f.Base || 0) + (ph.includes("b") ? 1 : 0);
   const foil = Object.entries(f).reduce((t, [k, n]) => t + (isPremium(k) ? n : 0), 0) + (ph.includes("f") ? 1 : 0);
   return track === "base" ? base : track === "foil" ? foil : base + foil;
@@ -1209,12 +1217,13 @@ function snapWhen() {
   return sn.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (sameDay ? "" : " on " + sn.updated.toLocaleDateString([], { month: "short", day: "numeric" }));
 }
 function renderCollectionNote() {
-  const parts = [state.snap ? `Floor prices from OpenSea as of ${snapWhen()}.` : "Floor prices aren't available right now, so costs can't be added up."];
+  const parts = state.src === "physical" ? ["Physical only: costs are OpenSea floors for the digital cards."] : [];
+  parts.push(state.snap ? `Floor prices from OpenSea as of ${snapWhen()}.` : "Floor prices aren't available right now, so costs can't be added up.");
   parts.push(state.usd ? `1 SOL ≈ ${usd(1)} (${state.usd.src}).` : "Dollar prices are loading or unavailable.");
   $("#cNote").textContent = parts.join(" ");
   const n = physMarked();
-  $("#physCount").textContent = n ? `(${n} marked)` : "(none marked yet)";
-  $("#physSwitch").setAttribute("aria-checked", state.physOn);
+  $("#physCount").textContent = n ? `${n} physical card${n === 1 ? "" : "s"} marked` : "No physical cards marked yet (mark them in the Binder)";
+  document.querySelectorAll("[data-src]").forEach(b => b.setAttribute("aria-pressed", b.dataset.src === state.src));
 }
 
 function renderCSummary() {
@@ -1226,8 +1235,8 @@ function renderCSummary() {
       <div class="stat"><b>${designs}<small style="font-size:13px;color:var(--muted)">/120</small></b><span>designs</span></div>
       <div class="stat"><b>${bases}<small style="font-size:13px;color:var(--muted)">/120</small></b><span>in Base</span></div>
       <div class="stat"><b>${foils}<small style="font-size:13px;color:var(--muted)">/120</small></b><span>in Foil</span></div>
-      <div class="stat"><b>${inv.total}</b><span>digital cards</span></div>
-      ${n ? `<div class="stat"><b>${n}</b><span>physical${state.physOn ? " (included)" : " (not included)"}</span></div>` : ""}
+      ${state.src === "physical" ? "" : `<div class="stat"><b>${inv.total}</b><span>digital cards</span></div>`}
+      ${n || state.src === "physical" ? `<div class="stat"><b>${n}</b><span>physical${state.src === "digital" ? " (not counted)" : ""}</span></div>` : ""}
     </div>
     <div class="bar" aria-label="${Math.round(designs / 120 * 100)}% of the designs"><i style="width:${designs / 120 * 100}%;background:var(--you)"></i></div>`;
 }
@@ -1277,11 +1286,11 @@ async function copyList() {
   const need = sortNeeded(neededFor(state.goal, 1), state.csort), s = sumOf(need);
   const title = state.goal === "any" ? "any finish" : TRACKS[state.goal];
   const line = x => `#${x.num} ${CARD[x.num].name} (${x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish}): ${x.v == null ? "no listing" : solUsd(x.v, ", ")}`;
-  const text = `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title})\n\n${need.map(line).join("\n")}\n\nTotal at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. ${location.origin + location.pathname}`;
+  const text = `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\nTotal at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. ${location.origin + location.pathname}`;
   await copyText(text, "#copyList", "List copied");
 }
 
-// Collections: Primary, Secondary, … for Base and Foil, each with what it would cost to finish.
+// Collections: Primary, Secondary, … for Any finish, Base and Foil, each with what it would cost to finish.
 function renderRuns() {
   const box = $("#runs"); if (!state.C) return;
   const track = t => {
@@ -1295,10 +1304,11 @@ function renderRuns() {
         <span class="tcost">${done ? "Complete" : `${need.length} to go · <b>${state.snap ? solUsd(s.sol) : "—"}</b>${s.unlisted ? ` + ${s.unlisted} no listing` : ""}`}</span>
       </button>`;
     }).join("") + (top > 4 ? `<button type="button" class="more" data-runsall>${state.runsAll ? "Show fewer collections" : `Show ${top - 4} more collection${top - 4 === 1 ? "" : "s"}`}</button>` : "");
-    return `<article class="set track${t === "foil" ? " foiltrack" : ""}"><div class="set-head"><h4>${t === "foil" ? `<span class="holo-t">✦ Foil</span><span class="rng">Foil, Serialized or Cracked Ice 1/1</span>` : `Base<span class="rng">Base copies</span>`}</h4></div>${rows}</article>`;
+    const head = t === "foil" ? `<span class="holo-t">✦ Foil</span><span class="rng">Foil, Serialized or Cracked Ice 1/1</span>` : t === "base" ? `Base<span class="rng">Base copies</span>` : `Any finish<span class="rng">copies in any finish</span>`;
+    return `<article class="set track${t === "foil" ? " foiltrack" : ""}"><div class="set-head"><h4>${head}</h4></div>${rows}</article>`;
   };
-  box.innerHTML = `<div class="tracks">${track("base")}${track("foil")}</div>
-    <p class="pnote">Each collection holds one copy of every card. Copies fill the lowest collection first, so 3 Base copies of a card count toward your Primary, Secondary and Third Base collections. Costs use one floor-price copy per missing card; buying several copies of the same card usually costs more. Tap a collection to see it in the Binder.</p>`;
+  box.innerHTML = `<div class="tracks">${track("any")}${track("base")}${track("foil")}</div>
+    <p class="pnote">Each collection holds one copy of every card. Copies fill the lowest collection first, so 3 Base copies of a card count toward your Primary, Secondary and Third Base collections, and any finish counts toward Any finish. Costs use one floor-price copy per missing card; buying several copies of the same card usually costs more. Tap a collection to see it in the Binder.</p>`;
 }
 
 // Binder: one track and one collection at a time; also where physical cards are marked.
@@ -1313,11 +1323,11 @@ function renderCBinder() {
   }).join("");
   const passes = n => state.cfilter === "missing" ? trackCount(n, t) < k : state.cfilter === "have" ? trackCount(n, t) >= k : true;
   let html = `<div class="cctl">
-    <div class="row"><span class="lbl">Track</span><button type="button" class="chip" data-ctrack="base" aria-pressed="${t === "base"}">Base</button><button type="button" class="chip holo" data-ctrack="foil" aria-pressed="${t === "foil"}"><span class="holo-t">✦ Foil</span></button></div>
+    <div class="row"><span class="lbl">Track</span><button type="button" class="chip" data-ctrack="any" aria-pressed="${t === "any"}">Any finish</button><button type="button" class="chip" data-ctrack="base" aria-pressed="${t === "base"}">Base</button><button type="button" class="chip holo" data-ctrack="foil" aria-pressed="${t === "foil"}"><span class="holo-t">✦ Foil</span></button></div>
     <div class="row"><span class="lbl">Collection</span>${tiers}</div>
     <div class="row"><span class="lbl">Show</span>${[["all", "All 120"], ["missing", "Missing"], ["have", "Collected"]].map(([f, l]) => `<button type="button" class="chip" data-cfilter="${f}" aria-pressed="${state.cfilter === f}">${l}</button>`).join("")}
       <button type="button" class="btn small${state.physEdit ? " editing" : ""}" id="physEdit" aria-pressed="${state.physEdit}">${state.physEdit ? "Done marking" : "Mark physical cards"}</button></div>
-    ${state.physEdit ? `<p class="pnote">Tick the physical cards you own that aren't in your wallet. They're saved in this browser only, and count while "Include physical cards" is on.</p>` : ""}
+    ${state.physEdit ? `<p class="pnote">Tick the physical cards you own that aren't in your wallet. They're saved in this browser only. Use Count above to include them, or to see your physical cards on their own.</p>` : ""}
   </div>`;
   for (const tribe of Object.keys(DATA.tribes)) {
     const sets = DATA.sets.filter(s => s.tribe === tribe);
@@ -1326,15 +1336,16 @@ function renderCBinder() {
       const nums = s.cards.filter(passes); if (!nums.length) continue;
       const have = s.cards.filter(n => trackCount(n, t) >= k).length, done = have === s.cards.length;
       const tiles = nums.map(n => {
-        const c = CARD[n], got = trackCount(n, t) >= k, f = state.C.cards.get(n) || {}, ph = physOf(n);
-        const chips = Object.entries(f).filter(([fin]) => t === "base" ? fin === "Base" : isPremium(fin)).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0]))
+        const c = CARD[n], got = trackCount(n, t) >= k, f = state.src === "physical" ? {} : state.C.cards.get(n) || {}, ph = state.src === "digital" && !state.physEdit ? "" : physOf(n);
+        const pcode = t === "base" ? "b" : t === "foil" ? "f" : "", hasP = pcode ? ph.includes(pcode) : !!ph;
+        const chips = Object.entries(f).filter(([fin]) => t === "any" || (t === "base" ? fin === "Base" : isPremium(fin))).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0]))
           .map(([fin, m]) => `<span class="cnt ${finishClass(fin)}" title="${esc(fin)}">${esc(finishBadge(fin))}×${m}</span>`).join("")
-          + (ph.includes(t === "base" ? "b" : "f") ? `<span class="cnt phys" title="Physical ${t === "base" ? "Base" : "Foil"} (marked by you)">P</span>` : "");
+          + (hasP ? `<span class="cnt phys" title="Physical ${ph === "bf" && !pcode ? "Base and Foil" : (pcode || ph) === "b" ? "Base" : "Foil"} (marked by you)">P${!pcode && ph === "bf" ? "×2" : ""}</span>` : "");
         const fl = got ? null : floorFor(n, t);
         return `<div class="tile${got ? "" : " unowned"}">
           <div class="art"><img src="${esc(artFor(n, t === "foil" ? "Foil" : "Base"))}" alt="${esc(c.name)}" loading="lazy"><span class="no">#${n}</span></div>
           <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
-          <div class="own"><div>${chips || `<span class="miss">${t === "base" ? "no Base" : "no foil"}</span>`}</div></div>
+          <div class="own"><div>${chips || `<span class="miss">${t === "base" ? "no Base" : t === "foil" ? "no foil" : "not collected"}</span>`}</div></div>
           ${fl && fl.v !== undefined ? `<div class="tcp${fl.v == null ? " na" : ""}" title="Cheapest listing on OpenSea"><span>${fl.v == null ? "no listing" : sol(fl.v)}</span><span>${fl.v == null ? "" : usd(fl.v)}</span></div>` : ""}
           ${state.physEdit ? `<div class="physrow"><label><input type="checkbox" data-phys="${n}|b"${ph.includes("b") ? " checked" : ""}>Physical Base</label><label><input type="checkbox" data-phys="${n}|f"${ph.includes("f") ? " checked" : ""}>Physical Foil</label></div>` : ""}
         </div>`;
@@ -1399,7 +1410,7 @@ function setMode(m) {
 $("#bench").addEventListener("submit", e => { e.preventDefault(); if (state.mode === "c") showCollection(false); else compare(false); });
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { if (state.mode !== b.dataset.mode) setMode(b.dataset.mode); }));
 ["cost", "runs", "cbinder"].forEach(t => $("#ctab-" + t).addEventListener("click", () => showCTab(t)));
-$("#physSwitch").addEventListener("click", () => { state.physOn = !state.physOn; renderCollection(); });
+document.querySelectorAll("[data-src]").forEach(b => b.addEventListener("click", () => { state.src = b.dataset.src; renderCollection(); }));
 $("#recent").addEventListener("click", e => {
   const fill = e.target.closest("[data-fill]"), forget = e.target.closest("[data-forget]");
   if (fill) { const r = store.get("recent", []).find(x => x.addr === fill.dataset.fill); if (r) { $("#nameB").value = r.name; $("#addrB").value = r.addr; $("#go").focus(); } }
@@ -1444,7 +1455,7 @@ document.addEventListener("change", e => {
   const ph = e.target.dataset && e.target.dataset.phys; if (!ph || !state.C) return;
   const [num, code] = ph.split("|");
   setPhys(+num, code, e.target.checked);
-  if (e.target.checked) state.physOn = true;   // marking a card turns "Include physical cards" on so it counts right away
+  if (e.target.checked && state.src === "digital") state.src = "both";   // marking a card starts counting physical cards right away
   renderCollection();
 });
 

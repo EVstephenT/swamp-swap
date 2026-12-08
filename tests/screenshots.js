@@ -54,6 +54,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.goto(`https://site.test/?c=${A}&cn=Alex`); await pg.waitForTimeout(1500);
     r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
     await pg.screenshot({ path: `${OUT}/${name}-6-collection-top.png` });
+    await pg.locator("#collection .copts").screenshot({ path: `${OUT}/${name}-6b-count.png` });
     await pg.click('[data-goal="foil"]'); await pg.waitForTimeout(300);
     await pg.locator("#cost").screenshot({ path: `${OUT}/${name}-7-cost-foil.png` });
     await pg.click("#ctab-runs"); await pg.waitForTimeout(300);
