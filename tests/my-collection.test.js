@@ -135,10 +135,19 @@ async function physical() {
   d.querySelector('[data-src="physical"]').click();
   const physOnly = { base: ALL.filter(n => (phys[n] || "").includes("b")).length, foil: ALL.filter(n => (phys[n] || "").includes("f")).length, any: Object.keys(phys).length };
   for (const t of ["any", "base", "foil"]) check(d.querySelector(`[data-goal="${t}"] .gprog .num`).textContent === `${physOnly[t]}/120`, `Physical only: ${t} ${physOnly[t]}/120`, d.querySelector(`[data-goal="${t}"] .gprog .num`).textContent);
-  check(!/digital cards/.test(d.querySelector("#cSummary").textContent) && /Physical only/.test(d.querySelector("#cNote").textContent), "Physical only summary and note");
+  check(!/digital cards/.test(d.querySelector("#cSummary").textContent) && /Physical only: prices for physical cards are coming soon/.test(d.querySelector("#cNote").textContent), "Physical only summary and note");
+  // Costs are greyed out as "Coming soon" (OpenSea floors are for digital cards)
+  check(["any", "base", "foil"].every(t => { const g = d.querySelector(`[data-goal="${t}"]`); return g.classList.contains("soon") && g.querySelector(".gsol").textContent === "Coming soon" && /to collect$/.test(g.querySelector(".gmeta").textContent); }), "Physical only: cost cards show Coming soon");
+  check(!/SOL|\$/.test(d.querySelector("#cost").textContent) && /coming soon/.test(d.querySelector("#cost .clist").textContent), "Physical only: no SOL or $ on the Cost tab, coming-soon note shown");
+  check(d.querySelectorAll("#cost [data-csort]").length === 1 && d.querySelector('#cost [data-csort="num"]').getAttribute("aria-pressed") === "true", "Physical only: list sorted by card #, no price sorts");
+  check(!/SOL|\$/.test(d.querySelector("#runs").textContent) && /prices coming soon/.test(d.querySelector("#runs").textContent), "Physical only: Collections show prices coming soon");
+  check(!d.querySelector("#cbinder .tcp"), "Physical only: no prices on binder tiles");
+  d.querySelector('[data-goal="base"]').click(); d.querySelector("#copyList").click(); await sleep(50);
+  check(!/SOL|Total at floor/.test(p.clip()) && /physical\)/.test(p.clip()), "Physical only: copied list has cards, no prices", p.clip().slice(0, 120));
   check([...d.querySelectorAll("#cbinder .tile")].every(t => !t.querySelector(".cnt:not(.phys)")), "Physical only binder shows no digital chips");
   d.querySelector('[data-src="digital"]').click();
   check(d.querySelector('[data-goal="base"] .gmeta').textContent.startsWith(`${expect("base").n} card`), "Digital leaves physical cards out");
+  check(d.querySelector('#cost [data-csort="asc"]').getAttribute("aria-pressed") === "true" && /SOL/.test(d.querySelector('[data-goal="base"] .gsol').textContent), "back on Digital: prices and price sort return");
   // Reopen: still marked, Count back to Digital
   const q = await open(`https://x.test/swap/?c=${A}`, { fetch, storage: p.storage() }).ready(1200);
   check(src(q.d) === "digital" && /2 physical cards marked/.test(q.d.querySelector("#physCount").textContent), "after reopening: 2 marked, Count starts on Digital", q.d.querySelector("#physCount").textContent);

@@ -282,6 +282,8 @@ body:not(.mode-c) #collection { display: none !important; }
 .goal .gmeta { font-size: 12px; color: var(--muted); }
 .goal .gprog { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-size: 12px; margin-top: 4px; }
 .goal .done { color: var(--good); font-weight: 600; }
+.goal.soon .gsol { color: var(--muted); font-size: 18px; }
+.goal.soon .gusd, .soonlbl { color: var(--muted); font-style: italic; }
 .clist { gap: 8px; }
 .clist .set-head { gap: 6px 12px; }
 .clist .set-head h4 { font-size: 15px; }
@@ -449,7 +451,7 @@ body:not(.mode-c) #collection { display: none !important; }
     </div>
     <div class="copts">
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
-        <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked">Physical only</button></span>
+        <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked (prices coming soon)">Physical only</button></span>
         <span class="pcount" id="physCount"></span></div>
       <p class="pnote" id="cNote"></p>
     </div>
@@ -1217,7 +1219,7 @@ function snapWhen() {
   return sn.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (sameDay ? "" : " on " + sn.updated.toLocaleDateString([], { month: "short", day: "numeric" }));
 }
 function renderCollectionNote() {
-  const parts = state.src === "physical" ? ["Physical only: costs are OpenSea floors for the digital cards."] : [];
+  const parts = state.src === "physical" ? ["Physical only: prices for physical cards are coming soon, so costs are hidden."] : [];
   parts.push(state.snap ? `Floor prices from OpenSea as of ${snapWhen()}.` : "Floor prices aren't available right now, so costs can't be added up.");
   parts.push(state.usd ? `1 SOL ≈ ${usd(1)} (${state.usd.src}).` : "Dollar prices are loading or unavailable.");
   $("#cNote").textContent = parts.join(" ");
@@ -1253,40 +1255,47 @@ function sortNeeded(list, by) {
 }
 function renderCost() {
   const box = $("#cost"); if (!state.C) return;
+  // Physical only: OpenSea floors are for digital cards, so physical costs show "Coming soon" (needs price data from
+  // several sources; planned for when Stephen's physical cards arrive).
+  const soon = state.src === "physical";
+  const sortBy = soon ? "num" : state.csort;   // prices can't sort physical cards, so the list goes by card number
   const goals = Object.keys(TRACKS).map(t => {
     const need = neededFor(t, 1), s = sumOf(need), have = 120 - need.length, done = !need.length;
-    return `<button type="button" class="goal${t === "foil" ? " foilgoal" : ""}" data-goal="${t}" aria-pressed="${state.goal === t}">
+    return `<button type="button" class="goal${t === "foil" ? " foilgoal" : ""}${soon && !done ? " soon" : ""}" data-goal="${t}" aria-pressed="${state.goal === t}">
       <span class="glabel">${t === "foil" ? `<span class="holo-t">✦ Foil</span>` : TRACKS[t]}</span>
-      <b class="gsol">${done ? "Complete ✓" : state.snap ? sol(s.sol) : "—"}</b>
-      <span class="gusd">${done || !state.snap ? "" : usd(s.sol) ? "≈ " + usd(s.sol) : ""}</span>
-      <span class="gmeta">${done ? "Every card collected" : `${s.n} card${s.n === 1 ? "" : "s"} to buy${s.unlisted ? ` · ${s.unlisted} with no listing` : ""}`}</span>
+      <b class="gsol">${done ? "Complete ✓" : soon ? "Coming soon" : state.snap ? sol(s.sol) : "—"}</b>
+      <span class="gusd">${done || (!soon && !state.snap) ? "" : soon ? "Physical prices" : usd(s.sol) ? "≈ " + usd(s.sol) : ""}</span>
+      <span class="gmeta">${done ? "Every card collected" : soon ? `${s.n} card${s.n === 1 ? "" : "s"} to collect` : `${s.n} card${s.n === 1 ? "" : "s"} to buy${s.unlisted ? ` · ${s.unlisted} with no listing` : ""}`}</span>
       <span class="gprog"><span class="bar"><i style="width:${have / 120 * 100}%;background:${t === "foil" ? "var(--holo)" : "var(--you)"}"></i></span><span class="num ${done ? "done" : ""}">${have}/120</span></span>
     </button>`;
   }).join("");
-  const need = sortNeeded(neededFor(state.goal, 1), state.csort), s = sumOf(need);
+  const need = sortNeeded(neededFor(state.goal, 1), sortBy), s = sumOf(need);
+  const rowFin = x => soon ? (state.goal === "foil" ? "Foil" : "Base") : x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish;
   const rows = need.map(x => {
     const c = CARD[x.num];
-    return `<div class="crow"><img class="thumb" src="${esc(artFor(x.num, x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish, 256))}" alt="" loading="lazy">
+    return `<div class="crow"><img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
-        <span class="sub">${finishChip(x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish)}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span></span>
-      <span class="cprice${x.v == null ? " na" : ""}">${x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}`}</span></div>`;
+        <span class="sub">${soon && state.goal === "any" ? "" : finishChip(rowFin(x))}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span></span>
+      <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}`}</span></div>`;
   }).join("");
   const title = state.goal === "any" ? "Primary collection, any finish" : `${TRACKS[state.goal]}, Primary collection`;
   box.innerHTML = `<div class="goals">${goals}</div>
     <article class="set clist">
       <div class="set-head"><h4>${need.length ? `${need.length} card${need.length === 1 ? "" : "s"} to finish: ${title}` : `${title}: complete ✓`}</h4>
-        ${need.length ? `<div class="ctools"><span class="sorts" role="group" aria-label="Sort the list">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"]].map(([k, l]) => `<button type="button" data-csort="${k}" aria-pressed="${state.csort === k}">${l}</button>`).join("")}</span>
+        ${need.length ? `<div class="ctools"><span class="sorts" role="group" aria-label="Sort the list">${(soon ? [["num", "Card #"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"]]).map(([k, l]) => `<button type="button" data-csort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
           <button type="button" class="linkish" id="copyList">Copy list</button></div>` : ""}</div>
-      ${need.length ? rows + `<div class="ctotal"><span>Total at floor</span><span><b>${solUsd(s.sol)}</b>${s.unlisted ? ` + ${s.unlisted} card${s.unlisted === 1 ? "" : "s"} with no listing` : ""}</span></div>`
+      ${need.length && soon ? rows + `<p class="pnote soonlbl">Prices for physical cards are coming soon. They'll be gathered from several marketplaces.</p>`
+        : need.length ? rows + `<div class="ctotal"><span>Total at floor</span><span><b>${solUsd(s.sol)}</b>${s.unlisted ? ` + ${s.unlisted} card${s.unlisted === 1 ? "" : "s"} with no listing` : ""}</span></div>`
         : `<p class="cdone">Every card is in this collection.</p>`}
-      ${state.goal === "any" && need.length ? `<p class="pnote">Each card is priced at its cheapest finish right now.</p>` : ""}
+      ${state.goal === "any" && need.length && !soon ? `<p class="pnote">Each card is priced at its cheapest finish right now.</p>` : ""}
     </article>`;
 }
 async function copyList() {
-  const need = sortNeeded(neededFor(state.goal, 1), state.csort), s = sumOf(need);
+  const soon = state.src === "physical";
+  const need = sortNeeded(neededFor(state.goal, 1), soon ? "num" : state.csort), s = sumOf(need);
   const title = state.goal === "any" ? "any finish" : TRACKS[state.goal];
-  const line = x => `#${x.num} ${CARD[x.num].name} (${x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish}): ${x.v == null ? "no listing" : solUsd(x.v, ", ")}`;
-  const text = `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\nTotal at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. ${location.origin + location.pathname}`;
+  const line = x => soon ? `#${x.num} ${CARD[x.num].name}` : `#${x.num} ${CARD[x.num].name} (${x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish}): ${x.v == null ? "no listing" : solUsd(x.v, ", ")}`;
+  const text = `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
   await copyText(text, "#copyList", "List copied");
 }
 
@@ -1301,7 +1310,7 @@ function renderRuns() {
         <span class="tname">${tierName(k)}<small>collection ${k}</small></span>
         <span class="bar"><i style="width:${have / 120 * 100}%;background:${t === "foil" ? "var(--holo)" : "var(--you)"}"></i></span>
         <span class="num ${done ? "done" : ""}">${have}/120${done ? " ✓" : ""}</span>
-        <span class="tcost">${done ? "Complete" : `${need.length} to go · <b>${state.snap ? solUsd(s.sol) : "—"}</b>${s.unlisted ? ` + ${s.unlisted} no listing` : ""}`}</span>
+        <span class="tcost">${done ? "Complete" : state.src === "physical" ? `${need.length} to go · <span class="soonlbl">prices coming soon</span>` : `${need.length} to go · <b>${state.snap ? solUsd(s.sol) : "—"}</b>${s.unlisted ? ` + ${s.unlisted} no listing` : ""}`}</span>
       </button>`;
     }).join("") + (top > 4 ? `<button type="button" class="more" data-runsall>${state.runsAll ? "Show fewer collections" : `Show ${top - 4} more collection${top - 4 === 1 ? "" : "s"}`}</button>` : "");
     const head = t === "foil" ? `<span class="holo-t">✦ Foil</span><span class="rng">Foil, Serialized or Cracked Ice 1/1</span>` : t === "base" ? `Base<span class="rng">Base copies</span>` : `Any finish<span class="rng">copies in any finish</span>`;
@@ -1341,7 +1350,7 @@ function renderCBinder() {
         const chips = Object.entries(f).filter(([fin]) => t === "any" || (t === "base" ? fin === "Base" : isPremium(fin))).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0]))
           .map(([fin, m]) => `<span class="cnt ${finishClass(fin)}" title="${esc(fin)}">${esc(finishBadge(fin))}×${m}</span>`).join("")
           + (hasP ? `<span class="cnt phys" title="Physical ${ph === "bf" && !pcode ? "Base and Foil" : (pcode || ph) === "b" ? "Base" : "Foil"} (marked by you)">P${!pcode && ph === "bf" ? "×2" : ""}</span>` : "");
-        const fl = got ? null : floorFor(n, t);
+        const fl = got || state.src === "physical" ? null : floorFor(n, t);
         return `<div class="tile${got ? "" : " unowned"}">
           <div class="art"><img src="${esc(artFor(n, t === "foil" ? "Foil" : "Base"))}" alt="${esc(c.name)}" loading="lazy"><span class="no">#${n}</span></div>
           <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
