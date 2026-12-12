@@ -1,0 +1,10 @@
+# Swamp Swap's physical-card store: saves each wallet's physical Mudwater cards online so they show up in any browser.
+# Built and deployed by Cloudflare Workers Builds from this folder (Root directory: store).
+name = "swamp-store"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[kv_namespaces]]
+binding = "PHYS"

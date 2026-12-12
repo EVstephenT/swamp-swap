@@ -1,0 +1,12 @@
+{
+  "name": "swamp-store",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/store.test.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  }
+}

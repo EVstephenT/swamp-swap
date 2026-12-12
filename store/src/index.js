@@ -1,0 +1,104 @@
+// Swamp Swap physical-card store (Cloudflare Worker + KV).
+//
+//   GET  /p/<wallet>         -> 200 { marks, updated } | 404 { error: "none" }      anyone can read (Stephen, Dec 12, 2026)
+//   PUT  /p/<wallet>         body { marks }, header X-Edit-Code (not needed for the first save)
+//                            -> 201 { code, updated } on the first save (the new edit code; shown once to the browser)
+//                            -> 200 { updated } after that, only with the right edit code, else 403
+//   POST /p/<wallet>/verify  body { code } -> 200 { ok: true } | 403
+//
+// marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies } }, counts 0-99.
+// Only a SHA-256 hash of each edit code is stored. Nobody can recover a lost code, including us.
+
+const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // no 0/O/1/I, so codes are easy to read and type
+const MAX_BODY = 8192, MAX_COPIES = 99, CARDS = 120;
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code",
+  "Access-Control-Max-Age": "86400"
+};
+
+export default {
+  async fetch(req, env) {
+    try { return await handle(req, env); }
+    catch (e) { return json({ error: "server" }, 500); }
+  }
+};
+
+export async function handle(req, env) {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const m = new URL(req.url).pathname.match(/^\/p\/([^/]+)(\/verify)?\/?$/);
+  if (!m) return json({ error: "not found" }, 404);
+  const wallet = m[1];
+  if (!WALLET.test(wallet)) return json({ error: "bad wallet" }, 400);
+  const key = "p:" + wallet, rec = await env.PHYS.get(key, "json");
+
+  if (m[2]) {   // /verify
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    const body = await readBody(req); if (!body) return json({ error: "bad body" }, 400);
+    if (!rec) return json({ error: "none" }, 404);
+    return (await codeOk(wallet, body.code, rec)) ? json({ ok: true }) : json({ error: "wrong code" }, 403);
+  }
+  if (req.method === "GET") {
+    if (!rec) return json({ error: "none" }, 404, { "Cache-Control": "no-store" });
+    return json({ marks: rec.marks, updated: rec.updated }, 200, { "Cache-Control": "no-store" });
+  }
+  if (req.method === "PUT") {
+    const body = await readBody(req); if (!body) return json({ error: "bad body" }, 400);
+    const marks = cleanMarks(body.marks); if (!marks) return json({ error: "bad marks" }, 400);
+    const updated = new Date().toISOString();
+    if (!rec) {
+      const code = newCode();
+      await env.PHYS.put(key, JSON.stringify({ marks, hash: await hashCode(wallet, code), created: updated, updated }));
+      return json({ code, updated }, 201);
+    }
+    if (!(await codeOk(wallet, req.headers.get("X-Edit-Code"), rec))) return json({ error: "wrong code" }, 403);
+    if (JSON.stringify(marks) === JSON.stringify(rec.marks)) return json({ updated: rec.updated });   // nothing changed: save a write
+    await env.PHYS.put(key, JSON.stringify({ ...rec, marks, updated }));
+    return json({ updated });
+  }
+  return json({ error: "method" }, 405);
+}
+
+// Keep only valid card numbers and whole-number counts 1-99, sorted by card number, so the same marks always look the same.
+export function cleanMarks(marks) {
+  if (!marks || typeof marks !== "object" || Array.isArray(marks)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(marks)) {
+    const n = Number(k);
+    if (!Number.isInteger(n) || n < 1 || n > CARDS || String(n) !== k) return null;
+    if (!v || typeof v !== "object") return null;
+    const e = {};
+    for (const f of ["b", "f"]) {
+      const c = v[f] ?? 0;
+      if (!Number.isInteger(c) || c < 0 || c > MAX_COPIES) return null;
+      if (c) e[f] = c;
+    }
+    if (Object.keys(e).length) out[n] = e;
+  }
+  return Object.fromEntries(Object.entries(out).sort((a, b) => a[0] - b[0]));
+}
+
+export const normCode = c => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+function newCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const s = [...bytes].map(b => CODE_ALPHABET[b % 32]).join("");   // 256 is a multiple of 32, so every character is equally likely
+  return s.slice(0, 4) + "-" + s.slice(4, 8) + "-" + s.slice(8);
+}
+async function hashCode(wallet, code) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(wallet + ":" + normCode(code)));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function codeOk(wallet, code, rec) {
+  if (!normCode(code)) return false;
+  return (await hashCode(wallet, code)) === rec.hash;
+}
+async function readBody(req) {
+  const t = await req.text();
+  if (t.length > MAX_BODY) return null;
+  try { const j = JSON.parse(t); return j && typeof j === "object" ? j : null; } catch { return null; }
+}
+function json(body, status = 200, extra = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS, ...extra } });
+}
