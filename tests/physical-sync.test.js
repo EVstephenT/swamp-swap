@@ -1,0 +1,91 @@
+// Physical cards saved online: moving old browser marks online, the edit code, other browsers (read-only until the code
+// is entered), wrong codes, and an unreachable store. Uses the real store code (store/src/index.js) in memory.
+const { A, sleep, nftsFrom, loadFixture, fakeFetch, fakeStore, open, check, done } = require("./lib");
+
+const [inv] = loadFixture();
+const wa = nftsFrom(inv);
+const prices = {};
+for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n / 1000; prices[n + "|Foil"] = n / 100; }
+const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status: 200, json: async () => ({ solana: { usd: 50 } }) } : base(u, o);
+const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before saving
+
+(async () => {
+  const st = await fakeStore("https://store.test");
+  const fetch = st.wrap(usd(fakeFetch({ wallets: { [A]: wa }, prices })));
+  const page = (storage) => open(`https://x.test/swap/?c=${A}`, { fetch, storage, store: st.url }).ready(1300);
+  const pc = p => p.d.querySelector("#physCount").textContent;
+
+  console.log("first browser: old marks move online");
+  const p = await page({ "swampswap.physical": JSON.stringify({ [A]: { "82": "b", "90": "bf" } }) });
+  check(JSON.stringify(st.marks(A)) === JSON.stringify({ "82": { b: 1 }, "90": { b: 1, f: 1 } }), "marks saved only in this browser are moved online on first visit", st.marks(A));
+  const code = JSON.parse(p.w.localStorage.getItem("swampswap.physcodes") || "{}")[A];
+  check(/^[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){2}$/.test(code || ""), "this browser keeps the wallet's new edit code", code);
+  const box = p.d.querySelector("#physSync .codebox");
+  check(box && box.querySelector(".code").textContent === code && /can't be recovered/.test(box.textContent), "the edit code is shown once, with a keep-it-safe note");
+  box.querySelector("#copyCode").click(); await sleep(50);
+  check(p.clip() === code, "Copy copies the code");
+  p.d.querySelector("#codeDone").click();
+  check(!p.d.querySelector("#physSync .codebox"), "Got it hides the code box");
+  check(/3 physical cards marked · saved online/.test(pc(p)), "count line says saved online", pc(p));
+
+  console.log("changing counts saves online");
+  p.d.querySelector("#ctab-cbinder").click(); p.d.querySelector("#physEdit").click();
+  check(!!p.d.querySelector("#cbinder .pstep"), "this browser can mark cards straight away (it has the code)");
+  check(/Changes save online on their own/.test(p.d.querySelector("#cbinder").textContent), "note says changes save online");
+  p.d.querySelector('[data-pstep="82|b|1"]').click(); p.d.querySelector('[data-pstep="82|b|1"]').click(); p.d.querySelector('[data-pstep="100|f|1"]').click();
+  check(/saving…/.test(pc(p)), "shows saving… while waiting", pc(p));
+  const puts = () => st.calls.filter(c => c.method === "PUT").length, before = puts();
+  await sleep(SAVE_WAIT);
+  check(puts() === before + 1, "three quick clicks make one save", puts() - before);
+  check(JSON.stringify(st.marks(A)) === JSON.stringify({ "82": { b: 3 }, "90": { b: 1, f: 1 }, "100": { f: 1 } }), "online save has the new counts", st.marks(A));
+  check(st.calls.filter(c => c.method === "PUT").pop().code === code, "saves send the edit code");
+  check(/6 physical cards marked · saved online/.test(pc(p)), "count line updated", pc(p));
+  p.d.querySelector("#showCode").click();
+  check(p.d.querySelector("#cbinder .code").textContent === code, "Show edit code shows it again in this browser");
+
+  console.log("another browser (nothing saved in it)");
+  const q = await page({});
+  check(/6 physical cards marked · saved online/.test(pc(q)), "a new browser shows the same physical cards", pc(q));
+  q.d.querySelector('[data-src="both"]').click();
+  const tile82 = () => { q.d.querySelector("#ctab-cbinder").click(); q.d.querySelector('[data-ctrack="base"]').click(); return [...q.d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#82")); };
+  check(tile82().querySelector(".cnt.phys").textContent === "P×3", "…and counts them (P×3 on #82 Base)");
+  q.d.querySelector("#physEdit").click();
+  check(!q.d.querySelector("#cbinder .pstep") && !!q.d.querySelector("#physCodeIn"), "without the code it asks for it instead of opening the counters");
+  q.d.querySelector("#physCodeIn").value = "AAAA-BBBB-CCCC"; q.d.querySelector("#physUnlockBtn").click(); await sleep(100);
+  check(/doesn't match/.test(q.d.querySelector("#cbinder").textContent) && !q.d.querySelector("#cbinder .pstep"), "wrong code: says so, stays locked");
+  q.d.querySelector("#physCodeIn").value = code.toLowerCase(); q.d.querySelector("#physUnlockBtn").click(); await sleep(100);
+  check(!!q.d.querySelector("#cbinder .pstep") && JSON.parse(q.w.localStorage.getItem("swampswap.physcodes"))[A] === code, "right code (any letter case): counters open, browser remembers the code");
+  q.d.querySelector('[data-pstep="82|b|-1"]').click(); await sleep(SAVE_WAIT);
+  check(st.marks(A)["82"].b === 2, "the second browser's change is saved online");
+  const r = await page({});
+  check(/5 physical cards marked/.test(pc(r)), "a third browser sees that change", pc(r));
+
+  console.log("problems");
+  // Code no longer valid (e.g. the record was replaced): the save is refused, editing stops, the browser forgets the code
+  const rec = JSON.parse(st.kv.get("p:" + A)); rec.hash = "0".repeat(64); st.kv.set("p:" + A, JSON.stringify(rec));
+  q.d.querySelector('[data-pstep="82|b|1"]').click(); await sleep(SAVE_WAIT);
+  check(/doesn't work for this wallet any more/.test(q.d.querySelector("#physSync").textContent) && !q.d.querySelector("#cbinder .pstep"), "refused save: explains, closes the counters");
+  check(!JSON.parse(q.w.localStorage.getItem("swampswap.physcodes"))[A], "…and forgets the bad code");
+  // Store unreachable: shows this browser's copy, can't change marks
+  st.down = true;
+  const o = await page({ "swampswap.physical": JSON.stringify({ [A]: { "5": { b: 1 } } }) });
+  check(/1 physical card marked · showing this browser's copy/.test(pc(o)), "store unreachable: shows this browser's copy and says so", pc(o));
+  o.d.querySelector("#ctab-cbinder").click(); o.d.querySelector("#physEdit").click();
+  check(!o.d.querySelector("#cbinder .pstep") && /Can't reach the online save/.test(o.d.querySelector("#physSync").textContent), "…and can't change them until it's back");
+  st.down = false;
+  // A save that fails partway: kept in this browser, Try again works
+  const fresh = "8dHEsKMgHNcBkjHyy1ihyhBSYrK8EFHxtsQhJJTgQKsT";
+  const st2 = await fakeStore("https://store2.test");
+  const f2 = st2.wrap(usd(fakeFetch({ wallets: { [fresh]: wa.slice(0, 20) }, prices })));
+  const n = await open(`https://x.test/swap/?c=${fresh}`, { fetch: f2, store: st2.url }).ready(1300);
+  check(/No physical cards marked yet/.test(pc(n)) && !n.d.querySelector("#physSync .codebox"), "a wallet with nothing saved: nothing created until the first mark");
+  n.d.querySelector("#ctab-cbinder").click(); n.d.querySelector("#physEdit").click();
+  st2.down = true; n.d.querySelector('[data-pstep="1|b|1"]').click(); await sleep(SAVE_WAIT);
+  check(/Couldn't save online/.test(n.d.querySelector("#physSync").textContent) && JSON.parse(n.w.localStorage.getItem("swampswap.physical"))[fresh]["1"].b === 1, "failed save: says so, kept in this browser");
+  st2.down = false; n.d.querySelector("#physRetry").click(); await sleep(300);
+  check(JSON.stringify(st2.marks(fresh)) === JSON.stringify({ "1": { b: 1 } }) && !!n.d.querySelector("#physSync .codebox"), "Try again saves it and shows the new edit code");
+
+  const errs = [p, q, r, o, n].flatMap(x => x.errs);
+  check(!errs.length, "no script errors", errs);
+  done("physical-sync");
+})();

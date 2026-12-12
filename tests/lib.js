@@ -67,13 +67,14 @@ function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["
 }
 
 // Open the page. Returns helpers; wait for loading with `await sleep(...)` or `await p.ready()`.
-function open(url, { fetch, storage } = {}) {
+// store: the physical-card store address the page uses ("" = this browser only, the default here).
+function open(url, { fetch, storage, store = "" } = {}) {
   const errs = [];
   let clip = "";
   const dom = new JSDOM(html, {
     runScripts: "dangerously", url,
     beforeParse(w) {
-      w.fetch = fetch; w.CSS = { escape: s => s };
+      w.fetch = fetch; w.CSS = { escape: s => s }; w.SWAMP_STORE = store;
       w.navigator.clipboard = { writeText: async t => { clip = t; } };
       for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, v);
     }
@@ -96,4 +97,27 @@ function check(cond, msg, detail) {
 }
 function done(name) { console.log(fails ? `${name}: ${fails} FAILED` : `${name}: all passed`); }
 
-module.exports = { A, B, html, sleep, nft, parseHoldings, nftsFrom, loadFixture, fakeFetch, open, check, done };
+// The real physical-card store (store/src/index.js) running in memory, at address `url`. Wrap a fake fetch with it.
+// down: true makes it unreachable (fetch throws), like being offline.
+async function fakeStore(url = "https://store.test") {
+  const { handle } = await import("../store/src/index.js");
+  const m = new Map(), calls = [];
+  const env = { PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
+  const st = { url, kv: m, calls, down: false,
+    wrap(base) {
+      const f = async (u, opts = {}) => {
+        if (typeof u === "string" && u.startsWith(url)) {
+          calls.push({ url: u, method: opts.method || "GET", code: opts.headers && opts.headers["X-Edit-Code"], body: opts.body });
+          if (st.down) throw new TypeError("Failed to fetch");
+          return handle(new Request(u, { method: opts.method || "GET", headers: opts.headers, body: opts.body }), env);
+        }
+        return base(u, opts);
+      };
+      f.calls = base.calls; return f;
+    },
+    marks(addr) { const v = m.get("p:" + addr); return v ? JSON.parse(v).marks : null; }
+  };
+  return st;
+}
+
+module.exports = { A, B, html, sleep, nft, parseHoldings, nftsFrom, loadFixture, fakeFetch, fakeStore, open, check, done };

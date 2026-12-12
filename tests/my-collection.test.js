@@ -26,10 +26,11 @@ function withUsd(base, { gecko = 50, coinbase = 40 } = {}) {
 const solStr = v => v.toFixed(v < 1 ? 4 : 2) + " SOL";
 const usdStr = d => "$" + d.toLocaleString("en-US", { minimumFractionDigits: d >= 100 ? 0 : 2, maximumFractionDigits: d >= 100 ? 0 : 2 });
 const ALL = [...Array(120)].map((_, i) => i + 1);
+// phys: { num: { b, f } } physical copies
 function count(n, track, phys = {}) {
-  const f = inv.get(n) || {}, p = phys[n] || "";
-  const b = (f.Base || 0) + (p.includes("b") ? 1 : 0);
-  const fo = Object.entries(f).reduce((t, [k, c]) => t + (k !== "Base" ? c : 0), 0) + (p.includes("f") ? 1 : 0);
+  const f = inv.get(n) || {}, p = phys[n] || {};
+  const b = (f.Base || 0) + (p.b || 0);
+  const fo = Object.entries(f).reduce((t, [k, c]) => t + (k !== "Base" ? c : 0), 0) + (p.f || 0);
   return track === "base" ? b : track === "foil" ? fo : b + fo;
 }
 function floor(n, track) {
@@ -135,18 +136,27 @@ async function physical() {
   const nb = missBase[0], nf = missFoil[0];
   d.querySelector("#ctab-cbinder").click(); d.querySelector('[data-ctrack="base"]').click();
   d.querySelector("#physEdit").click();
-  const tick = sel => { const b = d.querySelector(`input[data-phys="${sel}"]`); b.checked = true; b.dispatchEvent(new w.Event("change", { bubbles: true })); };
-  tick(nb + "|b"); tick(nf + "|f");
-  const phys = { [nb]: "b" }; phys[nf] = (phys[nf] || "") + "f";
+  const step = sel => { const b = d.querySelector(`button[data-pstep="${sel}"]`); if (!b) throw new Error("no stepper " + sel); b.click(); };
+  check(d.querySelectorAll("#cbinder .pstep").length === 2 * d.querySelectorAll("#cbinder .tile").length, "marking: a Base and a Foil counter on every tile");
+  check(d.querySelector(`button[data-pstep="${nb}|b|-1"]`).disabled, "− is off at 0");
+  step(nb + "|b|1"); step(nb + "|b|1"); step(nb + "|b|1"); step(nb + "|b|-1"); step(nf + "|f|1");
+  const phys = { [nb]: { b: 2 } }; phys[nf] = Object.assign(phys[nf] || {}, { f: 1 });
   check(src() === "both", "marking a physical card switches Count to Digital + physical");
+  check(d.querySelector(`[data-pstep="${nb}|b|1"]`).parentNode.querySelector("b").textContent === "2", "counter shows 2 after + + + −");
+  check(d.activeElement && d.activeElement.dataset.pstep === `${nf}|f|1`, "focus stays on the button you pressed");
   const saved = JSON.parse(w.localStorage.getItem("swampswap.physical") || "{}")[A] || {};
-  check(saved[nb] && saved[nb].includes("b") && saved[nf] && saved[nf].includes("f"), "physical cards saved in this browser, per wallet", saved);
+  check(JSON.stringify(saved) === JSON.stringify(phys), "physical counts saved in this browser, per wallet (no online save in this test)", saved);
+  check(/saved in this browser/.test(d.querySelector("#physCount").textContent) && /saved in this browser only/.test(d.querySelector("#cbinder").textContent), "says they're kept in this browser only", d.querySelector("#physCount").textContent);
   const gb = d.querySelector('[data-goal="base"] .gmeta').textContent, eb = expect("base", 1, phys);
   check(gb.startsWith(`${eb.n} card`), `Base goal counts the physical card (${eb.n} to buy)`, gb);
-  check(/P/.test([...d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent), "physical badge on the tile");
+  check([...d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent === "P×2", "physical badge on the tile shows the count (P×2)");
+  const eb2 = expect("base", 2, phys);
+  d.querySelector("#ctab-runs").click();
+  check(d.querySelector('[data-tier="base|2"]').textContent.includes(`${eb2.have}/120`), `2 physical copies count toward the Secondary collection too (${eb2.have}/120)`, d.querySelector('[data-tier="base|2"]').textContent);
+  d.querySelector("#ctab-cbinder").click();
   // Physical only: just the marked cards count
   d.querySelector('[data-src="physical"]').click();
-  const physOnly = { base: ALL.filter(n => (phys[n] || "").includes("b")).length, foil: ALL.filter(n => (phys[n] || "").includes("f")).length, any: Object.keys(phys).length };
+  const physOnly = { base: ALL.filter(n => phys[n] && phys[n].b).length, foil: ALL.filter(n => phys[n] && phys[n].f).length, any: Object.keys(phys).length };
   for (const t of ["any", "base", "foil"]) check(d.querySelector(`[data-goal="${t}"] .gprog .num`).textContent === `${physOnly[t]}/120`, `Physical only: ${t} ${physOnly[t]}/120`, d.querySelector(`[data-goal="${t}"] .gprog .num`).textContent);
   check(!/digital cards/.test(d.querySelector("#cSummary").textContent) && /Physical only: prices for physical cards are coming soon/.test(d.querySelector("#cNote").textContent), "Physical only summary and note");
   // Costs are greyed out as "Coming soon" (OpenSea floors are for digital cards)
@@ -164,7 +174,11 @@ async function physical() {
   check(d.querySelector('#cost [data-csort="asc"]').getAttribute("aria-pressed") === "true" && /SOL/.test(d.querySelector('[data-goal="base"] .gsol').textContent), "back on Digital: prices and price sort return");
   // Reopen: still marked, Count back to Digital
   const q = await open(`https://x.test/swap/?c=${A}`, { fetch, storage: p.storage() }).ready(1200);
-  check(src(q.d) === "digital" && /2 physical cards marked/.test(q.d.querySelector("#physCount").textContent), "after reopening: 2 marked, Count starts on Digital", q.d.querySelector("#physCount").textContent);
+  check(src(q.d) === "digital" && /3 physical cards marked/.test(q.d.querySelector("#physCount").textContent), "after reopening: 3 copies marked, Count starts on Digital", q.d.querySelector("#physCount").textContent);
+  // Saves from before counts ("b" | "f" | "bf") still read correctly
+  const old = await open(`https://x.test/swap/?c=${A}`, { fetch, storage: { "swampswap.physical": JSON.stringify({ [A]: { [nb]: "bf", [nf]: "f" } }) } }).ready(1200);
+  check(/3 physical cards marked/.test(old.d.querySelector("#physCount").textContent), "old-style browser saves are read as counts", old.d.querySelector("#physCount").textContent);
+  check(!old.errs.length, "no script errors (old saves)", old.errs);
   check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
 }
 

@@ -31,6 +31,14 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
       if (u.pathname.includes("/account/")) return r.fulfill({ json: { nfts: u.pathname.includes(A) ? wa : wb, next: null } });
       if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value]; return r.fulfill({ json: { listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] } }); }
       r.fulfill({ status: 404, body: "" }); });
+    // Physical-card store: starts empty, then keeps whatever the page saves (edit code TEST-CODE-1234)
+    let saved = null;
+    await pg.addInitScript(() => { window.SWAMP_STORE = "https://store.test"; const c = new URLSearchParams(location.search).get("c"); if (c && !localStorage.getItem("swampswap.seeded")) { localStorage.setItem("swampswap.seeded", "1"); localStorage.setItem("swampswap.physical", JSON.stringify({ [c]: { "82": { b: 1 }, "90": { b: 2, f: 1 } } })); } });
+    await pg.route("https://store.test/**", r => { const req = r.request(), h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
+      if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
+      if (req.url().endsWith("/verify")) return r.fulfill({ status: 403, headers: h, json: { error: "wrong code" } });
+      if (req.method() === "PUT") { const first = !saved; saved = JSON.parse(req.postData()).marks; return r.fulfill({ status: first ? 201 : 200, headers: h, json: first ? { code: "TEST-CODE-1234", updated: new Date().toISOString() } : { updated: new Date().toISOString() } }); }
+      return saved ? r.fulfill({ headers: h, json: { marks: saved, updated: new Date().toISOString() } }) : r.fulfill({ status: 404, headers: h, json: { error: "none" } }); });
     if (FONTS) {
       await pg.route("https://fonts.googleapis.com/**", r => r.fulfill({ contentType: "text/css", body: fontCss }));
       await pg.route("https://fontfile.test/**", r => r.fulfill({ contentType: "font/woff2", body: fs.readFileSync(path.join(FONTS, new URL(r.request().url()).pathname.slice(1))) }));
@@ -55,7 +63,8 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.goto(`https://site.test/?c=${A}&cn=Alex`); await pg.waitForTimeout(1500);
     r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
     await pg.screenshot({ path: `${OUT}/${name}-6-collection-top.png` });
-    await pg.locator("#collection .copts").screenshot({ path: `${OUT}/${name}-6b-count.png` });
+    await pg.locator("#collection .copts").screenshot({ path: `${OUT}/${name}-6b-count-and-new-code.png` });
+    await pg.click("#codeDone"); await pg.waitForTimeout(200);
     await pg.click('[data-src="physical"]'); await pg.waitForTimeout(300);
     await pg.locator("#cost").screenshot({ path: `${OUT}/${name}-6c-physical-only-cost.png` });
     await pg.click('[data-src="digital"]'); await pg.waitForTimeout(300);
@@ -65,7 +74,16 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.locator("#runs").screenshot({ path: `${OUT}/${name}-8-collections.png` });
     await pg.click('[data-tier="base|2"]'); await pg.waitForTimeout(300); await pg.click("#physEdit"); await pg.waitForTimeout(300);
     await pg.screenshot({ path: `${OUT}/${name}-9-collection-binder.png` });
+    await pg.click('[data-cfilter="all"]'); await pg.waitForTimeout(200);
+    await pg.click('[data-pstep="82|b|1"]'); await pg.click('[data-pstep="90|f|1"]'); await pg.waitForTimeout(1200);
+    const t90 = pg.locator("#cbinder .tile", { hasText: "#90" }).first(); await t90.scrollIntoViewIfNeeded(); await t90.screenshot({ path: `${OUT}/${name}-9a-tile-counters.png` });
     r.noSidewaysC = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    // Another browser: same marks, asks for the edit code
+    await pg.evaluate(() => localStorage.removeItem("swampswap.physcodes")); await pg.reload(); await pg.waitForTimeout(1500);
+    await pg.click("#ctab-cbinder"); await pg.click("#physEdit"); await pg.waitForTimeout(200);
+    await pg.fill("#physCodeIn", "WRONG-CODE"); await pg.click("#physUnlockBtn"); await pg.waitForTimeout(300);
+    await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9b-enter-code.png` });
+    r.otherBrowser = await pg.evaluate(() => document.querySelector("#physCount").textContent);
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();
