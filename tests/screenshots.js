@@ -12,6 +12,7 @@ const toNfts = inv => nftsFrom(inv);
 const wa = toNfts(invA), wb = toNfts(invB);
 const snap = { updated: new Date(Date.now() - 6e5).toISOString(), finishes: ["Base", "Foil", "Serialized"], prices: {} };
 for (let n = 1; n <= 120; n++) { snap.prices[n + "|Base"] = +(0.01 + n / 2000).toFixed(4); snap.prices[n + "|Foil"] = n === 84 || n === 106 ? null : +(0.08 + n / 400).toFixed(4); snap.prices[n + "|Serialized"] = null; }
+snap.items = Object.fromEntries(Object.entries(snap.prices).filter(([, v]) => v != null).map(([k]) => [k, "Mint" + k.replace("|", "x")]));
 // Official art IDs, to label each placeholder with its card number and finish
 const ART_IDS = new Map();
 html.match(/const OFFICIAL_ART = "([^"]+)"/)[1].split(";").forEach((r, i) => r.split("|").forEach((id, k) => ART_IDS.set("bafkrei" + id, ["#" + (i + 1), k > 0])));

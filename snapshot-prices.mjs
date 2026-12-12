@@ -36,6 +36,7 @@ const jobs = [];
 for (let n = 1; n <= CARDS; n++) for (const f of finishes) jobs.push([n, f]);
 
 const prices = {};
+const items = {};   // "num|finish" -> OpenSea item ID (mint) of that cheapest listing, for links to it
 let failed = 0, listed = 0;
 const started = Date.now();
 async function worker() {
@@ -47,6 +48,8 @@ async function worker() {
       const l = j.listings && j.listings[0];
       const cur = l && l.price && l.price.current;
       prices[`${n}|${f}`] = cur ? Number(cur.value) / Math.pow(10, cur.decimals ?? 9) : null;
+      const id = cur && l.asset && l.asset.identifier;   // Solana: the card's mint (checked Dec 12, 2026)
+      if (id) items[`${n}|${f}`] = id;
       if (cur) listed++;
     } catch (e) { failed++; console.error(`#${n} ${f}: ${e.message}`); }
   }
@@ -61,9 +64,12 @@ if (failed > total * 0.05) { console.error("Too many failed lookups; keeping the
 
 // Carry forward the last known value for any lookup that failed this time.
 if (failed) {
-  try { const prev = JSON.parse(await readFile(OUT, "utf8")).prices || {}; for (const k of Object.keys(prev)) if (!(k in prices)) prices[k] = prev[k]; } catch {}
+  try {
+    const j = JSON.parse(await readFile(OUT, "utf8")), prev = j.prices || {}, prevItems = j.items || {};
+    for (const k of Object.keys(prev)) if (!(k in prices)) { prices[k] = prev[k]; if (prevItems[k]) items[k] = prevItems[k]; }
+  } catch {}
 }
 
 const sorted = Object.fromEntries(Object.entries(prices).sort(([a], [b]) => parseInt(a) - parseInt(b) || a.localeCompare(b)));
-await writeFile(OUT, JSON.stringify({ updated: new Date().toISOString(), currency: "SOL", source: "OpenSea best listing per Card Number + Finish", finishes, prices: sorted }, null, 1) + "\n");
+await writeFile(OUT, JSON.stringify({ updated: new Date().toISOString(), currency: "SOL", source: "OpenSea best listing per Card Number + Finish", finishes, prices: sorted, items: Object.fromEntries(Object.keys(sorted).filter(k => items[k]).map(k => [k, items[k]])) }, null, 1) + "\n");
 console.log(`Wrote ${OUT}.`);

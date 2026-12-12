@@ -7,6 +7,8 @@ const [inv] = loadFixture();
 const wa = nftsFrom(inv);
 const prices = {};
 for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n === 22 ? null : n / 1000; prices[n + "|Foil"] = n === 84 ? null : n / 100; prices[n + "|Serialized"] = n === 50 ? 0.2 : null; }
+const items = {};   // OpenSea item IDs for the listed cards, as the snapshot stores them
+for (const [k, v] of Object.entries(prices)) if (v != null) items[k] = "Mint" + k.replace("|", "x");
 
 // SOL → USD: CoinGecko answers unless told to fail, then Coinbase.
 function withUsd(base, { gecko = 50, coinbase = 40 } = {}) {
@@ -44,7 +46,7 @@ function expect(track, k = 1, phys) {
 const maxTier = (track, phys) => Math.max(1, ...ALL.map(n => count(n, track, phys)));
 
 async function costAndCollections() {
-  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices }));
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices, items }));
   const p = await open(`https://x.test/swap/?c=${A}&cn=Stitches`, { fetch }).ready(1200);
   const { d, w } = p;
   check(d.body.classList.contains("mode-c") && !d.querySelector("#collection").hidden, "a ?c= link opens My Collection");
@@ -71,6 +73,16 @@ async function costAndCollections() {
   check(listed.every((v, i) => !i || v >= listed[i - 1]) && vals.indexOf(null) === -1 || vals.slice(vals.indexOf(null)).every(v => v == null), "list is cheapest first, no-listing cards last", vals);
   const r50 = rows.find(r => /#50 /.test(r.textContent));
   if (r50) check(/Serialized/.test(r50.querySelector(".fin").textContent) && /0\.2000 SOL/.test(r50.textContent), "#50 priced at its cheaper Serialized listing");
+  // OpenSea link under each price, to the exact listing the price comes from
+  const linkOk = rows.every(r => {
+    const a = r.querySelector(".cprice a.oslink"), na = r.querySelector(".cprice").classList.contains("na");
+    if (na) return !a;
+    const n = +r.querySelector(".nm").textContent.match(/#(\d+)/)[1], fin = r.querySelector(".fin").textContent.trim();
+    const id = items[n + "|" + (/serial/i.test(fin) ? "Serialized" : /foil/i.test(fin) ? "Foil" : "Base")];
+    return a && a.getAttribute("href") === `https://opensea.io/assets/solana/${id}/${id}` && a.target === "_blank" && /noopener/.test(a.rel) && a.textContent === "OpenSea ↗";
+  });
+  check(linkOk, "each listed card links to its listing on OpenSea (new tab); no link for no-listing cards");
+  if (r50) check(r50.querySelector("a.oslink").getAttribute("href").endsWith("/Mint50xSerialized/Mint50xSerialized"), "#50 links to the Serialized listing it's priced at");
   d.querySelector('[data-csort="num"]').click();
   const nums = [...d.querySelectorAll("#cost .crow .nm")].map(e => +e.textContent.match(/#(\d+)/)[1]);
   check(nums.every((v, i) => !i || v > nums[i - 1]), "Card # sort");
@@ -116,6 +128,7 @@ async function physical() {
   const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
   const { d, w } = p;
   check(fetch.calls.coinbase === 1 && /\(Coinbase\)/.test(d.querySelector("#cNote").textContent), "falls back to Coinbase when CoinGecko fails");
+  check(d.querySelectorAll("#cost a.oslink").length === 0 && d.querySelectorAll("#cost .crow").length > 0, "older snapshot without item IDs: prices show, no OpenSea links");
   const src = (dd = d) => dd.querySelector('[data-src][aria-pressed="true"]').dataset.src;
   check(src() === "digital", "Count starts on Digital");
   const missBase = ALL.filter(n => count(n, "base") === 0), missFoil = ALL.filter(n => count(n, "foil") === 0);
@@ -138,6 +151,7 @@ async function physical() {
   check(!/digital cards/.test(d.querySelector("#cSummary").textContent) && /Physical only: prices for physical cards are coming soon/.test(d.querySelector("#cNote").textContent), "Physical only summary and note");
   // Costs are greyed out as "Coming soon" (OpenSea floors are for digital cards)
   check(["any", "base", "foil"].every(t => { const g = d.querySelector(`[data-goal="${t}"]`); return g.classList.contains("soon") && g.querySelector(".gsol").textContent === "Coming soon" && /to collect$/.test(g.querySelector(".gmeta").textContent); }), "Physical only: cost cards show Coming soon");
+  check(!d.querySelector("#cost a.oslink"), "Physical only: no OpenSea links (those listings are digital)");
   check(!/SOL|\$/.test(d.querySelector("#cost").textContent) && /coming soon/.test(d.querySelector("#cost .clist").textContent), "Physical only: no SOL or $ on the Cost tab, coming-soon note shown");
   check(d.querySelectorAll("#cost [data-csort]").length === 1 && d.querySelector('#cost [data-csort="num"]').getAttribute("aria-pressed") === "true", "Physical only: list sorted by card #, no price sorts");
   check(!/SOL|\$/.test(d.querySelector("#runs").textContent) && /prices coming soon/.test(d.querySelector("#runs").textContent), "Physical only: Collections show prices coming soon");

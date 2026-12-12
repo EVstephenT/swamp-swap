@@ -295,6 +295,8 @@ body:not(.mode-c) #collection { display: none !important; }
 .cprice { font-family: var(--mono); font-size: 13px; text-align: right; white-space: nowrap; display: grid; gap: 1px; }
 .cprice small { font-size: 12px; color: var(--muted); }
 .cprice.na { color: var(--muted); }
+.cprice .oslink { font-size: 12px; color: var(--you); text-decoration: none; margin-top: 2px; }
+.cprice .oslink:hover, .cprice .oslink:focus-visible { text-decoration: underline; }
 .ctotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--line); padding: 8px 4px 0; font-size: 13px; }
 .ctotal b { font-family: var(--mono); }
 .cdone { margin: 0; padding: 14px; text-align: center; color: var(--good); font-weight: 600; }
@@ -504,6 +506,7 @@ const sol = v => v == null ? "—" : v.toFixed(v < 1 ? 4 : 2) + " SOL";
 
 const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false, foilExtra: false, foilFilter: "all" };
 const prices = new Map();   // "num|finish" -> number | null
+const items = new Map();    // "num|finish" -> OpenSea item ID (Solana mint) of that cheapest listing, for links
 const pending = new Map();
 // Floor-price snapshot published next to this page every 30 minutes by a GitHub Actions workflow.
 // GitHub runs that schedule late or skips it at busy times, so the snapshot can be hours old: the page always
@@ -517,6 +520,7 @@ async function loadSnapshot() {
     if (!j.prices || isNaN(updated)) return;
     state.snap = { updated, finishes: j.finishes || ["Base", "Foil"] };
     for (const [k, v] of Object.entries(j.prices)) if (!prices.has(k)) prices.set(k, v);
+    for (const [k, id] of Object.entries(j.items || {})) if (!items.has(k)) items.set(k, id);
   } catch (e) { /* no snapshot: live lookups */ }
   finally { updateAsOf(); }
 }
@@ -599,6 +603,7 @@ async function pumpPrices() {
         if (!j || !Array.isArray(j.listings)) throw new Error("lookup failed");   // an error isn't "no listing"
         const l = j.listings[0];
         prices.set(k, l ? Number(l.price.current.value) / Math.pow(10, l.price.current.decimals || 9) : null);
+        if (l && l.asset && l.asset.identifier) items.set(k, l.asset.identifier); else items.delete(k);
         checkedLive.add(k);
       } catch (e) { if (!prices.has(k)) prices.set(k, null); }   // on a failed lookup, keep the snapshot price
       pending.delete(k); active--;
@@ -1175,10 +1180,12 @@ function floorFor(num, track) {
   for (const f of fins) {
     const k = num + "|" + f; if (!prices.has(k)) continue;
     known = true; const v = prices.get(k);
-    if (v != null && (!best || v < best.v)) best = { v, finish: f };
+    if (v != null && (!best || v < best.v)) best = { v, finish: f, id: items.get(k) };
   }
   return best || { v: known ? null : undefined, finish: track === "base" ? "Base" : track === "foil" ? "Foil" : "Base" };
 }
+// Link to a listed card's page on OpenSea (format from OpenSea's own opensea_url for Solana items).
+const osItemUrl = id => `https://opensea.io/assets/solana/${encodeURIComponent(id)}/${encodeURIComponent(id)}`;
 // Cards still needed for collection k of a track, with what each would cost.
 function neededFor(track, k) {
   return DATA.cards.filter(c => trackCount(c.number, track) < k).map(c => ({ num: c.number, ...floorFor(c.number, track) }));
@@ -1276,7 +1283,7 @@ function renderCost() {
     return `<div class="crow"><img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub">${soon && state.goal === "any" ? "" : finishChip(rowFin(x))}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span></span>
-      <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}`}</span></div>`;
+      <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.id ? `<a class="oslink" href="${esc(osItemUrl(x.id))}" target="_blank" rel="noopener" aria-label="Open the ${sol(x.v)} listing of #${x.num} ${esc(c.name)} on OpenSea">OpenSea ↗</a>` : ""}`}</span></div>`;
   }).join("");
   const title = state.goal === "any" ? "Primary collection, any finish" : `${TRACKS[state.goal]}, Primary collection`;
   box.innerHTML = `<div class="goals">${goals}</div>

@@ -40,13 +40,14 @@ function nftsFrom(holdings) {
 function loadFixture() { return fs.readFileSync(path.join(__dirname, "fixtures", "holdings.txt"), "utf8").trim().split("\n").map(parseHoldings); }
 
 // Fake fetch. wallets: {addr: [nft...]}. prices: {"num|Finish": SOL or null} used for both prices.json and live lookups.
-// snapshot: false makes prices.json return 404.
-function fakeFetch({ wallets, prices = {}, snapshot = true, finishes = ["Base", "Foil", "Serialized"], calls = {} }) {
+// snapshot: false makes prices.json return 404. items: {"num|Finish": OpenSea item ID} for those listings (optional;
+// older snapshots have none).
+function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["Base", "Foil", "Serialized"], calls = {} }) {
   const json = b => ({ ok: true, status: 200, json: async () => b });
   return async url => {
     if (url === "prices.json") {
       calls.snapshot = (calls.snapshot || 0) + 1;
-      return snapshot ? json({ updated: new Date(Date.now() - 6e5).toISOString(), finishes, prices }) : { ok: false, status: 404, json: async () => ({}) };
+      return snapshot ? json({ updated: new Date(Date.now() - 6e5).toISOString(), finishes, prices, ...(items ? { items } : {}) }) : { ok: false, status: 404, json: async () => ({}) };
     }
     const u = new URL(url);
     if (u.pathname.includes("/account/")) {
@@ -58,8 +59,8 @@ function fakeFetch({ wallets, prices = {}, snapshot = true, finishes = ["Base", 
       calls.best = (calls.best || 0) + 1;
       const t = JSON.parse(u.searchParams.get("traits"));
       (calls.bestTraits = calls.bestTraits || []).push(t);
-      const v = prices[t[0].value + "|" + t[1].value];
-      return json({ listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] });
+      const key = t[0].value + "|" + t[1].value, v = prices[key], id = items && items[key];
+      return json({ listings: v == null ? [] : [{ ...(id ? { asset: { identifier: id, contract: id } } : {}), price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] });
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
