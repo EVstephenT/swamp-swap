@@ -34,7 +34,7 @@ jobs:
         run: |
           mkdir -p _site
           shopt -s nullglob   # an image type that isn't in the repo is simply skipped
-          cp index.html *.png *.jpg _site/
+          cp index.html qrcode.js *.png *.jpg _site/
           # Start from the currently published prices so a failed lookup never blanks them.
           curl -fsSL "https://swamp.onehundred8.com/prices.json" -o _site/prices.json || echo "No published prices.json yet."
 

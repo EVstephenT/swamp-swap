@@ -12,7 +12,7 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
 (async () => {
   const st = await fakeStore("https://store.test");
   const fetch = st.wrap(usd(fakeFetch({ wallets: { [A]: wa }, prices })));
-  const page = (storage) => open(`https://x.test/swap/?c=${A}`, { fetch, storage, store: st.url }).ready(1300);
+  const page = (storage, url = `https://x.test/swap/?c=${A}`) => open(url, { fetch, storage, store: st.url, qr: true }).ready(1300);
   const pc = p => p.d.querySelector("#physCount").textContent;
 
   console.log("first browser: old marks move online");
@@ -21,11 +21,26 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   const code = JSON.parse(p.w.localStorage.getItem("swampswap.physcodes") || "{}")[A];
   check(/^[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){2}$/.test(code || ""), "this browser keeps the wallet's new edit code", code);
   const box = p.d.querySelector("#physSync .codebox");
-  check(box && box.querySelector(".code").textContent === code && /can't be recovered/.test(box.textContent), "the edit code is shown once, with a keep-it-safe note");
-  box.querySelector("#copyCode").click(); await sleep(50);
-  check(p.clip() === code, "Copy copies the code");
-  p.d.querySelector("#codeDone").click();
-  check(!p.d.querySelector("#physSync .codebox"), "Got it hides the code box");
+  check(box && /saved online/.test(box.textContent) && /nothing to save or remember/.test(box.textContent) && !box.querySelector(".code") && !/can't be recovered/.test(box.textContent), "first save: a calm 'saved online' note, no code to copy", box && box.textContent);
+  box.querySelector("#openShare").click();
+  const sh = p.d.querySelector("#physSync .codebox");
+  check(/Edit on another device/.test(sh.textContent) && sh.querySelector(".code").textContent === code, "Edit on another device: panel opens with the code as a fallback");
+  const svg = sh.querySelector(".qr svg"), vb = svg && svg.getAttribute("viewBox").split(" ").map(Number);
+  check(svg && (vb[2] - 8 - 21) % 4 === 0 && vb[2] > 29 && svg.querySelector("path").getAttribute("d").length > 500, "…with a QR code (valid QR size, dark squares on white)", vb);
+  // Decode the drawn QR code like a phone would: read the squares from the SVG, scale up, run a QR reader
+  const size = vb[2], px = 8, grid = new Uint8Array(size * size);
+  for (const [, x, y] of svg.querySelector("path").getAttribute("d").matchAll(/M(\d+) (\d+)h1v1h-1z/g)) grid[+y * size + +x] = 1;
+  const W = size * px, img = new Uint8ClampedArray(W * W * 4);
+  for (let i = 0; i < W * W; i++) { const v = grid[Math.floor(i / W / px) * size + Math.floor((i % W) / px)] ? 0 : 255; img.set([v, v, v, 255], i * 4); }
+  const decoded = require("jsqr")(img, W, W);
+  check(decoded && decoded.data === `https://x.test/swap/?c=${A}&k=${code}`, "the QR code scans to the edit link", decoded && decoded.data);
+  sh.querySelector("#copyEditLink").click(); await sleep(50);
+  const link = p.clip();
+  check(link === `https://x.test/swap/?c=${A}&k=${code}`, "Copy link copies the edit link", link);
+  check(/don't post them publicly/.test(sh.textContent), "warns to keep the link private");
+  sh.querySelector("#shareDone").click();
+  check(!p.d.querySelector("#physSync .codebox"), "Done closes the panel");
+  check(!/k=/.test(p.w.location.href) && !/k=/.test(p.d.querySelector("#cShare") ? p.d.querySelector("#cShare").href || "" : ""), "the page's own address never has the code in it");
   check(/3 physical cards marked · saved online/.test(pc(p)), "count line says saved online", pc(p));
 
   console.log("changing counts saves online");
@@ -40,8 +55,17 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   check(JSON.stringify(st.marks(A)) === JSON.stringify({ "82": { b: 3 }, "90": { b: 1, f: 1 }, "100": { f: 1 } }), "online save has the new counts", st.marks(A));
   check(st.calls.filter(c => c.method === "PUT").pop().code === code, "saves send the edit code");
   check(/6 physical cards marked · saved online/.test(pc(p)), "count line updated", pc(p));
-  p.d.querySelector("#showCode").click();
-  check(p.d.querySelector("#cbinder .code").textContent === code, "Show edit code shows it again in this browser");
+  check(!!p.d.querySelector("#cbinder #openShare"), "while marking, 'Edit on another device' is there too");
+
+  console.log("edit link on another device");
+  const L = await page({}, link);
+  check(!/k=/.test(L.w.location.href) && L.w.location.search === `?c=${A}`, "the code is taken out of the address bar right away", L.w.location.href);
+  check(JSON.parse(L.w.localStorage.getItem("swampswap.physcodes") || "{}")[A] === code, "that browser now has the code");
+  check(/can now change this wallet's physical cards/.test(L.d.querySelector("#physSync").textContent), "and says so", L.d.querySelector("#physSync").textContent);
+  L.d.querySelector("#ctab-cbinder").click(); L.d.querySelector("#physEdit").click();
+  check(!!L.d.querySelector("#cbinder .pstep"), "Mark physical cards opens the counters there, no typing");
+  const bad = await page({}, `https://x.test/swap/?c=${A}&k=AAAA-BBBB-CCCC`);
+  check(/doesn't work for this wallet/.test(bad.d.querySelector("#physSync").textContent) && !JSON.parse(bad.w.localStorage.getItem("swampswap.physcodes") || "{}")[A] && !/k=/.test(bad.w.location.href), "a wrong edit link: explains, gives no access, still removes it from the address bar");
 
   console.log("another browser (nothing saved in it)");
   const q = await page({});
@@ -83,9 +107,9 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   st2.down = true; n.d.querySelector('[data-pstep="1|b|1"]').click(); await sleep(SAVE_WAIT);
   check(/Couldn't save online/.test(n.d.querySelector("#physSync").textContent) && JSON.parse(n.w.localStorage.getItem("swampswap.physical"))[fresh]["1"].b === 1, "failed save: says so, kept in this browser");
   st2.down = false; n.d.querySelector("#physRetry").click(); await sleep(300);
-  check(JSON.stringify(st2.marks(fresh)) === JSON.stringify({ "1": { b: 1 } }) && !!n.d.querySelector("#physSync .codebox"), "Try again saves it and shows the new edit code");
+  check(JSON.stringify(st2.marks(fresh)) === JSON.stringify({ "1": { b: 1 } }) && !!n.d.querySelector("#physSync .codebox"), "Try again saves it and shows the saved-online note");
 
-  const errs = [p, q, r, o, n].flatMap(x => x.errs);
+  const errs = [p, q, r, o, n, L, bad].flatMap(x => x.errs);
   check(!errs.length, "no script errors", errs);
   done("physical-sync");
 })();

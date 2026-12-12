@@ -32,7 +32,7 @@ To test another copy of the page, set `PAGE`: `PAGE=/path/to/index.html npm test
 | `foil-and-spares.test.js` | Per-finish spare rule; trade-board groups; "Include spare foils" switch; Foil Binder progress, filters, official foil art and foil prices; official art on the trade board; Binders "You can get"; Swap sides on the foil view |
 | `trade-board.test.js` | Copy link / Copy offer link / Copy as text; offer links re-opening with picks ticked; Swap sides; sorting Other spares by price |
 | `my-collection.test.js` | My Collection: cost to complete (Any finish, Base, Foil) in SOL and USD with CoinGecko → Coinbase fallback; Primary/Secondary/… collections and their costs; the collection Binder; physical cards; switching between Compare and My Collection |
-| `physical-sync.test.js` | Physical cards saved online (uses the real `store/` code in memory): old browser marks moved online, the edit code, other browsers (read-only until the code is entered), wrong codes, an unreachable store, Try again |
+| `physical-sync.test.js` | Physical cards saved online (uses the real `store/` code in memory): old browser marks moved online, the edit code, other browsers (read-only until the code is entered), wrong codes, an unreachable store, Try again, and edit links + the QR code (decoded with jsQR to check it scans) |
 | `recent-wallets.test.js` | Remembering my wallet and the last 5 trade partners; what gets saved when someone opens a shared link |
 
 When a feature changes on purpose, update the matching check in the same commit.

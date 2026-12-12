@@ -26,7 +26,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
   for (const [name, opts] of [["desktop", { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 }], ["iphone", devices["iPhone 13"]], ["w320", { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
     const ctx = await br.newContext(opts), pg = await ctx.newPage(), errs = [];
     pg.on("pageerror", e => errs.push(e.message));
-    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
+    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (u.pathname.endsWith("qrcode.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "qrcode.js")) }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
     await pg.route("https://api.opensea.io/**", r => { const u = new URL(r.request().url());
       if (u.pathname.includes("/account/")) return r.fulfill({ json: { nfts: u.pathname.includes(A) ? wa : wb, next: null } });
       if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value]; return r.fulfill({ json: { listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] } }); }
@@ -64,7 +64,10 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
     await pg.screenshot({ path: `${OUT}/${name}-6-collection-top.png` });
     await pg.locator("#collection .copts").screenshot({ path: `${OUT}/${name}-6b-count-and-new-code.png` });
-    await pg.click("#codeDone"); await pg.waitForTimeout(200);
+    await pg.click("#openShare"); await pg.waitForSelector("#qrBox svg");
+    await pg.locator("#physSync").screenshot({ path: `${OUT}/${name}-6c-edit-on-another-device.png` });
+    r.qrLoaded = await pg.evaluate(() => !!document.querySelector("#qrBox svg"));
+    await pg.click("#shareDone"); await pg.waitForTimeout(200);
     await pg.click('[data-src="physical"]'); await pg.waitForTimeout(300);
     await pg.locator("#cost").screenshot({ path: `${OUT}/${name}-6c-physical-only-cost.png` });
     await pg.click('[data-src="digital"]'); await pg.waitForTimeout(300);
