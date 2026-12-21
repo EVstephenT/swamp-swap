@@ -132,6 +132,8 @@ form.bench { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; alig
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; color: var(--muted); font-weight: 600; margin-bottom: -1px; }
 .tabs button[aria-selected="true"] { color: var(--fg); border-color: var(--mutant); }
 .tabs button { white-space: nowrap; }
+.tabs .ts { display: none; }
+@media (max-width: 480px) { #ctabs { gap: 2px; } #ctabs button { padding: 10px 8px; font-size: 13px; } #ctabs .tl { display: none; } #ctabs .ts { display: inline; } }
 .tray-prices { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .tray-offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; min-width: 0; padding-left: 18px; border-left: 1px solid var(--line); }
 .tray-offer .onote { grid-column: 1; grid-row: 1; }
@@ -303,6 +305,9 @@ body:not(.mode-c) #collection { display: none !important; }
 .cprice { font-family: var(--mono); font-size: 13px; text-align: right; white-space: nowrap; display: grid; gap: 1px; }
 .cprice small { font-size: 12px; color: var(--muted); }
 .cprice.na { color: var(--muted); }
+.dcount { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--you); border: 1px solid var(--you); border-radius: 999px; padding: 0 6px; }
+.dline { color: var(--muted); font-size: 12px; }
+.clist .ctools { flex-wrap: wrap; }
 .cprice .oslink { font-size: 12px; color: var(--you); text-decoration: none; margin-top: 2px; }
 .cprice .oslink:hover, .cprice .oslink:focus-visible { text-decoration: underline; }
 .ctotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--line); padding: 8px 4px 0; font-size: 13px; }
@@ -484,9 +489,10 @@ body:not(.mode-c) #collection { display: none !important; }
   <section id="collection" class="wrap" style="gap:16px" hidden>
     <div class="who you" id="cSummary"></div>
     <div class="tabs" role="tablist" id="ctabs">
-      <button role="tab" id="ctab-cost" aria-selected="true" aria-controls="cost">Cost to complete</button>
+      <button role="tab" id="ctab-cost" aria-selected="true" aria-controls="cost"><span class="tl">Cost to complete</span><span class="ts">Cost</span></button>
       <button role="tab" id="ctab-runs" aria-selected="false" aria-controls="runs">Collections</button>
       <button role="tab" id="ctab-cbinder" aria-selected="false" aria-controls="cbinder">Binder</button>
+      <button role="tab" id="ctab-dupes" aria-selected="false" aria-controls="dupes"><span class="tl">Duplicates</span><span class="ts">Dupes</span></button>
     </div>
     <div class="copts">
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
@@ -498,6 +504,7 @@ body:not(.mode-c) #collection { display: none !important; }
     <section id="cost" role="tabpanel" aria-labelledby="ctab-cost" class="wrap" style="gap:12px"></section>
     <section id="runs" role="tabpanel" aria-labelledby="ctab-runs" class="wrap" style="gap:12px" hidden></section>
     <section id="cbinder" role="tabpanel" aria-labelledby="ctab-cbinder" class="wrap" style="gap:18px" hidden></section>
+    <section id="dupes" role="tabpanel" aria-labelledby="ctab-dupes" class="wrap" style="gap:12px" hidden></section>
   </section>
 
   <div class="tray" id="tray" hidden>
@@ -1479,7 +1486,7 @@ async function loadUsd() {
       if (isFinite(rate) && rate > 0) { state.usd = { rate, src, at: new Date() }; break; }
     } catch (e) { /* try the next source */ }
   }
-  if (state.C) { renderCollectionNote(); renderCost(); renderRuns(); }
+  if (state.C) { renderCollectionNote(); renderCost(); renderRuns(); renderDupes(); }
   if (state.A && state.B) { repaintTradePrices(); updateTray(); }
   updateAsOf();
 }
@@ -1648,9 +1655,80 @@ function renderCBinder() {
   if (!html.includes('class="tribe"')) html += `<p class="empty">No cards match this filter.</p>`;
   box.innerHTML = html;
 }
-function renderCollection() { renderCollectionNote(); renderCSummary(); renderCost(); renderRuns(); renderCBinder(); }
+// Duplicates (Stephen, Dec 21, 2026): copies beyond the Primary collection of a track, following Count (digital,
+// both, physical only). The copy kept for Primary is the rarest finish (Cracked Ice > Serialized > Foil > Base), so the
+// extras are the rest. Extras are valued at the snapshot floor of their finish (physical copies at the digital floor,
+// an estimate); in Physical only there are no prices, as elsewhere in My Collection.
+Object.assign(state, { dtrack: "any", dsort: "num" });
+function dupesFor(track) {
+  const out = [];
+  for (const c of DATA.cards) {
+    const n = c.number, fins = {}, phys = {};
+    const dig = state.src === "physical" ? {} : (state.C.cards.get(n) || {}), ph = state.src === "digital" ? { b: 0, f: 0 } : physOf(n);
+    for (const [f, k] of Object.entries(dig)) if (k > 0 && (track === "any" || (track === "base") === (f === "Base"))) fins[f] = (fins[f] || 0) + k;
+    if (ph.b && track !== "foil") { fins.Base = (fins.Base || 0) + ph.b; phys.Base = ph.b; }
+    if (ph.f && track !== "base") { fins.Foil = (fins.Foil || 0) + ph.f; phys.Foil = ph.f; }
+    const total = Object.values(fins).reduce((a, b) => a + b, 0);
+    if (total < 2) continue;
+    const keep = Object.keys(fins).sort((a, b) => FINISH_ORDER(b) - FINISH_ORDER(a))[0];
+    const extra = { ...fins, [keep]: fins[keep] - 1 }; if (!extra[keep]) delete extra[keep];
+    let v = 0, unlisted = 0, unknown = false;
+    for (const [f, k] of Object.entries(extra)) {
+      const key = n + "|" + f;
+      if (!prices.has(key)) unknown = true; else if (prices.get(key) == null) unlisted += k; else v += prices.get(key) * k;
+    }
+    const nPhys = Object.values(phys).reduce((a, b) => a + b, 0);
+    out.push({ num: n, total, keep, extra, n: total - 1, v, unlisted, unknown, nPhys, fins });
+  }
+  return out;
+}
+function sortDupes(list, by) {
+  const byNum = (a, b) => a.num - b.num;
+  if (by === "num") return list.slice().sort(byNum);
+  const val = x => x.unknown || x.v === 0 && x.unlisted ? null : x.v;
+  return list.slice().sort((a, b) => { const va = val(a), vb = val(b);
+    if (va == null && vb == null) return byNum(a, b); if (va == null) return 1; if (vb == null) return -1;
+    return (by === "desc" ? vb - va : va - vb) || byNum(a, b); });
+}
+const extraText = x => Object.entries(x.extra).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0])).map(([f, k]) => `${k} ${f}`).join(", ");
+function renderDupes() {
+  const box = $("#dupes"); if (!box || !state.C) return;
+  const soon = state.src === "physical", sortBy = soon ? "num" : state.dsort, t = state.dtrack;
+  const list = sortDupes(dupesFor(t), sortBy);
+  const copies = list.reduce((a, x) => a + x.n, 0), sum = list.reduce((a, x) => a + x.v, 0), unl = list.reduce((a, x) => a + x.unlisted, 0);
+  const anyPhys = list.some(x => x.nPhys);
+  const tracks = Object.keys(TRACKS).map(k => `<button type="button" data-dtrack="${k}" aria-pressed="${t === k}">${k === "foil" ? "✦ Foil" : TRACKS[k]}</button>`).join("");
+  const rows = list.map(x => {
+    const c = CARD[x.num], show = Object.keys(x.extra).sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b))[0];
+    const price = soon ? "" : x.unknown && !state.snap ? "—" : x.v ? `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.unlisted ? `<small>+ ${x.unlisted} no listing</small>` : ""}` : x.unlisted ? "no listing" : "—";
+    return `<div class="crow"><img class="thumb" src="${esc(artFor(x.num, show, 256))}" alt="" loading="lazy">
+      <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
+        <span class="sub"><span class="dcount" title="${x.n} duplicate${x.n === 1 ? "" : "s"}">+${x.n}</span>${Object.keys(x.extra).sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b)).map(finishChip).join("")}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span>
+        <span class="sub dline">Extra: ${esc(extraText(x))} · owns ${x.total} (${esc(finishList(x.fins))}${x.nPhys ? `, incl. ${x.nPhys} physical` : ""}) · keeps 1 ${esc(x.keep)} for Primary</span></span>
+      <span class="cprice${soon || (!x.v && x.unlisted) ? " na" : ""}">${price}</span></div>`;
+  }).join("");
+  const title = t === "any" ? "any finish" : TRACKS[t];
+  box.innerHTML = `<article class="set clist">
+    <div class="set-head"><h4>${list.length ? `${copies} duplicate${copies === 1 ? "" : "s"} of ${list.length} card${list.length === 1 ? "" : "s"}: ${title}` : `No duplicates: ${title}`}</h4>
+      <div class="ctools"><span class="sorts" role="group" aria-label="Track">${tracks}</span>
+      ${list.length ? `<span class="sorts" role="group" aria-label="Sort the duplicates">${(soon ? [["num", "Card #"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"]]).map(([k, l]) => `<button type="button" data-dsort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
+      <button type="button" class="linkish" id="copyDupes">Copy list</button>` : ""}</div></div>
+    ${rows}
+    ${list.length && !soon ? `<div class="ctotal"><span>Duplicates at floor</span><span><b>${solUsd(sum)}</b>${unl ? ` + ${unl} with no listing` : ""}</span></div>` : ""}
+    ${!list.length ? `<p class="cdone">Every card has just one copy${t === "any" ? "" : ` in ${title}`}.</p>` : ""}
+    <p class="pnote">A duplicate is a copy beyond your Primary collection${t === "any" ? " (any finish; the rarest finish is the one kept)" : t === "foil" ? " (Foil, Serialized or Cracked Ice; the rarest is the one kept)" : ""}. It follows Count above${state.src === "both" ? ": digital and physical" : state.src === "physical" ? ": physical only" : ": digital only"}.${soon ? " Prices for physical cards are coming soon." : ` Prices are OpenSea floors per copy${anyPhys ? "; physical copies use the digital floor (est.)" : ""}.`}</p>
+  </article>`;
+}
+async function copyDupes() {
+  const soon = state.src === "physical", list = sortDupes(dupesFor(state.dtrack), soon ? "num" : state.dsort);
+  const copies = list.reduce((a, x) => a + x.n, 0), sum = list.reduce((a, x) => a + x.v, 0);
+  const line = x => `#${x.num} ${CARD[x.num].name}: ${extraText(x)}${x.nPhys ? ` (incl. ${x.nPhys} physical)` : ""}${soon ? "" : `, ${x.v ? solUsd(x.v, ", ") : "no listing"}`}`;
+  const text = `Mudwater duplicates (${state.dtrack === "any" ? "any finish" : TRACKS[state.dtrack]}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""}): ${copies} copies of ${list.length} cards\n\n${list.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(sum, ", ")}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
+  await copyText(text, "#copyDupes", "List copied");
+}
+function renderCollection() { renderCollectionNote(); renderCSummary(); renderCost(); renderRuns(); renderCBinder(); renderDupes(); }
 function showCTab(name) {
-  for (const t of ["cost", "runs", "cbinder"]) { $("#ctab-" + t).setAttribute("aria-selected", t === name); $("#" + t).hidden = t !== name; }
+  for (const t of ["cost", "runs", "cbinder", "dupes"]) { $("#ctab-" + t).setAttribute("aria-selected", t === name); $("#" + t).hidden = t !== name; }
 }
 
 // Load one wallet for My Collection.
@@ -1701,7 +1779,7 @@ function setMode(m) {
 // ---------- Events ----------
 $("#bench").addEventListener("submit", e => { e.preventDefault(); if (state.mode === "c") showCollection(false); else compare(false); });
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { if (state.mode !== b.dataset.mode) setMode(b.dataset.mode); }));
-["cost", "runs", "cbinder"].forEach(t => $("#ctab-" + t).addEventListener("click", () => showCTab(t)));
+["cost", "runs", "cbinder", "dupes"].forEach(t => $("#ctab-" + t).addEventListener("click", () => showCTab(t)));
 document.querySelectorAll("[data-src]").forEach(b => b.addEventListener("click", () => { state.src = b.dataset.src; renderCollection(); }));
 $("#recent").addEventListener("click", e => {
   const fill = e.target.closest("[data-fill]"), forget = e.target.closest("[data-forget]");
@@ -1736,6 +1814,9 @@ document.addEventListener("click", e => {
   // My Collection
   const g = e.target.closest("[data-goal]"); if (g) { state.goal = g.dataset.goal; renderCost(); return; }
   const cs = e.target.closest("[data-csort]"); if (cs) { state.csort = cs.dataset.csort; renderCost(); return; }
+  const dt = e.target.closest("[data-dtrack]"); if (dt) { state.dtrack = dt.dataset.dtrack; renderDupes(); return; }
+  const ds = e.target.closest("[data-dsort]"); if (ds) { state.dsort = ds.dataset.dsort; renderDupes(); return; }
+  if (e.target.closest("#copyDupes")) { copyDupes(); return; }
   if (e.target.closest("#copyList")) { copyList(); return; }
   if (e.target.closest("[data-runsall]")) { state.runsAll = !state.runsAll; renderRuns(); return; }
   const ti = e.target.closest("[data-tier]"); if (ti) { const [t, k] = ti.dataset.tier.split("|"); state.ctrack = t; state.ctier = +k; state.cfilter = "missing"; renderCBinder(); showCTab("cbinder"); $("#ctabs").scrollIntoView && $("#ctabs").scrollIntoView({ block: "start" }); return; }

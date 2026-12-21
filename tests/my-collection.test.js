@@ -204,7 +204,74 @@ async function modesAndWallets() {
   check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
 }
 
+async function duplicates() {
+  // Independent expectations: per track, copies beyond 1; the rarest finish is kept; extras valued at their finish floor.
+  const RANK = { Base: 0, Foil: 1, Serialized: 2 };
+  const expectD = (track, phys = {}, src = "digital") => {
+    const out = [];
+    for (const n of ALL) {
+      const fins = {}, d = src === "physical" ? {} : inv.get(n) || {}, p = src === "digital" ? {} : phys[n] || {};
+      for (const [f, k] of Object.entries(d)) if (track === "any" || (track === "base") === (f === "Base")) fins[f] = (fins[f] || 0) + k;
+      if (p.b && track !== "foil") fins.Base = (fins.Base || 0) + p.b;
+      if (p.f && track !== "base") fins.Foil = (fins.Foil || 0) + p.f;
+      const tot = Object.values(fins).reduce((a, b) => a + b, 0); if (tot < 2) continue;
+      const keep = Object.keys(fins).sort((a, b) => RANK[b] - RANK[a])[0]; fins[keep]--;
+      let v = 0, unl = 0; for (const [f, k] of Object.entries(fins)) { const pr = prices[n + "|" + f]; if (pr == null) unl += k; else v += pr * k; }
+      out.push({ n, extra: tot - 1, v, unl });
+    }
+    return out;
+  };
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices, items }));
+  const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
+  const { d, w } = p;
+  d.querySelector("#ctab-dupes").click();
+  check(!d.querySelector("#dupes").hidden && d.querySelector("#cost").hidden, "Duplicates tab opens");
+  const head = () => d.querySelector("#dupes .set-head h4").textContent;
+  const rows = () => [...d.querySelectorAll("#dupes .crow")];
+  const nums = () => rows().map(r => +r.querySelector(".nm").textContent.match(/#(\d+)/)[1]);
+  for (const t of ["any", "base", "foil"]) {
+    d.querySelector(`[data-dtrack="${t}"]`).click();
+    const e = expectD(t), copies = e.reduce((a, x) => a + x.extra, 0), sum = e.reduce((a, x) => a + x.v, 0);
+    check(head().startsWith(`${copies} duplicate${copies === 1 ? "" : "s"} of ${e.length} card`), `${t}: ${copies} duplicates of ${e.length} cards`, head());
+    check(JSON.stringify(nums()) === JSON.stringify(e.map(x => x.n)), `${t}: same cards, by card #`);
+    check(d.querySelector("#dupes .ctotal").textContent.includes(solStr(sum)), `${t}: total at floor ${solStr(sum)}`, d.querySelector("#dupes .ctotal") && d.querySelector("#dupes .ctotal").textContent);
+  }
+  // Sorts
+  d.querySelector('[data-dtrack="base"]').click();
+  const eb = expectD("base");
+  d.querySelector('[data-dsort="desc"]').click();
+  const desc = eb.filter(x => x.v).sort((a, b) => b.v - a.v || a.n - b.n).map(x => x.n);
+  check(JSON.stringify(nums().slice(0, desc.length)) === JSON.stringify(desc), "Price ↓: most valuable duplicates first");
+  d.querySelector('[data-dsort="asc"]').click();
+  const asc = eb.filter(x => x.v).sort((a, b) => a.v - b.v || a.n - b.n).map(x => x.n);
+  check(JSON.stringify(nums().slice(0, asc.length)) === JSON.stringify(asc), "Price ↑: cheapest first");
+  const top = eb.find(x => x.n === nums()[0]), r0 = rows()[0];
+  check(r0.querySelector(".cprice").textContent.includes(solStr(top.v)) && /≈ \$/.test(r0.querySelector(".cprice").textContent) && r0.querySelector(".dcount").textContent === "+" + top.extra, "row: +N badge, SOL and ≈ $ value");
+  d.querySelector('[data-dsort="num"]').click();
+  check(JSON.stringify(nums()) === JSON.stringify(eb.map(x => x.n)), "Card #: back to card order");
+  // Count: Both / Physical only follow the same rules
+  const pick = ALL.find(n => !(inv.get(n) || {}).Base) || 120;   // a card with no digital Base
+  const phys = { [pick]: { b: 2 } };
+  w.localStorage.setItem("swampswap.physical", JSON.stringify({ [A]: phys }));
+  const q = await open(`https://x.test/swap/?c=${A}`, { fetch, storage: { "swampswap.physical": JSON.stringify({ [A]: { [pick]: { b: 2 } } }) } }).ready(1200);
+  q.d.querySelector("#ctab-dupes").click(); q.d.querySelector('[data-dtrack="base"]').click();
+  const numsQ = () => [...q.d.querySelectorAll("#dupes .crow")].map(r => +r.querySelector(".nm").textContent.match(/#(\d+)/)[1]);
+  check(!numsQ().includes(pick), "Count Digital: physical copies not counted");
+  q.d.querySelector('[data-src="both"]').click();
+  check(JSON.stringify(numsQ()) === JSON.stringify(expectD("base", phys, "both").map(x => x.n)) && numsQ().includes(pick), `Count Both: #${pick} (2 physical Base) is a duplicate`);
+  const rp = [...q.d.querySelectorAll("#dupes .crow")].find(r => r.textContent.includes("#" + pick + " "));
+  check(/incl\. 2 physical/.test(rp.textContent) && /digital floor \(est\.\)/.test(q.d.querySelector("#dupes .pnote").textContent), "…shows incl. 2 physical; note says physical copies use the digital floor (est.)");
+  q.d.querySelector('[data-src="physical"]').click();
+  check(JSON.stringify(numsQ()) === JSON.stringify(expectD("base", phys, "physical").map(x => x.n)) && !q.d.querySelector("#dupes .ctotal") && !q.d.querySelector('[data-dsort="asc"]') && /coming soon/.test(q.d.querySelector("#dupes").textContent), "Physical only: physical duplicates, no prices or price sorts");
+  // Copy list
+  q.d.querySelector('[data-src="digital"]').click();
+  q.d.querySelector("#copyDupes").click(); await sleep(50);
+  check(/^Mudwater duplicates \(Base\): \d+ copies of \d+ cards/.test(q.clip()) && /Total at floor: /.test(q.clip()), "Copy list", q.clip().slice(0, 80));
+  check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
+}
+
 (async () => {
+  console.log("duplicates"); await duplicates();
   console.log("cost and collections"); await costAndCollections();
   console.log("physical cards"); await physical();
   console.log("modes and wallets"); await modesAndWallets();
