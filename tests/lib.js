@@ -69,13 +69,15 @@ function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["
 // Open the page. Returns helpers; wait for loading with `await sleep(...)` or `await p.ready()`.
 // store: the physical-card store address the page uses ("" = this browser only, the default here).
 // qr: load the real qrcode.js into the page first (in the browser it's loaded on demand from the site).
-function open(url, { fetch, storage, store = "", qr = false } = {}) {
+// touch: act like a phone (touch screen, share sheet); shared links are collected in window.__shared.
+function open(url, { fetch, storage, store = "", qr = false, touch = false } = {}) {
   const errs = [];
   let clip = "";
   const dom = new JSDOM(html, {
     runScripts: "dangerously", url,
     beforeParse(w) {
       w.fetch = fetch; w.CSS = { escape: s => s }; w.SWAMP_STORE = store;
+      if (touch) { w.matchMedia = q => ({ matches: /pointer: coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {} }); w.__shared = []; w.navigator.share = async d => { w.__shared.push(d); }; }
       if (qr) w.eval(require("fs").readFileSync(require("path").join(__dirname, "..", "qrcode.js"), "utf8") + ";window.qrcode = qrcode;");
       w.navigator.clipboard = { writeText: async t => { clip = t; } };
       for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, v);

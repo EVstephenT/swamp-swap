@@ -345,7 +345,9 @@ body:not(.mode-c) #collection { display: none !important; }
 .pcbody p { margin: 0; color: var(--fg); }
 .pcbody p.muted { color: var(--muted); font-size: 13px; }
 .pcbody .btn { justify-self: start; }
-@media (max-width: 560px) { .phonecard { grid-template-columns: 1fr; justify-items: center; text-align: center; } .pcbody .btn { justify-self: center; } }
+.phonecard.touch { grid-template-columns: 1fr; }
+.pcact { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) { .phonecard { grid-template-columns: 1fr; justify-items: center; text-align: center; } .pcbody .btn { justify-self: center; } .pcact { justify-content: center; } }
 .qr { width: 184px; height: 184px; display: grid; place-items: center; border-radius: 8px; overflow: hidden; background: #fff; }
 .qr .muted { color: #555; font-size: 12px; padding: 8px; text-align: center; }
 .codebox .muted { color: var(--muted); font-size: 13px; }
@@ -1297,18 +1299,30 @@ async function unlockPhys(code) {
 // Binder) or from "Edit on another device" (top of My Collection); only one at a time, since both use #qrBox.
 function phoneCard() {
   const code = physCode(state.C.addr);
+  // Touch screens (phones, tablets) can't usefully show a QR code: people go phone → laptop, and laptops can't scan.
+  // There the card offers the phone's share sheet (AirDrop, Messages, email) instead.
+  const touch = !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+  const tail = `<p class="muted">Keep it private: anyone with this code or link can change your physical cards.</p>
+        <button type="button" class="btn small" id="shareDone">Hide</button>`;
+  if (touch) return `<div class="phonecard touch" role="region" aria-label="Open on another device">
+      <div class="pcbody">
+        <b>Open on another device</b>
+        <p>Send yourself this link (AirDrop, Messages or email) and open it on your laptop or another device. It opens your collection there with your physical cards, ready to view and change.</p>
+        <div class="pcact">${navigator.share ? `<button type="button" class="btn small primary" id="shareEditLink">Share link</button>` : ""}<button type="button" class="btn small" id="copyEditLink">Copy link</button></div>
+        <p class="muted">Or type the edit code there: <span class="code">${esc(code)}</span></p>
+        ${tail}
+      </div></div>`;
   return `<div class="phonecard" role="region" aria-label="Open on your phone">
       <div class="qr" id="qrBox">${window.qrcode ? qrSvg(editLink(state.C.addr)) : `<span class="muted">Loading QR code…</span>`}</div>
       <div class="pcbody">
         <b>Open on your phone</b>
         <p>Scan this with your phone's camera. It opens your collection there with your physical cards, ready to view and change.</p>
         <p class="muted">Another computer? <button type="button" class="linkish" id="copyEditLink">Copy link</button> and open it there, or type the edit code <span class="code">${esc(code)}</span></p>
-        <p class="muted">Keep it private: anyone with this code or link can change your physical cards.</p>
-        <button type="button" class="btn small" id="shareDone">Hide</button>
+        ${tail}
       </div></div>`;
 }
 function fillQR() {
-  if (window.qrcode) return;
+  if (window.qrcode || !$("#qrBox")) return;
   loadQR().then(() => { const b = $("#qrBox"); if (b && state.C) b.innerHTML = qrSvg(editLink(state.C.addr)); })
     .catch(() => { const b = $("#qrBox"); if (b) b.innerHTML = `<span class="muted">Couldn't load the QR code. Use Copy link instead.</span>`; });
 }
@@ -1319,7 +1333,7 @@ function renderPhysStatus() {
   if (sy.share && code) { el.innerHTML = phoneCard(); fillQR(); }
   else if (sy.newCode) el.innerHTML = `<div class="codebox" role="status"><b>✓ Your physical cards are saved online.</b>
       <p>Anyone who opens this wallet in Swamp Swap will see them, on any device. This browser can change them; nothing to save or remember.</p>
-      <p>Want to change them from your phone too? <button type="button" class="linkish" id="openShare">Open on your phone</button></p>
+      <p>Want to change them from another device too? <button type="button" class="linkish" id="openShare">Open on another device</button></p>
       <button type="button" class="btn small" id="codeDone">Got it</button></div>`;
   else if (sy.note) el.innerHTML = `<p class="psync ok" role="status">${esc(sy.note)} <button type="button" class="linkish" id="noteDone">OK</button></p>`;
   else if (sy.error) el.innerHTML = `<p class="psync err" role="alert">${esc(sy.error)}${sy.retry ? ` <button type="button" class="linkish" id="physRetry">Try again</button>` : ""}</p>`;
@@ -1650,6 +1664,7 @@ document.addEventListener("click", e => {
   }
   if (e.target.closest("#physUnlockBtn")) { unlockPhys($("#physCodeIn").value); return; }
   if (e.target.closest("#openShare")) { state.sync.newCode = ""; state.sync.share = true; if (state.qrAfter) { state.qrAfter = false; renderCBinder(); } renderPhysStatus(); const b = $("#physSync"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+  if (e.target.closest("#shareEditLink")) { navigator.share({ title: "Swamp Swap: my physical cards", text: "Open this to edit my Mudwater physical cards on Swamp Swap (private link).", url: editLink(state.C.addr) }).catch(() => {}); return; }
   if (e.target.closest("#copyEditLink")) { copyText(editLink(state.C.addr), "#copyEditLink", "Copied"); return; }
   if (e.target.closest("#shareDone")) { if (state.qrAfter) { state.qrAfter = false; renderCBinder(); } else { state.sync.share = false; renderPhysStatus(); } return; }
   if (e.target.closest("#codeDone")) { state.sync.newCode = ""; renderPhysStatus(); return; }

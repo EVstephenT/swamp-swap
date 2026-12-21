@@ -73,6 +73,17 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   check(/can now change this wallet's physical cards/.test(L.d.querySelector("#physSync").textContent), "and says so", L.d.querySelector("#physSync").textContent);
   L.d.querySelector("#ctab-cbinder").click(); L.d.querySelector("#physEdit").click();
   check(!!L.d.querySelector("#cbinder .pstep"), "Mark physical cards opens the counters there, no typing");
+  // On a phone: no QR code (laptops can't scan a phone); Share link opens the share sheet with the edit link
+  L.d.querySelector("#physEdit").click();   // Done marking
+  const pcd = L.d.querySelector("#cbinder .phonecard");
+  check(pcd && !!pcd.querySelector(".qr svg") && /Open on your phone/.test(pcd.textContent) && !pcd.querySelector("#shareEditLink"), "computer: QR card ('Open on your phone'), no Share button");
+  const T = await open(`https://x.test/swap/?c=${A}&k=${code}`, { fetch, store: st.url, qr: true, touch: true }).ready(1300);
+  T.d.querySelector("#ctab-cbinder").click(); T.d.querySelector("#physEdit").click(); T.d.querySelector("#physEdit").click();
+  const tc = T.d.querySelector("#cbinder .phonecard");
+  check(tc && /Open on another device/.test(tc.textContent) && /AirDrop, Messages or email/.test(tc.textContent) && !tc.querySelector(".qr, svg"), "phone: 'Open on another device', send-yourself wording, no QR code");
+  tc.querySelector("#shareEditLink").click(); await sleep(50);
+  check(T.w.__shared.length === 1 && T.w.__shared[0].url === `https://x.test/swap/?c=${A}&k=${code}`, "phone: Share link opens the share sheet with the edit link", T.w.__shared);
+  check(!!tc.querySelector("#copyEditLink") && tc.querySelector(".code").textContent === code, "phone: Copy link and the code are there too");
   const bad = await page({}, `https://x.test/swap/?c=${A}&k=AAAA-BBBB-CCCC`);
   check(/doesn't work for this wallet/.test(bad.d.querySelector("#physSync").textContent) && !JSON.parse(bad.w.localStorage.getItem("swampswap.physcodes") || "{}")[A] && !/k=/.test(bad.w.location.href), "a wrong edit link: explains, gives no access, still removes it from the address bar");
 
@@ -118,7 +129,7 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   st2.down = false; n.d.querySelector("#physRetry").click(); await sleep(300);
   check(JSON.stringify(st2.marks(fresh)) === JSON.stringify({ "1": { b: 1 } }) && !!n.d.querySelector("#physSync .codebox"), "Try again saves it and shows the saved-online note");
 
-  const errs = [p, q, r, o, n, L, bad].flatMap(x => x.errs);
+  const errs = [p, q, r, o, n, L, T, bad].flatMap(x => x.errs);
   check(!errs.length, "no script errors", errs);
   done("physical-sync");
 })();

@@ -64,9 +64,9 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
     await pg.screenshot({ path: `${OUT}/${name}-6-collection-top.png` });
     await pg.locator("#collection .copts").screenshot({ path: `${OUT}/${name}-6b-count-and-new-code.png` });
-    await pg.click("#openShare"); await pg.waitForSelector("#qrBox svg");
+    await pg.click("#openShare"); await pg.waitForSelector("#physSync .phonecard"); if (await pg.$("#qrBox")) await pg.waitForSelector("#qrBox svg");
     await pg.locator("#physSync").screenshot({ path: `${OUT}/${name}-6c-edit-on-another-device.png` });
-    r.qrLoaded = await pg.evaluate(() => !!document.querySelector("#qrBox svg"));
+    r.qrLoaded = await pg.evaluate(() => document.querySelector("#qrBox svg") ? "QR code" : document.querySelector("#physSync .phonecard.touch") ? "touch: share/copy link" : "missing");
     await pg.click("#shareDone"); await pg.waitForTimeout(200);
     await pg.click('[data-src="physical"]'); await pg.waitForTimeout(300);
     await pg.locator("#cost").screenshot({ path: `${OUT}/${name}-6c-physical-only-cost.png` });
@@ -81,9 +81,12 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click('[data-pstep="82|b|1"]'); await pg.click('[data-pstep="90|f|1"]'); await pg.waitForTimeout(1200);
     const t90 = pg.locator("#cbinder .tile", { hasText: "#90" }).first(); await t90.scrollIntoViewIfNeeded(); await t90.screenshot({ path: `${OUT}/${name}-9a-tile-counters.png` });
     await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9c-marking-instructions.png` });
-    await pg.click("#physEdit"); await pg.waitForSelector("#cbinder .phonecard .qr svg");
+    // Note: on the emulated phones, Chromium stops reporting a touch screen once a screenshot taller than the screen has
+    // been taken (6c/7/8), so this shot shows the computer version there. The phone version is shot in 6c-edit-on-another-device.
+    await pg.click("#physEdit");
+    await pg.waitForSelector("#cbinder .phonecard"); if (await pg.$("#cbinder #qrBox")) await pg.waitForSelector("#cbinder #qrBox svg");
     await pg.locator("#cbinder .phonecard").screenshot({ path: `${OUT}/${name}-9d-done-phone-qr.png` });
-    r.qrAfterDone = await pg.evaluate(() => !!document.querySelector("#cbinder .phonecard svg"));
+    r.qrAfterDone = await pg.evaluate(() => document.querySelector("#cbinder .phonecard svg") ? "QR code" : document.querySelector("#cbinder .phonecard.touch") ? "touch: share/copy link" : "missing");
     r.noSidewaysC = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     // Another browser: same marks, asks for the edit code
     await pg.evaluate(() => localStorage.removeItem("swampswap.physcodes")); await pg.reload(); await pg.waitForTimeout(1500);
