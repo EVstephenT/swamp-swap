@@ -45,6 +45,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     } else await pg.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
     await pg.route("https://assets.mudwater.bayc.com/**", r => { const [label, foil] = ART_IDS.get(r.request().url().match(/(bafkrei\w+)\.webp/)[1]) || ["?", false];
       return r.fulfill({ contentType: "image/svg+xml", body: svg(foil, label) }); });
+    await pg.route(/api\.(coingecko|coinbase)\.com/, r => r.fulfill({ json: { solana: { usd: 59.85 } } }));
     await pg.goto(`https://site.test/?a=${A}&b=${B}&an=Alex&bn=Blake`); await pg.waitForTimeout(1500);
     const r = {};
     r.tabsFit = await pg.evaluate(() => { const t = document.querySelector("#tabs"); return t.scrollWidth <= t.clientWidth; });
@@ -57,9 +58,15 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.screenshot({ path: `${OUT}/${name}-4-foil-binder.png` });
     await pg.click('[data-ffilter="needYou"]'); await pg.click("#vswitch"); await pg.waitForTimeout(500);
     await pg.locator("#foilTribes .set").first().screenshot({ path: `${OUT}/${name}-5-foil-prices.png` });
+    // Trade board with floor values on: SOL with ≈ $ underneath, and dollar totals in the tray
+    await pg.click("#tab-trade"); await pg.waitForTimeout(300);
+    await pg.locator("#laneGet input[data-sel]").first().check({ force: true }); await pg.waitForTimeout(1800);
+    await pg.locator("#laneGet .item").first().screenshot({ path: `${OUT}/${name}-5b-trade-row-usd.png` });
+    if (await pg.isVisible("#trayPill")) await pg.click("#trayPill");
+    await pg.waitForTimeout(300); await pg.locator("#tray").screenshot({ path: `${OUT}/${name}-5c-tray-usd.png` });
+    r.tradeUsd = await pg.evaluate(() => (document.querySelector("#laneGet .item .price small") || {}).textContent + " | " + document.querySelector("#trayGet").textContent + " | " + document.querySelector("#trayGive").textContent);
     r.noSideways = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     // My Collection
-    await pg.route(/api\.(coingecko|coinbase)\.com/, r => r.fulfill({ json: { solana: { usd: 59.85 } } }));
     await pg.goto(`https://site.test/?c=${A}&cn=Alex`); await pg.waitForTimeout(1500);
     r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
     await pg.screenshot({ path: `${OUT}/${name}-6-collection-top.png` });

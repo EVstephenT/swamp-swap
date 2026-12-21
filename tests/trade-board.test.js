@@ -83,10 +83,40 @@ async function sortOtherSpares() {
   check(!p.errs.length, "no script errors", p.errs);
 }
 
+async function dollarPrices() {
+  // Floor values on the trade board show ≈ $ under each SOL price, and in the tray totals, verdict and copied text.
+  const wa = base(1, 80);
+  const wb = base(1, 120).concat([5, 12].map(n => nft(n, "Base")));
+  const prices = { "5|Base": 0.02, "12|Base": 0.5 };
+  const calls = {};
+  const ff = fakeFetch({ wallets: { [A]: wa, [B]: wb }, prices, finishes: ["Base", "Foil"], calls });
+  const fetch = async (u, o) => { if (String(u).includes("coingecko")) { calls.usd = (calls.usd || 0) + 1; return { ok: true, status: 200, json: async () => ({ solana: { usd: 120 } }) }; } return ff(u, o); };
+  fetch.calls = ff.calls;
+  const p = await open(`https://x.test/?a=${A}&b=${B}&an=Alex&bn=Blake`, { fetch }).ready();
+  const { d } = p;
+  check(!calls.usd, "values off: no dollar lookup");
+  d.querySelector('[data-more="get"]').click();
+  d.querySelector("#vswitch").click(); await sleep(200);
+  check(calls.usd === 1, "turning floor values on looks up the SOL price once", calls.usd);
+  const row = n => [...d.querySelectorAll("#laneGet .item")].find(r => r.querySelector(`input[data-sel="get:${n}|Base"]`)).querySelector(".price");
+  check(row(12).textContent === "0.5000 SOL≈ $60.00" && row(12).querySelector("small").textContent === "≈ $60.00", "a trade-board price shows SOL with ≈ $ underneath", row(12).textContent);
+  check(row(5).querySelector("small").textContent === "≈ $2.40", "small prices too (0.02 SOL ≈ $2.40)", row(5).textContent);
+  p.tick("get:12|Base"); p.tick("get:5|Base"); await sleep(1700);
+  check(/Blake gives 2 cards: 0\.5200 SOL ≈ \$62\.40/.test(d.querySelector("#trayGet").textContent), "tray total shows dollars", d.querySelector("#trayGet").textContent);
+  check(/giving 0\.5200 SOL \(≈ \$62\.40\) more at floor/.test(d.querySelector("#verdict").textContent), "verdict shows the dollar gap", d.querySelector("#verdict").textContent);
+  check(/1 SOL ≈ \$120 \(CoinGecko\)/.test(d.querySelector("#asOf").textContent), "note under the switch gives the rate and source", d.querySelector("#asOf").textContent);
+  d.querySelector("#copyText").click(); await sleep(50);
+  check(/Floor value: 0\.0000 SOL \(≈ \$0\.00\) for 0\.5200 SOL \(≈ \$62\.40\)/.test(p.clip()), "copied text has the dollar totals", p.clip());
+  d.querySelector("#vswitch").click(); d.querySelector("#vswitch").click(); await sleep(100);
+  check(calls.usd === 1, "toggling again doesn't look the price up again");
+  check(!p.errs.length, "no script errors", p.errs);
+}
+
 (async () => {
   console.log("trade-board");
   await offerLinks();
   await swapSides();
   await sortOtherSpares();
+  await dollarPrices();
   done("trade-board");
 })();

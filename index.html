@@ -171,6 +171,8 @@ body:not(.values) .price, body:not(.values) .scale { display: none; }
 .meta .sub { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .price { font-family: var(--mono); font-size: 13px; text-align: right; white-space: nowrap; }
 .price.na { color: var(--muted); }
+.price[data-usd] { display: grid; gap: 1px; justify-items: end; }
+.price[data-usd] small { font-size: 11px; color: var(--muted); }
 .h4note { font-style: normal; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
 .sortbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 2px 0 8px; font-size: 12px; color: var(--muted); }
 .sortbar .sorts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -192,6 +194,7 @@ body:not(.values) .price, body:not(.values) .scale { display: none; }
 .scale { display: grid; gap: 6px; min-width: 0; }
 .scale-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; flex-wrap: wrap; }
 .scale-row b { font-family: var(--mono); }
+.scale-row .usd { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 .meter { position: relative; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; display: flex; }
 .meter .a { background: var(--you); } .meter .b { background: var(--them); }
 .verdict { font-size: 13px; }
@@ -562,6 +565,7 @@ function updateAsOf() {
     const when = sn.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (sameDay ? "" : " on " + sn.updated.toLocaleDateString([], { month: "short", day: "numeric" }));
     el.textContent = `OpenSea floor for each card and finish, as of ${when}. Cards on the trade board are checked live.`;
   } else el.textContent = "OpenSea floor for each card and finish, looked up live.";
+  if (state.usd) el.textContent += ` 1 SOL ≈ ${usd(1)} (${state.usd.src}).`;
 }
 
 // ---------- Finish handling ----------
@@ -644,10 +648,18 @@ async function pumpPrices() {
 function paintPrice(k) {
   document.querySelectorAll(`[data-price="${CSS.escape(k)}"]`).forEach(el => {
     const v = prices.get(k);
-    el.textContent = v == null ? "no listing" : sol(v);
+    if (el.hasAttribute("data-usd")) el.innerHTML = priceHtml(k);
+    else el.textContent = v == null ? "no listing" : sol(v);
     el.classList.toggle("na", v == null);
   });
 }
+// Trade-board price: SOL, with the dollar amount underneath once the SOL → USD rate is in (Stephen, Dec 20, 2026).
+function priceHtml(k) {
+  if (!prices.has(k)) return "…";
+  const v = prices.get(k);
+  return v == null ? "no listing" : `${sol(v)}${state.usd ? `<small>≈ ${usd(v)}</small>` : ""}`;
+}
+const repaintTradePrices = () => document.querySelectorAll("#laneGet [data-usd], #laneGive [data-usd]").forEach(el => { el.innerHTML = priceHtml(el.dataset.price); });
 
 // ---------- Inventory helpers ----------
 const owns = (inv, num) => !!inv && inv.cards.has(num);
@@ -755,7 +767,7 @@ function itemRow(x, dir) {
     ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb ph">#${x.num}</span>`}
     <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
       <span class="sub">${finishChip(x.finish)}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span><span class="dup">${dupLabel(x.fins)}</span></span></span>
-    <span class="price${v === null ? " na" : ""}" data-price="${esc(k)}">${prices.has(k) ? (v == null ? "no listing" : sol(v)) : "…"}</span>
+    <span class="price${v === null ? " na" : ""}" data-price="${esc(k)}" data-usd>${priceHtml(k)}</span>
   </label>`;
 }
 function missingList(inv, other) {
@@ -804,6 +816,7 @@ function renderLane(el, dir) {
     </div>`;
 }
 function renderTrade() {
+  if (state.values) ensureUsd();
   renderLane($("#laneGet"), "get");
   renderLane($("#laneGive"), "give");
   updateTray();
@@ -833,8 +846,9 @@ function updateTray() {
   }
   const g = total(give), r = total(get);
   const note = t => (t.loading ? ` · pricing ${t.loading}` : "") + (t.unknown ? ` · ${t.unknown} unlisted` : "");
-  $("#trayGive").innerHTML = `${esc(state.nameA)} gives ${give.length} card${give.length === 1 ? "" : "s"}: <b>${sol(g.sum)}</b>${note(g)}`;
-  $("#trayGet").innerHTML = `${esc(state.nameB)} gives ${get.length} card${get.length === 1 ? "" : "s"}: <b>${sol(r.sum)}</b>${note(r)}`;
+  const d$ = v => state.usd ? ` <span class="usd">≈ ${usd(v)}</span>` : "";
+  $("#trayGive").innerHTML = `${esc(state.nameA)} gives ${give.length} card${give.length === 1 ? "" : "s"}: <b>${sol(g.sum)}</b>${d$(g.sum)}${note(g)}`;
+  $("#trayGet").innerHTML = `${esc(state.nameB)} gives ${get.length} card${get.length === 1 ? "" : "s"}: <b>${sol(r.sum)}</b>${d$(r.sum)}${note(r)}`;
   const both = g.sum + r.sum;
   $("#mA").style.width = (both ? g.sum / both * 100 : 50) + "%";
   $("#mB").style.width = (both ? r.sum / both * 100 : 50) + "%";
@@ -844,8 +858,8 @@ function updateTray() {
     mini.textContent = `${g.sum.toFixed(4)} ⇄ ${sol(r.sum)}` + (even ? " · even" : ""); }
   if (!give.length && !get.length) { v.className = "verdict"; v.textContent = ""; return; }
   const diff = g.sum - r.sum, gap = Math.abs(diff), rel = both ? gap / Math.max(g.sum, r.sum) : 0;
-  if (rel <= 0.1) { v.className = "verdict even"; v.textContent = gap < 0.00005 ? "Even at floor." : `Even at floor: within ${sol(gap)}.`; }
-  else { v.className = "verdict off"; v.textContent = `${diff > 0 ? state.nameA : state.nameB} is giving ${sol(gap)} more at floor. Add a spare from the other side, or settle the difference in SOL.`; }
+  if (rel <= 0.1) { v.className = "verdict even"; v.textContent = gap < 0.00005 ? "Even at floor." : `Even at floor: within ${sol(gap)}${state.usd ? ` (≈ ${usd(gap)})` : ""}.`; }
+  else { v.className = "verdict off"; v.textContent = `${diff > 0 ? state.nameA : state.nameB} is giving ${sol(gap)}${state.usd ? ` (≈ ${usd(gap)})` : ""} more at floor. Add a spare from the other side, or settle the difference in SOL.`; }
 }
 async function copyOfferLink() {
   await copyText(shareUrl(true), "#copyOffer", state.selected.size ? "Offer link copied" : "Link copied");
@@ -854,7 +868,7 @@ async function copyOffer() {
   const line = x => `#${x.num} ${CARD[x.num].name} (${finishLabel(x.finish)})` + (state.values && prices.get(x.num + "|" + x.finish) != null ? ` ~${sol(prices.get(x.num + "|" + x.finish))}` : "");
   const give = selectedSide("give"), get = selectedSide("get");
   if (!give.length && !get.length) { flash("#copyText", "Tick some cards first"); return; }
-  const text = `Mudwater trade offer\n\n${state.nameA} sends:\n${give.map(line).join("\n") || "(nothing)"}\n\n${state.nameB} sends:\n${get.map(line).join("\n") || "(nothing)"}\n\n${state.values ? `Floor value: ${sol(total(give).sum)} for ${sol(total(get).sum)}\n` : ""}${shareUrl(true)}`;
+  const text = `Mudwater trade offer\n\n${state.nameA} sends:\n${give.map(line).join("\n") || "(nothing)"}\n\n${state.nameB} sends:\n${get.map(line).join("\n") || "(nothing)"}\n\n${state.values ? `Floor value: ${sol(total(give).sum)}${state.usd ? ` (≈ ${usd(total(give).sum)})` : ""} for ${sol(total(get).sum)}${state.usd ? ` (≈ ${usd(total(get).sum)})` : ""}\n` : ""}${shareUrl(true)}`;
   await copyText(text, "#copyText", "Text copied");
 }
 
@@ -1157,6 +1171,7 @@ function setValues(on, persist) {
   updateAsOf();
   if (!state.A || !state.B) return;
   renderTrade(); renderBinder(); renderFoilBinder();
+  if (on) ensureUsd();
   if (on) selectedSide("give").concat(selectedSide("get")).forEach(x => queuePrice(x.num, x.finish, true));
 }
 
@@ -1374,7 +1389,8 @@ function sumOf(list) {
 }
 function maxTier(track) { let m = 0; for (const c of DATA.cards) m = Math.max(m, trackCount(c.number, track)); return Math.max(1, m); }
 
-// SOL → USD: CoinGecko, falling back to Coinbase. Looked up live (once per visit) when My Collection opens.
+// SOL → USD: CoinGecko, falling back to Coinbase. Looked up live (once per visit) when My Collection opens or floor
+// values are turned on.
 let usdLoading = null;
 const ensureUsd = () => usdLoading || (usdLoading = loadUsd());
 async function loadUsd() {
@@ -1390,6 +1406,8 @@ async function loadUsd() {
     } catch (e) { /* try the next source */ }
   }
   if (state.C) { renderCollectionNote(); renderCost(); renderRuns(); }
+  if (state.A && state.B) { repaintTradePrices(); updateTray(); }
+  updateAsOf();
 }
 function usd(v) {
   if (v == null || !state.usd) return "";
