@@ -246,6 +246,10 @@ body:not(.values) .price, body:not(.values) .scale { display: none; }
 .tabs .foil-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--holo); }
 .foilgroup { padding: 10px; margin: 0 -4px; border-radius: 12px; border: 1px solid transparent;
   background: linear-gradient(var(--panel), var(--panel)) padding-box, linear-gradient(100deg, rgba(246,217,122,.45), rgba(243,166,200,.45), rgba(159,216,245,.45), rgba(185,245,200,.45)) border-box; }
+.tphys { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 10px; }
+.tphys .fxnote { font-size: 12px; color: var(--muted); }
+.pchip { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; border: 1px dashed var(--muted); color: var(--fg); border-radius: 4px; padding: 0 4px; }
+.price[data-usd] small[title] { font-style: italic; }
 .fxrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 4px; }
 .fxrow .vswitch { font-size: 12px; }
 .fxrow .vswitch .track { width: 28px; height: 16px; }
@@ -459,6 +463,7 @@ body:not(.mode-c) #collection { display: none !important; }
   </div>
 
   <section id="trade" role="tabpanel" aria-labelledby="tab-trade" hidden>
+    <div class="tphys" id="tradePhys"></div>
     <div class="board">
       <div class="lane" id="laneGet"></div>
       <div class="lane" id="laneGive"></div>
@@ -537,7 +542,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const poss = n => n + (/s$/i.test(n) ? "'" : "'s");
 const sol = v => v == null ? "—" : v.toFixed(v < 1 ? 4 : 2) + " SOL";
 
-const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false, foilExtra: false, foilFilter: "all" };
+const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false, foilExtra: false, foilFilter: "all", physTrade: false };
 const prices = new Map();   // "num|finish" -> number | null
 const items = new Map();    // "num|finish" -> OpenSea item ID (Solana mint) of that cheapest listing, for links
 const pending = new Map();
@@ -648,18 +653,18 @@ async function pumpPrices() {
 function paintPrice(k) {
   document.querySelectorAll(`[data-price="${CSS.escape(k)}"]`).forEach(el => {
     const v = prices.get(k);
-    if (el.hasAttribute("data-usd")) el.innerHTML = priceHtml(k);
+    if (el.hasAttribute("data-usd")) el.innerHTML = priceHtml(k, el.hasAttribute("data-est"));
     else el.textContent = v == null ? "no listing" : sol(v);
     el.classList.toggle("na", v == null);
   });
 }
 // Trade-board price: SOL, with the dollar amount underneath once the SOL → USD rate is in (Stephen, Dec 20, 2026).
-function priceHtml(k) {
+function priceHtml(k, est) {
   if (!prices.has(k)) return "…";
   const v = prices.get(k);
-  return v == null ? "no listing" : `${sol(v)}${state.usd ? `<small>≈ ${usd(v)}</small>` : ""}`;
+  return v == null ? "no listing" : `${sol(v)}${state.usd ? `<small>≈ ${usd(v)}</small>` : ""}${est ? `<small title="Physical card: valued at the digital floor">est. (digital floor)</small>` : ""}`;
 }
-const repaintTradePrices = () => document.querySelectorAll("#laneGet [data-usd], #laneGive [data-usd]").forEach(el => { el.innerHTML = priceHtml(el.dataset.price); });
+const repaintTradePrices = () => document.querySelectorAll("#laneGet [data-usd], #laneGive [data-usd]").forEach(el => { el.innerHTML = priceHtml(el.dataset.price, el.hasAttribute("data-est")); });
 
 // ---------- Inventory helpers ----------
 const owns = (inv, num) => !!inv && inv.cards.has(num);
@@ -714,13 +719,51 @@ function artFor(num, finish = "Base", w = 512) {
   return artId(id).replace("{w}", w);
 }
 
+// ---------- Physical cards on the trade board (Stephen, Dec 20, 2026) ----------
+// With "Include physical cards" on, each wallet's physical cards (marked in My Collection, saved in Swamp Store,
+// self-reported, not verified) count as extra Base / Foil copies: no gap is suggested for a card someone already has
+// physically, and physical copies can be spares. A spare that could be the digital or the physical copy is listed once,
+// as "Digital or physical". Physical copies are valued at the digital floor (an estimate).
+const tradePhys = new Map();   // wallet -> { num: { b, f } } (empty if none marked), or null if it couldn't be loaded
+async function loadTradePhys() {
+  if (!STORE) return;
+  await Promise.all([state.A, state.B].filter(Boolean).map(async inv => {
+    if (tradePhys.get(inv.addr)) return;
+    let r = null;
+    try { r = await fetch(`${STORE}/p/${inv.addr}`, { cache: "no-store" }); } catch (e) {}
+    const j = r && r.ok ? await r.json().catch(() => null) : null;
+    tradePhys.set(inv.addr, j && j.marks ? normPhys(j.marks) : r && r.status === 404 ? {} : null);
+  }));
+}
+function tradeInv(inv) {
+  if (inv && inv.phys) return inv;   // already includes physical cards
+  const ph = inv && state.physTrade && tradePhys.get(inv.addr);
+  if (!ph || !Object.keys(ph).length) return inv;
+  const cards = new Map([...inv.cards].map(([n, f]) => [n, { ...f }]));
+  for (const [k, e] of Object.entries(ph)) {
+    const n = +k, f = cards.get(n) || {};
+    if (e.b) f.Base = (f.Base || 0) + e.b;
+    if (e.f) f.Foil = (f.Foil || 0) + e.f;
+    cards.set(n, f);
+  }
+  return { ...inv, cards, digital: inv.cards, phys: ph };
+}
+const physCount = inv => { const ph = tradePhys.get(inv.addr); return ph ? Object.values(ph).reduce((t, e) => t + (e.b || 0) + (e.f || 0), 0) : 0; };
+// Which copy a spare is: "digital", "physical", or "either" (they own both kinds of that finish).
+function spareSrc(inv, num, finish) {
+  if (!inv.phys || (finish !== "Base" && finish !== "Foil")) return "digital";
+  const d = ((inv.digital.get(num) || {})[finish]) || 0, p = ((inv.phys[num] || {})[finish === "Base" ? "b" : "f"]) || 0;
+  return !p ? "digital" : !d ? "physical" : "either";
+}
+
 // Lists of what one side can send the other.
 // gaps  = spare Base copies of cards the other side doesn't own at all
 // foils = spare premium copies of cards the other side doesn't own at all, plus (with "Include spare foils" on)
 //         premium finishes they don't have yet for cards they already own
 // rest  = every other spare
 function offers(from, to) {
-  const s = spares(from), extra = state.foilExtra;
+  from = tradeInv(from); to = tradeInv(to);
+  const s = spares(from).map(x => Object.assign(x, { src: spareSrc(from, x.num, x.finish), phys: from.phys && from.phys[x.num] })), extra = state.foilExtra;
   const gap = x => !owns(to, x.num);
   const foilGap = x => isPremium(x.finish) && owns(to, x.num) && !ownsFinish(to, x.num, x.finish);
   return {
@@ -753,10 +796,14 @@ function renderSummary() {
 }
 
 // ---------- Rendering: trade board ----------
-function dupLabel(fins) {
-  const owned = Object.values(fins).reduce((a, b) => a + b, 0);
-  return `owns ${owned} (${finishList(fins)}) · spare: ${finishList(spareOf(fins))}`;
+function dupLabel(fins, phys) {
+  const owned = Object.values(fins).reduce((a, b) => a + b, 0), np = phys ? (phys.b || 0) + (phys.f || 0) : 0;
+  return `owns ${owned} (${finishList(fins)}${np ? `, incl. ${np} physical` : ""}) · spare: ${finishList(spareOf(fins))}`;
 }
+const SRC_CHIP = {
+  physical: `<span class="pchip" title="A physical card, marked in Swamp Swap (self-reported, not verified). Valued at the digital floor as an estimate.">Physical</span>`,
+  either: `<span class="pchip" title="They own this finish both digitally and physically, so the spare can be either. Agree which one when you trade.">Digital or physical</span>`
+};
 function itemRow(x, dir) {
   const c = CARD[x.num], k = x.num + "|" + x.finish, id = dir + ":" + k;
   const img = artFor(x.num, x.finish, 256);
@@ -766,8 +813,8 @@ function itemRow(x, dir) {
     <input type="checkbox" data-sel="${esc(id)}"${on ? " checked" : ""}>
     ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb ph">#${x.num}</span>`}
     <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
-      <span class="sub">${finishChip(x.finish)}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span><span class="dup">${dupLabel(x.fins)}</span></span></span>
-    <span class="price${v === null ? " na" : ""}" data-price="${esc(k)}" data-usd>${priceHtml(k)}</span>
+      <span class="sub">${finishChip(x.finish)}${SRC_CHIP[x.src] || ""}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span><span class="dup">${dupLabel(x.fins, x.phys)}</span></span></span>
+    <span class="price${v === null ? " na" : ""}" data-price="${esc(k)}" data-usd${x.src === "physical" ? " data-est" : ""}>${priceHtml(k, x.src === "physical")}</span>
   </label>`;
 }
 function missingList(inv, other) {
@@ -805,7 +852,7 @@ function renderLane(el, dir) {
   const sortBar = state.showAll[dir] && o.rest.length
     ? `<div class="sortbar">${sorts}<button type="button" class="more top" data-more="${dir}">Hide other spares</button></div>` : "";
   el.innerHTML = `<h3><span class="dot ${dot}"></span>${esc(fromName)} → ${esc(toName)}</h3>
-    ${group("Fills a gap", o.gaps, `None of ${esc(poss(fromName))} spare Base cards are cards ${esc(toName)} is missing. ${missingList(to, from)}`)}
+    ${group("Fills a gap", o.gaps, `None of ${esc(poss(fromName))} spare Base cards are cards ${esc(toName)} is missing. ${missingList(tradeInv(to), from)}`)}
     <div class="group foilgroup"><h4><span class="holo-t">✦ Foil fills a gap</span><span>${o.foils.length}</span></h4>
       <div class="fxrow"><button type="button" class="vswitch fx" data-foilx role="switch" aria-checked="${state.foilExtra}"><span class="track" aria-hidden="true"></span><span>Include spare foils</span></button><span class="fxnote">Adds foils ${esc(toName)} doesn't have yet, for cards they already own.</span></div>
       ${o.foils.length ? o.foils.map(x => itemRow(x, dir)).join("") : `<p class="empty">${state.foilExtra ? `No spare foils that ${esc(toName)} doesn't have.` : `No spare foils of cards ${esc(toName)} is missing.`}</p>`}
@@ -815,7 +862,29 @@ function renderLane(el, dir) {
       ${o.rest.length ? `<button type="button" class="more" data-more="${dir}">${state.showAll[dir] ? "Hide other spares" : `Show ${o.rest.length} other spares`}</button>` : `<p class="empty">No other spare copies.</p>`}
     </div>`;
 }
+function renderTradePhys() {
+  const el = $("#tradePhys"); if (!el || !STORE) { if (el) el.hidden = true; return; }
+  let note = "Counts the physical cards each person has marked in My Collection (self-reported, not verified).";
+  if (state.physTrade && state.A && state.B) {
+    const who = inv => { const ph = tradePhys.get(inv.addr), name = inv === state.A ? state.nameA : state.nameB;
+      return ph === undefined ? `${esc(name)}: loading…` : ph === null ? `${esc(name)}: couldn't load` : `${esc(name)}: ${physCount(inv) ? physCount(inv) + " physical" : "none marked"}`; };
+    note = `${who(state.A)} · ${who(state.B)}. Self-reported, not verified; physical cards are valued at the digital floor (est.).`;
+  }
+  el.innerHTML = `<button type="button" class="vswitch fx" data-physx role="switch" aria-checked="${state.physTrade}"><span class="track" aria-hidden="true"></span><span>Include physical cards</span></button><span class="fxnote">${note}</span>`;
+}
+async function togglePhysTrade() {
+  state.physTrade = !state.physTrade;
+  if (state.physTrade) { renderTradePhys(); await loadTradePhys(); }
+  else {   // untick anything that was only on offer because of physical cards
+    const ok = { get: offers(state.B, state.A), give: offers(state.A, state.B) };
+    for (const id of [...state.selected]) { const [dir, rest] = id.split(":"), [num, fin] = rest.split("|"), o = ok[dir];
+      if (![...o.gaps, ...o.foils, ...o.rest].some(x => x.num === +num && x.finish === fin)) state.selected.delete(id); }
+  }
+  renderTrade();
+  history.replaceState(null, "", shareUrl(true));
+}
 function renderTrade() {
+  renderTradePhys();
   if (state.values) ensureUsd();
   renderLane($("#laneGet"), "get");
   renderLane($("#laneGive"), "give");
@@ -865,10 +934,13 @@ async function copyOfferLink() {
   await copyText(shareUrl(true), "#copyOffer", state.selected.size ? "Offer link copied" : "Link copied");
 }
 async function copyOffer() {
-  const line = x => `#${x.num} ${CARD[x.num].name} (${finishLabel(x.finish)})` + (state.values && prices.get(x.num + "|" + x.finish) != null ? ` ~${sol(prices.get(x.num + "|" + x.finish))}` : "");
+  const srcOf = (dir, x) => { const o = dir === "get" ? offers(state.B, state.A) : offers(state.A, state.B);
+    const m = [...o.gaps, ...o.foils, ...o.rest].find(y => y.num === x.num && y.finish === x.finish); return m ? m.src : "digital"; };
+  const kind = { physical: ", physical", either: ", digital or physical" };
+  const line = (x, dir) => `#${x.num} ${CARD[x.num].name} (${finishLabel(x.finish)}${kind[srcOf(dir, x)] || ""})` + (state.values && prices.get(x.num + "|" + x.finish) != null ? ` ~${sol(prices.get(x.num + "|" + x.finish))}` : "");
   const give = selectedSide("give"), get = selectedSide("get");
   if (!give.length && !get.length) { flash("#copyText", "Tick some cards first"); return; }
-  const text = `Mudwater trade offer\n\n${state.nameA} sends:\n${give.map(line).join("\n") || "(nothing)"}\n\n${state.nameB} sends:\n${get.map(line).join("\n") || "(nothing)"}\n\n${state.values ? `Floor value: ${sol(total(give).sum)}${state.usd ? ` (≈ ${usd(total(give).sum)})` : ""} for ${sol(total(get).sum)}${state.usd ? ` (≈ ${usd(total(get).sum)})` : ""}\n` : ""}${shareUrl(true)}`;
+  const text = `Mudwater trade offer\n\n${state.nameA} sends:\n${give.map(x => line(x, "give")).join("\n") || "(nothing)"}\n\n${state.nameB} sends:\n${get.map(x => line(x, "get")).join("\n") || "(nothing)"}\n\n${state.values ? `Floor value: ${sol(total(give).sum)}${state.usd ? ` (≈ ${usd(total(give).sum)})` : ""} for ${sol(total(get).sum)}${state.usd ? ` (≈ ${usd(total(get).sum)})` : ""}\n` : ""}${shareUrl(true)}`;
   await copyText(text, "#copyText", "Text copied");
 }
 
@@ -1052,6 +1124,7 @@ function shareUrl(withOffer) {
   if (state.nameA && state.nameA !== "You") u.searchParams.set("an", state.nameA);
   if (state.nameB && state.nameB !== "Them") u.searchParams.set("bn", state.nameB);
   if (withOffer && state.selected.size) u.searchParams.set("o", encodeOffer());
+  if (state.physTrade && state.A && state.B) u.searchParams.set("p", "1");
   return u.toString();
 }
 async function copyText(text, btnSel, done) {
@@ -1135,6 +1208,7 @@ async function compare(fromLink) {
     await snapReady;
     state.A = await loadWallet(a, state.nameA);
     state.B = await loadWallet(b, state.nameB);
+    if (state.physTrade) await loadTradePhys();
     state.selected.clear(); state.filter = "all"; state.foilFilter = "all"; state.showAll = { get: false, give: false };
     let dropped = 0;
     if (state.pendingOffer) {
@@ -1658,6 +1732,7 @@ document.addEventListener("click", e => {
   const f = e.target.closest("[data-filter]"); if (f) { state.filter = f.dataset.filter; renderBinder(); return; }
   const ff = e.target.closest("[data-ffilter]"); if (ff) { state.foilFilter = ff.dataset.ffilter; renderFoilBinder(); return; }
   const fx = e.target.closest("[data-foilx]"); if (fx) { toggleFoilExtra(); return; }
+  if (e.target.closest("[data-physx]")) { togglePhysTrade(); return; }
   // My Collection
   const g = e.target.closest("[data-goal]"); if (g) { state.goal = g.dataset.goal; renderCost(); return; }
   const cs = e.target.closest("[data-csort]"); if (cs) { state.csort = cs.dataset.csort; renderCost(); return; }
@@ -1720,6 +1795,7 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id
   renderBinder();
   $("#binder").hidden = false;
   state.pendingOffer = q.get("o") ? decodeOffer(q.get("o")) : null;
+  if (q.get("p") === "1") state.physTrade = true;   // offer link made with physical cards included
   if (q.get("a") && q.get("b")) compare(true);
   else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; setMode("c"); showCollection(true); }
 })();

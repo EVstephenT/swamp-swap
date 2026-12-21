@@ -38,6 +38,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
       if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
       if (req.url().endsWith("/verify")) return r.fulfill({ status: 403, headers: h, json: { error: "wrong code" } });
       if (req.method() === "PUT") { const first = !saved; saved = JSON.parse(req.postData()).marks; return r.fulfill({ status: first ? 201 : 200, headers: h, json: first ? { code: "TEST-CODE-1234", updated: new Date().toISOString() } : { updated: new Date().toISOString() } }); }
+      if (req.url().includes(B)) return r.fulfill({ headers: h, json: { marks: { "1": { b: 2 }, "2": { f: 1 } }, updated: new Date().toISOString() } });   // Blake's physical cards
       return saved ? r.fulfill({ headers: h, json: { marks: saved, updated: new Date().toISOString() } }) : r.fulfill({ status: 404, headers: h, json: { error: "none" } }); });
     if (FONTS) {
       await pg.route("https://fonts.googleapis.com/**", r => r.fulfill({ contentType: "text/css", body: fontCss }));
@@ -64,6 +65,13 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.locator("#laneGet .item").first().screenshot({ path: `${OUT}/${name}-5b-trade-row-usd.png` });
     if (await pg.isVisible("#trayPill")) await pg.click("#trayPill");
     await pg.waitForTimeout(300); await pg.locator("#tray").screenshot({ path: `${OUT}/${name}-5c-tray-usd.png` });
+    // Include physical cards: switch row and a spare labelled Physical
+    await pg.click("[data-physx]"); await pg.waitForTimeout(600);
+    await pg.locator("#tradePhys").screenshot({ path: `${OUT}/${name}-5d-physical-switch.png` });
+    if (!(await pg.$("#laneGet .pchip"))) { const more = await pg.$('#laneGet [data-more="get"]'); if (more) { await more.click(); await pg.waitForTimeout(300); } }
+    const pr = await pg.$("#laneGet .item:has(.pchip)"); if (pr) await pr.screenshot({ path: `${OUT}/${name}-5e-physical-spare.png` });
+    r.physRow = pr ? await pr.evaluate(e => e.innerText.replace(/\s+/g, " ")) : "none";
+    await pg.click("[data-physx]"); await pg.waitForTimeout(300);
     r.tradeUsd = await pg.evaluate(() => (document.querySelector("#laneGet .item .price small") || {}).textContent + " | " + document.querySelector("#trayGet").textContent + " | " + document.querySelector("#trayGive").textContent);
     r.noSideways = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     // My Collection
