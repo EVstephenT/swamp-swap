@@ -80,6 +80,10 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click('[data-cfilter="all"]'); await pg.waitForTimeout(200);
     await pg.click('[data-pstep="82|b|1"]'); await pg.click('[data-pstep="90|f|1"]'); await pg.waitForTimeout(1200);
     const t90 = pg.locator("#cbinder .tile", { hasText: "#90" }).first(); await t90.scrollIntoViewIfNeeded(); await t90.screenshot({ path: `${OUT}/${name}-9a-tile-counters.png` });
+    await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9c-marking-instructions.png` });
+    await pg.click("#physEdit"); await pg.waitForSelector("#cbinder .phonecard .qr svg");
+    await pg.locator("#cbinder .phonecard").screenshot({ path: `${OUT}/${name}-9d-done-phone-qr.png` });
+    r.qrAfterDone = await pg.evaluate(() => !!document.querySelector("#cbinder .phonecard svg"));
     r.noSidewaysC = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     // Another browser: same marks, asks for the edit code
     await pg.evaluate(() => localStorage.removeItem("swampswap.physcodes")); await pg.reload(); await pg.waitForTimeout(1500);

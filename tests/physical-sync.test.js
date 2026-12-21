@@ -23,8 +23,8 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   const box = p.d.querySelector("#physSync .codebox");
   check(box && /saved online/.test(box.textContent) && /nothing to save or remember/.test(box.textContent) && !box.querySelector(".code") && !/can't be recovered/.test(box.textContent), "first save: a calm 'saved online' note, no code to copy", box && box.textContent);
   box.querySelector("#openShare").click();
-  const sh = p.d.querySelector("#physSync .codebox");
-  check(/Edit on another device/.test(sh.textContent) && sh.querySelector(".code").textContent === code, "Edit on another device: panel opens with the code as a fallback");
+  const sh = p.d.querySelector("#physSync .phonecard");
+  check(sh && /Open on your phone/.test(sh.textContent) && sh.querySelector(".code").textContent === code, "Open on your phone: QR card opens at the top, with the code as a fallback");
   const svg = sh.querySelector(".qr svg"), vb = svg && svg.getAttribute("viewBox").split(" ").map(Number);
   check(svg && (vb[2] - 8 - 21) % 4 === 0 && vb[2] > 29 && svg.querySelector("path").getAttribute("d").length > 500, "…with a QR code (valid QR size, dark squares on white)", vb);
   // Decode the drawn QR code like a phone would: read the squares from the SVG, scale up, run a QR reader
@@ -37,16 +37,18 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   sh.querySelector("#copyEditLink").click(); await sleep(50);
   const link = p.clip();
   check(link === `https://x.test/swap/?c=${A}&k=${code}`, "Copy link copies the edit link", link);
-  check(/don't post them publicly/.test(sh.textContent), "warns to keep the link private");
+  check(/Keep it private: anyone with this code or link can change your physical cards/.test(sh.textContent), "warns to keep the link private");
   sh.querySelector("#shareDone").click();
-  check(!p.d.querySelector("#physSync .codebox"), "Done closes the panel");
+  check(!p.d.querySelector("#physSync .phonecard"), "Hide closes it");
   check(!/k=/.test(p.w.location.href) && !/k=/.test(p.d.querySelector("#cShare") ? p.d.querySelector("#cShare").href || "" : ""), "the page's own address never has the code in it");
   check(/3 physical cards marked · saved online/.test(pc(p)), "count line says saved online", pc(p));
 
   console.log("changing counts saves online");
   p.d.querySelector("#ctab-cbinder").click(); p.d.querySelector("#physEdit").click();
   check(!!p.d.querySelector("#cbinder .pstep"), "this browser can mark cards straight away (it has the code)");
-  check(/Changes save online on their own/.test(p.d.querySelector("#cbinder").textContent), "note says changes save online");
+  const ins = p.d.querySelector("#cbinder .pinstr");
+  check(ins && /^Use \+ and − to set how many physical copies/.test(ins.textContent) && ins.nextElementSibling.classList.contains("pnote") && /Changes save online on their own/.test(ins.nextElementSibling.textContent), "marking: the + / − instruction stands out (own line), notes just below");
+  check(!p.d.querySelector("#cbinder .phonecard"), "no QR card while marking");
   p.d.querySelector('[data-pstep="82|b|1"]').click(); p.d.querySelector('[data-pstep="82|b|1"]').click(); p.d.querySelector('[data-pstep="100|f|1"]').click();
   check(/saving…/.test(pc(p)), "shows saving… while waiting", pc(p));
   const puts = () => st.calls.filter(c => c.method === "PUT").length, before = puts();
@@ -55,7 +57,14 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   check(JSON.stringify(st.marks(A)) === JSON.stringify({ "82": { b: 3 }, "90": { b: 1, f: 1 }, "100": { f: 1 } }), "online save has the new counts", st.marks(A));
   check(st.calls.filter(c => c.method === "PUT").pop().code === code, "saves send the edit code");
   check(/6 physical cards marked · saved online/.test(pc(p)), "count line updated", pc(p));
-  check(!!p.d.querySelector("#cbinder #openShare"), "while marking, 'Edit on another device' is there too");
+  p.d.querySelector("#physEdit").click();   // Done marking
+  const card = p.d.querySelector("#cbinder .phonecard");
+  check(card && card.querySelector(".qr svg") && /Scan this with your phone's camera/.test(card.textContent) && !p.d.querySelector("#cbinder .pstep"), "Done marking: counters close and the phone QR card appears beside its note");
+  check(!p.d.querySelectorAll("#qrBox")[1], "only one QR card on the page");
+  card.querySelector("#shareDone").click();
+  check(!p.d.querySelector("#cbinder .phonecard"), "Hide removes it");
+  p.d.querySelector("#physEdit").click(); p.d.querySelector("#physEdit").click();
+  check(!!p.d.querySelector("#cbinder .phonecard"), "it comes back after the next Done marking");
 
   console.log("edit link on another device");
   const L = await page({}, link);

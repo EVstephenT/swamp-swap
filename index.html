@@ -338,6 +338,14 @@ body:not(.mode-c) #collection { display: none !important; }
 .psync { margin: 0; font-size: 13px; }
 .psync.err { color: var(--warn); }
 .psync.ok { color: var(--fg); }
+.pinstr { margin: 0; font-size: 16px; font-weight: 600; color: var(--fg); max-width: 60ch; }
+.phonecard { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 18px; align-items: center; border: 1px solid var(--you); border-radius: 12px; padding: 14px; max-width: 620px; }
+.pcbody { display: grid; gap: 6px; font-size: 14px; }
+.pcbody b { font-size: 16px; }
+.pcbody p { margin: 0; color: var(--fg); }
+.pcbody p.muted { color: var(--muted); font-size: 13px; }
+.pcbody .btn { justify-self: start; }
+@media (max-width: 560px) { .phonecard { grid-template-columns: 1fr; justify-items: center; text-align: center; } .pcbody .btn { justify-self: center; } }
 .qr { width: 184px; height: 184px; display: grid; place-items: center; border-radius: 8px; overflow: hidden; background: #fff; }
 .qr .muted { color: #555; font-size: 12px; padding: 8px; text-align: center; }
 .codebox .muted { color: var(--muted); font-size: 13px; }
@@ -1182,7 +1190,7 @@ Object.assign(state, { mode: "t", C: null, nameC: "You", goal: "any", csort: "as
 const STORE = window.SWAMP_STORE !== undefined ? window.SWAMP_STORE : "https://swamp-store.stlx.workers.dev";
 const MAX_PHYS = 99;
 // sync.status: "idle" (no store), "loading", "online" (saved there), "none" (nothing saved there yet), "offline" (unreachable)
-Object.assign(state, { phys: {}, sync: { status: "idle" }, physUnlock: false });
+Object.assign(state, { phys: {}, sync: { status: "idle" }, physUnlock: false, qrAfter: false });
 // An edit link (?c=<wallet>&k=<edit code>) lets another device edit. The code is taken out of the address bar right away.
 let pendingKey = null;
 const editLink = addr => { const u = new URL(location.href.split("?")[0].split("#")[0]); u.searchParams.set("c", addr); u.searchParams.set("k", physCode(addr)); return u.toString(); };
@@ -1228,7 +1236,7 @@ function setPhys(num, kind, n) {
 let physSeq = 0;
 async function loadPhys(addr) {
   const seq = ++physSeq;
-  state.phys = physLocal(addr); state.physUnlock = false;
+  state.phys = physLocal(addr); state.physUnlock = false; state.qrAfter = false;
   if (!STORE) { state.sync = { status: "idle" }; return; }
   state.sync = { status: "loading" };
   let r = null;
@@ -1285,22 +1293,33 @@ async function unlockPhys(code) {
   renderCollection();
   if (state.physUnlock) { const i = $("#physCodeIn"); if (i) { i.value = code; i.focus(); } }
 }
+// "Open on your phone": QR code of this wallet's edit link, with a short note beside it. Shown after Done marking (in the
+// Binder) or from "Edit on another device" (top of My Collection); only one at a time, since both use #qrBox.
+function phoneCard() {
+  const code = physCode(state.C.addr);
+  return `<div class="phonecard" role="region" aria-label="Open on your phone">
+      <div class="qr" id="qrBox">${window.qrcode ? qrSvg(editLink(state.C.addr)) : `<span class="muted">Loading QR code…</span>`}</div>
+      <div class="pcbody">
+        <b>Open on your phone</b>
+        <p>Scan this with your phone's camera. It opens your collection there with your physical cards, ready to view and change.</p>
+        <p class="muted">Another computer? <button type="button" class="linkish" id="copyEditLink">Copy link</button> and open it there, or type the edit code <span class="code">${esc(code)}</span></p>
+        <p class="muted">Keep it private: anyone with this code or link can change your physical cards.</p>
+        <button type="button" class="btn small" id="shareDone">Hide</button>
+      </div></div>`;
+}
+function fillQR() {
+  if (window.qrcode) return;
+  loadQR().then(() => { const b = $("#qrBox"); if (b && state.C) b.innerHTML = qrSvg(editLink(state.C.addr)); })
+    .catch(() => { const b = $("#qrBox"); if (b) b.innerHTML = `<span class="muted">Couldn't load the QR code. Use Copy link instead.</span>`; });
+}
 function renderPhysStatus() {
   const el = $("#physSync"); if (!el || !state.C) return;
   const sy = state.sync;
   const code = state.C && physCode(state.C.addr);
-  if (sy.share && code) {
-    el.innerHTML = `<div class="codebox" role="region" aria-label="Edit on another device"><b>Edit on another device</b>
-      <p>Scan this with your phone's camera, or open the link in another browser. That device can then change this wallet's physical cards too. (Seeing them needs nothing: they show up anywhere this wallet is opened.)</p>
-      <div class="qr" id="qrBox">${window.qrcode ? qrSvg(editLink(state.C.addr)) : `<span class="muted">Loading QR code…</span>`}</div>
-      <div><button type="button" class="btn small" id="copyEditLink">Copy link</button> <span class="muted">or type the edit code there:</span> <span class="code">${esc(code)}</span></div>
-      <p>Treat the link and code like a key: anyone who has them can change your physical cards, so don't post them publicly.</p>
-      <button type="button" class="btn small" id="shareDone">Done</button></div>`;
-    if (!window.qrcode) loadQR().then(() => { const b = $("#qrBox"); if (b && state.sync.share) b.innerHTML = qrSvg(editLink(state.C.addr)); }).catch(() => { const b = $("#qrBox"); if (b) b.innerHTML = `<span class="muted">Couldn't load the QR code. Use Copy link instead.</span>`; });
-  }
+  if (sy.share && code) { el.innerHTML = phoneCard(); fillQR(); }
   else if (sy.newCode) el.innerHTML = `<div class="codebox" role="status"><b>✓ Your physical cards are saved online.</b>
       <p>Anyone who opens this wallet in Swamp Swap will see them, on any device. This browser can change them; nothing to save or remember.</p>
-      <p>Want to change them from your phone or another browser too? <button type="button" class="linkish" id="openShare">Edit on another device</button></p>
+      <p>Want to change them from your phone too? <button type="button" class="linkish" id="openShare">Open on your phone</button></p>
       <button type="button" class="btn small" id="codeDone">Got it</button></div>`;
   else if (sy.note) el.innerHTML = `<p class="psync ok" role="status">${esc(sy.note)} <button type="button" class="linkish" id="noteDone">OK</button></p>`;
   else if (sy.error) el.innerHTML = `<p class="psync err" role="alert">${esc(sy.error)}${sy.retry ? ` <button type="button" class="linkish" id="physRetry">Try again</button>` : ""}</p>`;
@@ -1489,7 +1508,9 @@ function renderCBinder() {
     ${state.physUnlock ? `<div class="unlock"><p class="pnote">This browser can't change this wallet's physical cards yet. On a device that can, go to Binder → Mark physical cards → <b>Edit on another device</b>, then scan the QR code or open the link here. Or type the edit code:</p>
       <div class="row"><input id="physCodeIn" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Edit code"><button type="button" class="btn small" id="physUnlockBtn">Unlock</button></div>
       ${state.sync.unlockError ? `<p class="psync err" role="alert">${esc(state.sync.unlockError)}</p>` : ""}</div>` : ""}
-    ${state.physEdit ? `<p class="pnote">Use + and − to set how many physical copies you own of each card that aren't in your wallet. ${STORE ? "Changes save online on their own, so they show up in any browser." : "They're saved in this browser only."} Use Count above to include them, or to see your physical cards on their own.${STORE && physCode(state.C.addr) ? ` <button type="button" class="linkish" id="openShare">Edit on another device</button>` : ""}</p>` : ""}
+    ${state.physEdit ? `<p class="pinstr">Use + and − to set how many physical copies you own of each card that aren't in your wallet.</p>
+      <p class="pnote">${STORE ? "Changes save online on their own, so they show up in any browser." : "They're saved in this browser only."} Use Count above to include them, or to see your physical cards on their own. Click <b>Done marking</b> when you're finished.</p>` : ""}
+    ${state.qrAfter && !state.physEdit && STORE && physCode(state.C.addr) ? phoneCard() : ""}
   </div>`;
   for (const tribe of Object.keys(DATA.tribes)) {
     const sets = DATA.sets.filter(s => s.tribe === tribe);
@@ -1615,17 +1636,22 @@ document.addEventListener("click", e => {
   const ck = e.target.closest("[data-ctier]"); if (ck) { state.ctier = +ck.dataset.ctier; renderCBinder(); return; }
   const cf = e.target.closest("[data-cfilter]"); if (cf) { state.cfilter = cf.dataset.cfilter; renderCBinder(); return; }
   if (e.target.closest("#physEdit")) {
-    if (state.physEdit || canEditPhys()) { state.physEdit = !state.physEdit; state.physUnlock = false; }
+    if (state.physEdit || canEditPhys()) {
+      state.physEdit = !state.physEdit; state.physUnlock = false;
+      state.qrAfter = !state.physEdit && !!STORE && !!physCode(state.C.addr);   // after Done marking: offer the phone QR code
+      if (state.qrAfter) { state.sync.share = false; state.sync.newCode = ""; renderPhysStatus(); }
+    }
     else if (state.sync.status === "online") { state.physUnlock = !state.physUnlock; state.sync.unlockError = ""; }
     else if (state.sync.status === "offline") state.sync.error = "Can't reach the online save right now, so physical cards can't be changed. Try again later.";
     renderCollection();
     if (state.physUnlock) { const i = $("#physCodeIn"); if (i) i.focus(); }
+    if (state.qrAfter) { fillQR(); const pcd = document.querySelector("#cbinder .phonecard"); if (pcd && pcd.scrollIntoView) pcd.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     return;
   }
   if (e.target.closest("#physUnlockBtn")) { unlockPhys($("#physCodeIn").value); return; }
-  if (e.target.closest("#openShare")) { state.sync.newCode = ""; state.sync.share = true; renderPhysStatus(); const b = $("#physSync"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+  if (e.target.closest("#openShare")) { state.sync.newCode = ""; state.sync.share = true; if (state.qrAfter) { state.qrAfter = false; renderCBinder(); } renderPhysStatus(); const b = $("#physSync"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
   if (e.target.closest("#copyEditLink")) { copyText(editLink(state.C.addr), "#copyEditLink", "Copied"); return; }
-  if (e.target.closest("#shareDone")) { state.sync.share = false; renderPhysStatus(); return; }
+  if (e.target.closest("#shareDone")) { if (state.qrAfter) { state.qrAfter = false; renderCBinder(); } else { state.sync.share = false; renderPhysStatus(); } return; }
   if (e.target.closest("#codeDone")) { state.sync.newCode = ""; renderPhysStatus(); return; }
   if (e.target.closest("#noteDone")) { state.sync.note = ""; renderPhysStatus(); return; }
   if (e.target.closest("#physRetry")) { state.sync.retry = false; savePhys(state.C.addr); return; }
