@@ -312,6 +312,12 @@ body:not(.mode-c) #collection { display: none !important; }
 .cprice .oslink:hover, .cprice .oslink:focus-visible { text-decoration: underline; }
 .ctotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--line); padding: 8px 4px 0; font-size: 13px; }
 .ctotal b { font-family: var(--mono); }
+.crow.pick { grid-template-columns: 22px 40px minmax(0, 1fr) auto; }
+.cpick { width: 18px; height: 18px; margin: 0; accent-color: var(--you); cursor: pointer; }
+.cpick:disabled { opacity: .3; cursor: default; }
+.cpickbar { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 10px 14px; border: 1px solid var(--you); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); font-size: 14px; }
+.cpickbar .cpsum b { font-family: var(--mono); font-size: 16px; }
+.cpickbar .usd { color: var(--muted); font-family: var(--mono); font-size: 13px; }
 .cdone { margin: 0; padding: 14px; text-align: center; color: var(--good); font-weight: 600; }
 /* Collections (Primary, Secondary, …) */
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
@@ -1535,6 +1541,20 @@ function sortNeeded(list, by) {
     return (by === "desc" ? b.v - a.v : a.v - b.v) || byNum(a, b);
   });
 }
+// Picked cards in the shopping list (Stephen, Dec 22, 2026): tick the ones you plan to buy and see their total.
+// One set per track, kept for this visit; cards you've since collected drop out on their own.
+Object.assign(state, { cpick: { any: new Set(), base: new Set(), foil: new Set() } });
+function pickedFor(goal) { const need = neededFor(goal, 1); return need.filter(x => state.cpick[goal].has(x.num) && x.v != null); }
+function renderPickBar() {
+  const bar = $("#cpickBar"); if (!bar) return;
+  const pk = pickedFor(state.goal), s = sumOf(pk);
+  bar.hidden = !pk.length;
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span>
+    <span class="cpsum"><b>${sol(s.sol)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s.sol)}</span>` : ""}</span>
+    <button type="button" class="linkish" id="cpickClear">Clear</button>` : "";
+  const cl = $("#copyList"); if (cl) cl.textContent = pk.length ? "Copy selected" : "Copy list";
+  const all = $("#cpickAll"); if (all) all.textContent = pk.length && pk.length === neededFor(state.goal, 1).filter(x => x.v != null).length ? "Select none" : "Select all";
+}
 function renderCost() {
   const box = $("#cost"); if (!state.C) return;
   // Physical only: OpenSea floors are for digital cards, so physical costs show "Coming soon" (needs price data from
@@ -1553,9 +1573,10 @@ function renderCost() {
   }).join("");
   const need = sortNeeded(neededFor(state.goal, 1), sortBy), s = sumOf(need);
   const rowFin = x => soon ? (state.goal === "foil" ? "Foil" : "Base") : x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish;
+  const pickable = !soon && !!state.snap;
   const rows = need.map(x => {
-    const c = CARD[x.num];
-    return `<div class="crow"><img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">
+    const c = CARD[x.num], can = pickable && x.v != null;
+    return `<div class="crow${pickable ? " pick" : ""}">${pickable ? `<input type="checkbox" class="cpick" data-cpick="${x.num}"${state.cpick[state.goal].has(x.num) && can ? " checked" : ""}${can ? "" : " disabled"} aria-label="Select #${x.num} ${esc(c.name)} to add up its cost">` : ""}<img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub">${soon && state.goal === "any" ? "" : finishChip(rowFin(x))}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span></span>
       <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.id ? `<a class="oslink" href="${esc(osItemUrl(x.id))}" target="_blank" rel="noopener" aria-label="Open the ${sol(x.v)} listing of #${x.num} ${esc(c.name)} on OpenSea">OpenSea ↗</a>` : ""}`}</span></div>`;
@@ -1565,20 +1586,24 @@ function renderCost() {
     <article class="set clist">
       <div class="set-head"><h4>${need.length ? `${need.length} card${need.length === 1 ? "" : "s"} to finish: ${title}` : `${title}: complete ✓`}</h4>
         ${need.length ? `<div class="ctools"><span class="sorts" role="group" aria-label="Sort the list">${(soon ? [["num", "Card #"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"]]).map(([k, l]) => `<button type="button" data-csort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
-          <button type="button" class="linkish" id="copyList">Copy list</button></div>` : ""}</div>
+          ${pickable ? `<button type="button" class="linkish" id="cpickAll">Select all</button>` : ""}<button type="button" class="linkish" id="copyList">Copy list</button></div>` : ""}</div>
+      ${need.length && pickable ? `<p class="pnote">Tick the cards you're planning to buy to see what they add up to.</p>` : ""}
       ${need.length && soon ? rows + `<p class="pnote soonlbl">Prices for physical cards are coming soon. They'll be gathered from several marketplaces.</p>`
-        : need.length ? rows + `<div class="ctotal"><span>Total at floor</span><span><b>${solUsd(s.sol)}</b>${s.unlisted ? ` + ${s.unlisted} card${s.unlisted === 1 ? "" : "s"} with no listing` : ""}</span></div>`
+        : need.length ? rows + `<div class="ctotal"><span>Total at floor (all ${need.length})</span><span><b>${solUsd(s.sol)}</b>${s.unlisted ? ` + ${s.unlisted} card${s.unlisted === 1 ? "" : "s"} with no listing` : ""}</span></div>
+          ${pickable ? `<div class="cpickbar" id="cpickBar" role="status" aria-live="polite" hidden></div>` : ""}`
         : `<p class="cdone">Every card is in this collection.</p>`}
       ${state.goal === "any" && need.length && !soon ? `<p class="pnote">Each card is priced at its cheapest finish right now.</p>` : ""}
     </article>`;
+  renderPickBar();
 }
 async function copyList() {
   const soon = state.src === "physical";
-  const need = sortNeeded(neededFor(state.goal, 1), soon ? "num" : state.csort), s = sumOf(need);
+  const picked = soon ? [] : pickedFor(state.goal);
+  const need = sortNeeded(picked.length ? picked : neededFor(state.goal, 1), soon ? "num" : state.csort), s = sumOf(need);
   const title = state.goal === "any" ? "any finish" : TRACKS[state.goal];
   const line = x => soon ? `#${x.num} ${CARD[x.num].name}` : `#${x.num} ${CARD[x.num].name} (${x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish}): ${x.v == null ? "no listing" : solUsd(x.v, ", ")}`;
-  const text = `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
-  await copyText(text, "#copyList", "List copied");
+  const text = picked.length ? `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} I'm buying for my Primary collection (${title}${state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\nTotal at floor: ${solUsd(s.sol, ", ")}\nOpenSea floors as of ${snapWhen()}. ${location.origin + location.pathname}` : `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
+  await copyText(text, "#copyList", picked.length ? "Selected copied" : "List copied");
 }
 
 // Collections: Primary, Secondary, … for Any finish, Base and Foil, each with what it would cost to finish.
@@ -1817,6 +1842,12 @@ document.addEventListener("click", e => {
   const dt = e.target.closest("[data-dtrack]"); if (dt) { state.dtrack = dt.dataset.dtrack; renderDupes(); return; }
   const ds = e.target.closest("[data-dsort]"); if (ds) { state.dsort = ds.dataset.dsort; renderDupes(); return; }
   if (e.target.closest("#copyDupes")) { copyDupes(); return; }
+  if (e.target.closest("#cpickClear")) { state.cpick[state.goal].clear(); document.querySelectorAll("#cost input[data-cpick]").forEach(i => { i.checked = false; }); renderPickBar(); return; }
+  if (e.target.closest("#cpickAll")) {
+    const set = state.cpick[state.goal], can = neededFor(state.goal, 1).filter(x => x.v != null).map(x => x.num), allOn = can.every(n => set.has(n));
+    can.forEach(n => allOn ? set.delete(n) : set.add(n));
+    document.querySelectorAll("#cost input[data-cpick]:not(:disabled)").forEach(i => { i.checked = !allOn; }); renderPickBar(); return;
+  }
   if (e.target.closest("#copyList")) { copyList(); return; }
   if (e.target.closest("[data-runsall]")) { state.runsAll = !state.runsAll; renderRuns(); return; }
   const ti = e.target.closest("[data-tier]"); if (ti) { const [t, k] = ti.dataset.tier.split("|"); state.ctrack = t; state.ctier = +k; state.cfilter = "missing"; renderCBinder(); showCTab("cbinder"); $("#ctabs").scrollIntoView && $("#ctabs").scrollIntoView({ block: "start" }); return; }
@@ -1856,6 +1887,11 @@ document.addEventListener("click", e => {
   }
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "physCodeIn") unlockPhys(e.target.value); });
+document.addEventListener("change", e => {
+  const cp = e.target.dataset && e.target.dataset.cpick; if (!cp || !state.C) return;
+  const set = state.cpick[state.goal]; if (e.target.checked) set.add(+cp); else set.delete(+cp);
+  renderPickBar();
+});
 
 // ---------- Boot ----------
 (function boot() {

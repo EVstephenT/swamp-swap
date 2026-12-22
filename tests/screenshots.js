@@ -88,6 +88,14 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click('[data-src="digital"]'); await pg.waitForTimeout(300);
     await pg.click('[data-goal="foil"]'); await pg.waitForTimeout(300);
     await pg.locator("#cost").screenshot({ path: `${OUT}/${name}-7-cost-foil.png` });
+    // Ticked cards: the selection bar stays at the bottom of the screen while scrolling the list
+    const ticks = await pg.$$("#cost input[data-cpick]:not(:disabled)");
+    for (const t of ticks.slice(0, 3)) await t.check();
+    await pg.waitForTimeout(200);
+    await ticks[1].scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, -80));
+    await pg.screenshot({ path: `${OUT}/${name}-7b-cost-picked.png` });
+    r.pickBar = await pg.evaluate(() => { const b = document.querySelector("#cpickBar"); const rc = b.getBoundingClientRect(); return b.textContent.replace(/\s+/g, " ").trim() + " | in view: " + (rc.bottom <= innerHeight && rc.top >= 0); });
+    await pg.click("#cpickClear");
     await pg.click("#ctab-runs"); await pg.waitForTimeout(300);
     await pg.locator("#runs").screenshot({ path: `${OUT}/${name}-8-collections.png` });
     await pg.click('[data-tier="base|2"]'); await pg.waitForTimeout(300); await pg.click("#physEdit"); await pg.waitForTimeout(300);

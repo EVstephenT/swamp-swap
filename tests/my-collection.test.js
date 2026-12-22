@@ -270,7 +270,44 @@ async function duplicates() {
   check(!p.errs.length && !q.errs.length, "no script errors", p.errs.concat(q.errs));
 }
 
+async function picks() {
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices, items }));
+  const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
+  const { d } = p;
+  d.querySelector('[data-goal="base"]').click();
+  const boxes = () => [...d.querySelectorAll("#cost input[data-cpick]")];
+  const bar = () => d.querySelector("#cpickBar");
+  const eb = { need: ALL.filter(n => count(n, "base") < 1) };   // independent: cards missing for Primary Base
+  check(boxes().length === eb.need.length, "a checkbox on every card in the list", boxes().length);
+  check(bar().hidden, "no selection bar until something is ticked");
+  const unl = boxes().filter(b => b.disabled).map(b => +b.dataset.cpick);
+  check(JSON.stringify(unl) === JSON.stringify(eb.need.filter(n => prices[n + "|Base"] == null).sort((a, b) => a - b)) , "cards with no listing can't be ticked", unl);
+  const pick = boxes().filter(b => !b.disabled).slice(0, 3);
+  pick.forEach(b => { b.checked = true; b.dispatchEvent(new p.w.Event("change", { bubbles: true })); });
+  const sum = pick.reduce((t, b) => t + prices[b.dataset.cpick + "|Base"], 0);
+  check(!bar().hidden && /3 cards selected/.test(bar().textContent) && bar().textContent.includes(solStr(sum)), `3 ticked: total ${solStr(sum)}`, bar().textContent);
+  check(bar().textContent.includes("≈ " + usdStr(sum * 50)), "…and in dollars", bar().textContent);
+  check(d.querySelector("#copyList").textContent === "Copy selected", "Copy list becomes Copy selected");
+  d.querySelector("#copyList").click(); await sleep(50);
+  check(/3 cards I'm buying/.test(p.clip()) && p.clip().includes("Total at floor: " + solStr(sum)) && pick.every(b => p.clip().includes("#" + b.dataset.cpick + " ")), "copied text has just the selected cards and their total", p.clip().slice(0, 120));
+  d.querySelector('[data-csort="desc"]').click();
+  check(boxes().filter(b => b.checked).length === 3 && bar().textContent.includes(solStr(sum)), "re-sorting keeps the ticks");
+  d.querySelector('[data-goal="foil"]').click();
+  check(boxes().every(b => !b.checked) && bar().hidden, "another track has its own selection");
+  d.querySelector('[data-goal="base"]').click();
+  check(boxes().filter(b => b.checked).length === 3, "back on Base: the 3 ticks are still there");
+  d.querySelector("#cpickAll").click();
+  const all = eb.need.filter(n => prices[n + "|Base"] != null), sumAll = all.reduce((t, n) => t + prices[n + "|Base"], 0);
+  check(new RegExp(`${all.length} cards selected`).test(bar().textContent) && bar().textContent.includes(solStr(sumAll)) && d.querySelector("#cpickAll").textContent === "Select none", "Select all: every listed card, same as the full total", bar().textContent);
+  d.querySelector("#cpickClear").click();
+  check(bar().hidden && boxes().every(b => !b.checked) && d.querySelector("#copyList").textContent === "Copy list", "Clear unticks everything");
+  d.querySelector('[data-src="physical"]').click();
+  check(!boxes().length && !d.querySelector("#cpickBar"), "Physical only: no checkboxes (no prices yet)");
+  check(!p.errs.length, "no script errors", p.errs);
+}
+
 (async () => {
+  console.log("picks"); await picks();
   console.log("duplicates"); await duplicates();
   console.log("cost and collections"); await costAndCollections();
   console.log("physical cards"); await physical();
