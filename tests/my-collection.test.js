@@ -163,7 +163,7 @@ async function physical() {
   check(["any", "base", "foil"].every(t => { const g = d.querySelector(`[data-goal="${t}"]`); return g.classList.contains("soon") && g.querySelector(".gsol").textContent === "Coming soon" && /to collect$/.test(g.querySelector(".gmeta").textContent); }), "Physical only: cost cards show Coming soon");
   check(!d.querySelector("#cost a.oslink"), "Physical only: no OpenSea links (those listings are digital)");
   check(!/SOL|\$/.test(d.querySelector("#cost").textContent) && /coming soon/.test(d.querySelector("#cost .clist").textContent), "Physical only: no SOL or $ on the Cost tab, coming-soon note shown");
-  check(d.querySelectorAll("#cost [data-csort]").length === 1 && d.querySelector('#cost [data-csort="num"]').getAttribute("aria-pressed") === "true", "Physical only: list sorted by card #, no price sorts");
+  check(d.querySelectorAll("#cost [data-csort]").length === 2 && !d.querySelector('#cost [data-csort="asc"]') && d.querySelector('#cost [data-csort="num"]').getAttribute("aria-pressed") === "true", "Physical only: list sorted by card #, no price sorts (Card # and Rarity only)");
   check(!/SOL|\$/.test(d.querySelector("#runs").textContent) && /prices coming soon/.test(d.querySelector("#runs").textContent), "Physical only: Collections show prices coming soon");
   check(!d.querySelector("#cbinder .tcp"), "Physical only: no prices on binder tiles");
   d.querySelector('[data-goal="base"]').click(); d.querySelector("#copyList").click(); await sleep(50);
@@ -249,6 +249,11 @@ async function duplicates() {
   check(r0.querySelector(".cprice").textContent.includes(solStr(top.v)) && /≈ \$/.test(r0.querySelector(".cprice").textContent) && r0.querySelector(".dcount").textContent === "+" + top.extra, "row: +N badge, SOL and ≈ $ value");
   d.querySelector('[data-dsort="num"]').click();
   check(JSON.stringify(nums()) === JSON.stringify(eb.map(x => x.n)), "Card #: back to card order");
+  const RR = { Legendary: 0, Prestige: 1, Rare: 2, Uncommon: 3, Common: 4 };
+  const rarOf = () => Object.fromEntries(rows().map(r => [+r.querySelector(".nm").textContent.match(/#(\d+)/)[1], RR[r.querySelector(".rar").textContent]]));
+  d.querySelector('[data-dsort="rarity"]').click();
+  const rm = rarOf(), byR = eb.map(x => x.n).sort((a, b) => rm[a] - rm[b] || a - b);
+  check(JSON.stringify(nums()) === JSON.stringify(byR) && new Set(Object.values(rm)).size > 1, "Duplicates: Rarity sort, rarest first then card #");
   // Count: Both / Physical only follow the same rules
   const pick = ALL.find(n => !(inv.get(n) || {}).Base) || 120;   // a card with no digital Base
   const phys = { [pick]: { b: 2 } };
@@ -292,6 +297,11 @@ async function picks() {
   check(/3 cards I'm buying/.test(p.clip()) && p.clip().includes("Total at floor: " + solStr(sum)) && pick.every(b => p.clip().includes("#" + b.dataset.cpick + " ")), "copied text has just the selected cards and their total", p.clip().slice(0, 120));
   d.querySelector('[data-csort="desc"]').click();
   check(boxes().filter(b => b.checked).length === 3 && bar().textContent.includes(solStr(sum)), "re-sorting keeps the ticks");
+  d.querySelector('[data-csort="rarity"]').click();
+  const RR = { Legendary: 0, Prestige: 1, Rare: 2, Uncommon: 3, Common: 4 };
+  const rm = Object.fromEntries([...d.querySelectorAll("#cost .crow")].map(r => [+r.querySelector("input[data-cpick]").dataset.cpick, RR[r.querySelector(".rar").textContent]]));
+  const order = boxes().map(b => +b.dataset.cpick);
+  check(new Set(Object.values(rm)).size > 1 && JSON.stringify(order) === JSON.stringify(eb.need.slice().sort((a, b) => rm[a] - rm[b] || a - b)) && boxes().filter(b => b.checked).length === 3, "Cost to complete: Rarity sort, rarest first then card #; ticks kept");
   d.querySelector('[data-goal="foil"]').click();
   check(boxes().every(b => !b.checked) && bar().hidden, "another track has its own selection");
   d.querySelector('[data-goal="base"]').click();
@@ -303,6 +313,7 @@ async function picks() {
   check(bar().hidden && boxes().every(b => !b.checked) && d.querySelector("#copyList").textContent === "Copy list", "Clear unticks everything");
   d.querySelector('[data-src="physical"]').click();
   check(!boxes().length && !d.querySelector("#cpickBar"), "Physical only: no checkboxes (no prices yet)");
+  check(!!d.querySelector('#cost [data-csort="rarity"]') && !d.querySelector('#cost [data-csort="asc"]'), "Physical only: Card # and Rarity sorts are still offered");
   check(!p.errs.length, "no script errors", p.errs);
 }
 

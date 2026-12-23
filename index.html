@@ -1532,9 +1532,13 @@ function renderCSummary() {
 }
 
 // Cost to complete: Any finish, Base and Foil (each for the Primary collection), plus the shopping list for one.
+// Rarity sort (Stephen, Dec 23, 2026): rarest first, then card #.
+const RARITY_RANK = { Legendary: 0, Prestige: 1, Rare: 2, Uncommon: 3, Common: 4 };
+const byRarity = (a, b) => (RARITY_RANK[CARD[a.num].rarity] - RARITY_RANK[CARD[b.num].rarity]) || a.num - b.num;
 function sortNeeded(list, by) {
   const byNum = (a, b) => a.num - b.num;
   if (by === "num") return list.slice().sort(byNum);
+  if (by === "rarity") return list.slice().sort(byRarity);
   return list.slice().sort((a, b) => {
     if (a.v == null && b.v == null) return byNum(a, b);
     if (a.v == null) return 1; if (b.v == null) return -1;
@@ -1560,7 +1564,7 @@ function renderCost() {
   // Physical only: OpenSea floors are for digital cards, so physical costs show "Coming soon" (needs price data from
   // several sources; planned for when Stephen's physical cards arrive).
   const soon = state.src === "physical";
-  const sortBy = soon ? "num" : state.csort;   // prices can't sort physical cards, so the list goes by card number
+  const sortBy = soon && state.csort !== "rarity" ? "num" : state.csort;   // prices can't sort physical cards, so the list goes by card number
   const goals = Object.keys(TRACKS).map(t => {
     const need = neededFor(t, 1), s = sumOf(need), have = 120 - need.length, done = !need.length;
     return `<button type="button" class="goal${t === "foil" ? " foilgoal" : ""}${soon && !done ? " soon" : ""}" data-goal="${t}" aria-pressed="${state.goal === t}">
@@ -1585,7 +1589,7 @@ function renderCost() {
   box.innerHTML = `<div class="goals">${goals}</div>
     <article class="set clist">
       <div class="set-head"><h4>${need.length ? `${need.length} card${need.length === 1 ? "" : "s"} to finish: ${title}` : `${title}: complete ✓`}</h4>
-        ${need.length ? `<div class="ctools"><span class="sorts" role="group" aria-label="Sort the list">${(soon ? [["num", "Card #"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"]]).map(([k, l]) => `<button type="button" data-csort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
+        ${need.length ? `<div class="ctools"><span class="sorts" role="group" aria-label="Sort the list">${(soon ? [["num", "Card #"], ["rarity", "Rarity"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]]).map(([k, l]) => `<button type="button" data-csort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
           ${pickable ? `<button type="button" class="linkish" id="cpickAll">Select all</button>` : ""}<button type="button" class="linkish" id="copyList">Copy list</button></div>` : ""}</div>
       ${need.length && pickable ? `<p class="pnote">Tick the cards you're planning to buy to see what they add up to.</p>` : ""}
       ${need.length && soon ? rows + `<p class="pnote soonlbl">Prices for physical cards are coming soon. They'll be gathered from several marketplaces.</p>`
@@ -1599,7 +1603,7 @@ function renderCost() {
 async function copyList() {
   const soon = state.src === "physical";
   const picked = soon ? [] : pickedFor(state.goal);
-  const need = sortNeeded(picked.length ? picked : neededFor(state.goal, 1), soon ? "num" : state.csort), s = sumOf(need);
+  const need = sortNeeded(picked.length ? picked : neededFor(state.goal, 1), soon && state.csort !== "rarity" ? "num" : state.csort), s = sumOf(need);
   const title = state.goal === "any" ? "any finish" : TRACKS[state.goal];
   const line = x => soon ? `#${x.num} ${CARD[x.num].name}` : `#${x.num} ${CARD[x.num].name} (${x.v == null ? (state.goal === "foil" ? "Foil" : "Base") : x.finish}): ${x.v == null ? "no listing" : solUsd(x.v, ", ")}`;
   const text = picked.length ? `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} I'm buying for my Primary collection (${title}${state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\nTotal at floor: ${solUsd(s.sol, ", ")}\nOpenSea floors as of ${snapWhen()}. ${location.origin + location.pathname}` : `Mudwater: ${need.length} card${need.length === 1 ? "" : "s"} to finish my Primary collection (${title}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""})\n\n${need.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(s.sol, ", ")}${s.unlisted ? `, plus ${s.unlisted} with no listing` : ""}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
@@ -1710,6 +1714,7 @@ function dupesFor(track) {
 function sortDupes(list, by) {
   const byNum = (a, b) => a.num - b.num;
   if (by === "num") return list.slice().sort(byNum);
+  if (by === "rarity") return list.slice().sort(byRarity);
   const val = x => x.unknown || x.v === 0 && x.unlisted ? null : x.v;
   return list.slice().sort((a, b) => { const va = val(a), vb = val(b);
     if (va == null && vb == null) return byNum(a, b); if (va == null) return 1; if (vb == null) return -1;
@@ -1718,7 +1723,7 @@ function sortDupes(list, by) {
 const extraText = x => Object.entries(x.extra).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0])).map(([f, k]) => `${k} ${f}`).join(", ");
 function renderDupes() {
   const box = $("#dupes"); if (!box || !state.C) return;
-  const soon = state.src === "physical", sortBy = soon ? "num" : state.dsort, t = state.dtrack;
+  const soon = state.src === "physical", sortBy = soon && state.dsort !== "rarity" ? "num" : state.dsort, t = state.dtrack;
   const list = sortDupes(dupesFor(t), sortBy);
   const copies = list.reduce((a, x) => a + x.n, 0), sum = list.reduce((a, x) => a + x.v, 0), unl = list.reduce((a, x) => a + x.unlisted, 0);
   const anyPhys = list.some(x => x.nPhys);
@@ -1736,7 +1741,7 @@ function renderDupes() {
   box.innerHTML = `<article class="set clist">
     <div class="set-head"><h4>${list.length ? `${copies} duplicate${copies === 1 ? "" : "s"} of ${list.length} card${list.length === 1 ? "" : "s"}: ${title}` : `No duplicates: ${title}`}</h4>
       <div class="ctools"><span class="sorts" role="group" aria-label="Track">${tracks}</span>
-      ${list.length ? `<span class="sorts" role="group" aria-label="Sort the duplicates">${(soon ? [["num", "Card #"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"]]).map(([k, l]) => `<button type="button" data-dsort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
+      ${list.length ? `<span class="sorts" role="group" aria-label="Sort the duplicates">${(soon ? [["num", "Card #"], ["rarity", "Rarity"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]]).map(([k, l]) => `<button type="button" data-dsort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
       <button type="button" class="linkish" id="copyDupes">Copy list</button>` : ""}</div></div>
     ${rows}
     ${list.length && !soon ? `<div class="ctotal"><span>Duplicates at floor</span><span><b>${solUsd(sum)}</b>${unl ? ` + ${unl} with no listing` : ""}</span></div>` : ""}
@@ -1745,7 +1750,7 @@ function renderDupes() {
   </article>`;
 }
 async function copyDupes() {
-  const soon = state.src === "physical", list = sortDupes(dupesFor(state.dtrack), soon ? "num" : state.dsort);
+  const soon = state.src === "physical", list = sortDupes(dupesFor(state.dtrack), soon && state.dsort !== "rarity" ? "num" : state.dsort);
   const copies = list.reduce((a, x) => a + x.n, 0), sum = list.reduce((a, x) => a + x.v, 0);
   const line = x => `#${x.num} ${CARD[x.num].name}: ${extraText(x)}${x.nPhys ? ` (incl. ${x.nPhys} physical)` : ""}${soon ? "" : `, ${x.v ? solUsd(x.v, ", ") : "no listing"}`}`;
   const text = `Mudwater duplicates (${state.dtrack === "any" ? "any finish" : TRACKS[state.dtrack]}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""}): ${copies} copies of ${list.length} cards\n\n${list.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(sum, ", ")}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
