@@ -112,8 +112,34 @@ async function dollarPrices() {
   check(!p.errs.length, "no script errors", p.errs);
 }
 
+async function binderTribeRarity() {
+  // Compare Binders and Foil Binder: Tribe and Rarity filters, shared by both tabs
+  const wa = base(1, 120), wb = base(1, 60).concat([90, 119].map(n => nft(n, "Foil")));
+  const p = await open(`https://x.test/?a=${A}&b=${B}&an=Alex&bn=Blake`, { fetch: fakeFetch({ wallets: { [A]: wa, [B]: wb }, prices: {} }) }).ready();
+  const { d } = p;
+  d.querySelector("#tab-binder").click();
+  const tiles = sel => [...d.querySelectorAll(`${sel} .tile`)].map(t => +t.querySelector(".no").textContent.slice(1));
+  check(tiles("#tribes").length === 120, "Binders: all 120 to start");
+  d.querySelector('#binderTR [data-btribe="Arcana"]').click();
+  check(tiles("#tribes").length === 20 && tiles("#tribes").every(n => n >= 101), "Binders: Tribe Arcana → its 20 cards");
+  d.querySelector('#binderTR [data-brar="Legendary"]').click();
+  const leg = tiles("#tribes");
+  check(leg.length >= 1 && leg.length < 8 && leg.every(n => n >= 101), "Binders: + Legendary → Arcana Legendaries only", leg);
+  d.querySelector("#tab-foil").click();
+  check(d.querySelector('#foilTR [data-btribe="Arcana"]').getAttribute("aria-pressed") === "true" && d.querySelector('#foilTR [data-brar="Legendary"]').getAttribute("aria-pressed") === "true", "Foil Binder: same filters already applied");
+  check(JSON.stringify(tiles("#foilTribes")) === JSON.stringify(leg), "Foil Binder shows the same cards");
+  d.querySelector('#foilTR [data-btribe="all"]').click(); d.querySelector('#foilTR [data-brar="Common"]').click();
+  check(tiles("#foilTribes").length === 55, "Foil Binder: Rarity Common → 55 cards");
+  d.querySelector("#tab-binder").click();
+  check(tiles("#tribes").length === 55, "…and the Binders follow");
+  d.querySelector('[data-filter="themMissing"], [data-filter="bMissing"], #filters [data-filter]:not([data-filter="all"])') && d.querySelector('#filters [data-filter]:not([data-filter="all"])').click();
+  check(tiles("#tribes").length <= 55, "combines with the existing filters");
+  check(!p.errs.length, "no script errors", p.errs);
+}
+
 (async () => {
   console.log("trade-board");
+  await binderTribeRarity();
   await offerLinks();
   await swapSides();
   await sortOtherSpares();

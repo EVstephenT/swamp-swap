@@ -336,6 +336,9 @@ body:not(.mode-c) #collection { display: none !important; }
 .cctl { display: grid; gap: 8px; }
 .cctl .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip .rar { font-size: inherit; }
+.trfilters { display: grid; gap: 8px; }
+.trfilters .filters { align-items: center; }
+.flbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); min-width: 56px; }
 .cctl .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); min-width: 92px; }
 .chip.holo[aria-pressed="true"] { border-color: transparent; background: linear-gradient(var(--panel-2), var(--panel-2)) padding-box, var(--holo) border-box; }
 .btn.small { padding: 6px 12px; font-size: 13px; }
@@ -484,12 +487,14 @@ body:not(.mode-c) #collection { display: none !important; }
 
   <section id="binder" role="tabpanel" aria-labelledby="tab-binder" class="wrap" style="gap:18px">
     <div class="filters" id="filters"></div>
+    <div class="trfilters" id="binderTR"></div>
     <div id="tribes" class="wrap" style="gap:26px"></div>
   </section>
 
   <section id="foil" role="tabpanel" aria-labelledby="tab-foil" class="wrap" style="gap:18px" hidden>
     <article class="set foil-sum" id="foilSummary"></article>
     <div class="filters" id="foilFilters"></div>
+    <div class="trfilters" id="foilTR"></div>
     <div id="foilTribes" class="wrap" style="gap:26px"></div>
   </section>
 
@@ -1007,15 +1012,26 @@ function holdings(inv, num, who, cls) {
     .map(([fin, n]) => `<span class="cnt ${finishClass(fin)}" title="${esc(fin)}">${esc(finishBadge(fin))}×${n}</span>`).join("");
   return `<div><span class="dot ${cls}"></span>${chips}</div>`;
 }
+// Tribe and rarity filters for the Compare Binders and Foil Binder (Stephen, Dec 23, 2026); shared by both tabs.
+Object.assign(state, { btribe: "all", brar: "all" });
+const bTribeOk = tribe => state.btribe === "all" || state.btribe === tribe;
+const bRarOk = n => state.brar === "all" || CARD[n].rarity === state.brar;
+function trFiltersHtml() {
+  const chip = (attr, v, label, on) => `<button type="button" class="chip" data-${attr}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="filters" role="group" aria-label="Tribe"><span class="flbl">Tribe</span>${chip("btribe", "all", "All", state.btribe === "all")}${Object.keys(DATA.tribes).map(tr => chip("btribe", tr, esc(tr), state.btribe === tr)).join("")}</div>
+    <div class="filters" role="group" aria-label="Rarity"><span class="flbl">Rarity</span>${chip("brar", "all", "All", state.brar === "all")}${Object.keys(RARITY_RANK).slice().reverse().map(r => chip("brar", r, `<span class="rar ${r}">${r}</span>`, state.brar === r)).join("")}</div>`;
+}
 function renderBinder() {
   const A = state.A, B = state.B, both = A && B;
+  const trb = $("#binderTR"); if (trb) trb.innerHTML = trFiltersHtml();
   let html = "";
   for (const tribe of Object.keys(DATA.tribes)) {
+    if (!bTribeOk(tribe)) continue;
     const sets = DATA.sets.filter(s => s.tribe === tribe);
     const nCards = sets.reduce((t, s) => t + s.cards.length, 0);
     let setHtml = "";
     for (const s of sets) {
-      const nums = s.cards.filter(passes);
+      const nums = s.cards.filter(n => bRarOk(n) && passes(n));
       if (!nums.length) continue;
       const prog = (inv, cls, name) => {
         const have = s.cards.filter(n => owns(inv, n)).length, done = have === s.cards.length;
@@ -1071,6 +1087,7 @@ function foilHoldings(inv, num, cls) {
 function renderFoilBinder() {
   const A = state.A, B = state.B;
   if (!A || !B) return;
+  const trf = $("#foilTR"); if (trf) trf.innerHTML = trFiltersHtml();
   $("#foilFilters").innerHTML = FILTERS.map(([k, label]) => `<button type="button" class="chip" data-ffilter="${k}" aria-pressed="${state.foilFilter === k}">${label}</button>`).join("");
   const bar = (have, of, cls, name) => { const done = have === of;
     return `<div><span><span class="dot ${cls}"></span> ${esc(name)}</span><span class="bar"><i style="width:${have / of * 100}%;background:var(--${cls})"></i></span><span class="num ${done ? "done" : ""}">${have}/${of}${done ? " ✓" : ""}</span></div>`; };
@@ -1079,11 +1096,12 @@ function renderFoilBinder() {
     <div class="prog">${bar(all(A), 120, "you", state.nameA)}${bar(all(B), 120, "them", state.nameB)}</div></div>`;
   let html = "";
   for (const tribe of Object.keys(DATA.tribes)) {
+    if (!bTribeOk(tribe)) continue;
     const sets = DATA.sets.filter(s => s.tribe === tribe);
     const nCards = sets.reduce((t, s) => t + s.cards.length, 0);
     let setHtml = "";
     for (const s of sets) {
-      const nums = s.cards.filter(foilPasses);
+      const nums = s.cards.filter(n => bRarOk(n) && foilPasses(n));
       if (!nums.length) continue;
       const prog = (inv, cls, name) => bar(s.cards.filter(n => ownsFoil(inv, n)).length, s.cards.length, cls, name);
       const tiles = nums.map(n => {
@@ -1223,7 +1241,7 @@ async function compare(fromLink) {
     state.A = await loadWallet(a, state.nameA);
     state.B = await loadWallet(b, state.nameB);
     if (state.physTrade) await loadTradePhys();
-    state.selected.clear(); state.filter = "all"; state.foilFilter = "all"; state.showAll = { get: false, give: false };
+    state.selected.clear(); state.filter = "all"; state.foilFilter = "all"; state.btribe = "all"; state.brar = "all"; state.showAll = { get: false, give: false };
     let dropped = 0;
     if (state.pendingOffer) {
       const avail = { get: offers(state.B, state.A), give: offers(state.A, state.B) };
@@ -1848,6 +1866,8 @@ document.addEventListener("click", e => {
   const so = e.target.closest("[data-sort]"); if (so) { const [dir, by] = so.dataset.sort.split("|"); state.restSort[dir] = by; renderTrade(); return; }
   const f = e.target.closest("[data-filter]"); if (f) { state.filter = f.dataset.filter; renderBinder(); return; }
   const ff = e.target.closest("[data-ffilter]"); if (ff) { state.foilFilter = ff.dataset.ffilter; renderFoilBinder(); return; }
+  const bt = e.target.closest("[data-btribe]"); if (bt) { state.btribe = bt.dataset.btribe; renderBinder(); renderFoilBinder(); return; }
+  const br = e.target.closest("[data-brar]"); if (br) { state.brar = br.dataset.brar; renderBinder(); renderFoilBinder(); return; }
   const fx = e.target.closest("[data-foilx]"); if (fx) { toggleFoilExtra(); return; }
   if (e.target.closest("[data-physx]")) { togglePhysTrade(); return; }
   // My Collection
