@@ -317,7 +317,39 @@ async function picks() {
   check(!p.errs.length, "no script errors", p.errs);
 }
 
+async function binderFilters() {
+  const fetch = withUsd(fakeFetch({ wallets: { [A]: wa }, prices, items }));
+  const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
+  const { d } = p;
+  d.querySelector("#ctab-cbinder").click(); d.querySelector('[data-cfilter="all"]').click();
+  const tiles = () => [...d.querySelectorAll("#cbinder .tile")].map(t => +t.querySelector(".no").textContent.slice(1));
+  const tribes = () => [...d.querySelectorAll("#cbinder .tribe h3")].map(h => h.firstChild.textContent.trim());
+  check(tiles().length === 120 && tribes().length === 4, "starts with all 120 cards, 4 tribes");
+  const RANGE = { Club: [1, 62], Mutant: [63, 84], Cosmic: [85, 100], Arcana: [101, 120] };   // from the official set list
+  for (const [tr, [a, b]] of Object.entries(RANGE)) {
+    d.querySelector(`[data-ctribe="${tr}"]`).click();
+    check(JSON.stringify(tribes()) === JSON.stringify([tr]) && tiles().length === b - a + 1 && tiles().every(n => n >= a && n <= b), `Tribe ${tr}: only its ${b - a + 1} cards`);
+  }
+  d.querySelector('[data-ctribe="all"]').click();
+  const RAR = { Common: 55, Uncommon: 30, Rare: 13, Prestige: 14, Legendary: 8 };   // official counts
+  for (const [r, n] of Object.entries(RAR)) {
+    d.querySelector(`[data-crar="${r}"]`).click();
+    check(tiles().length === n, `Rarity ${r}: ${n} cards`, tiles().length);
+  }
+  d.querySelector('[data-ctribe="Cosmic"]').click();   // Legendary + Cosmic
+  check(tiles().length >= 1 && tiles().every(n => n >= 85 && n <= 100) && tiles().length < 8, "Tribe and Rarity combine (Cosmic Legendaries)", tiles());
+  d.querySelector('[data-cfilter="have"]').click(); d.querySelector('[data-crar="Common"]').click(); d.querySelector('[data-ctribe="Club"]').click();
+  const commonsHave = tiles();
+  check(commonsHave.every(n => n <= 62) && commonsHave.every(n => count(n, "any") >= 1), "…and with Show: Collected Club Commons");
+  d.querySelector('[data-ctrack="foil"]').click(); d.querySelector('[data-crar="Legendary"]').click(); d.querySelector('[data-cfilter="have"]').click();
+  const none = tiles().length === 0;
+  check(!none || /No cards match/.test(d.querySelector("#cbinder").textContent), "an empty filter says No cards match");
+  check(d.querySelector('[data-ctribe="Club"]').getAttribute("aria-pressed") === "true" && d.querySelector('[data-crar="Legendary"]').getAttribute("aria-pressed") === "true", "chosen filters stay highlighted");
+  check(!p.errs.length, "no script errors", p.errs);
+}
+
 (async () => {
+  console.log("binder filters"); await binderFilters();
   console.log("picks"); await picks();
   console.log("duplicates"); await duplicates();
   console.log("cost and collections"); await costAndCollections();

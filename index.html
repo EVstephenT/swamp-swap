@@ -335,6 +335,7 @@ body:not(.mode-c) #collection { display: none !important; }
 /* Collection binder */
 .cctl { display: grid; gap: 8px; }
 .cctl .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip .rar { font-size: inherit; }
 .cctl .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); min-width: 92px; }
 .chip.holo[aria-pressed="true"] { border-color: transparent; background: linear-gradient(var(--panel-2), var(--panel-2)) padding-box, var(--holo) border-box; }
 .btn.small { padding: 6px 12px; font-size: 13px; }
@@ -1641,11 +1642,18 @@ function renderCBinder() {
     const have = DATA.cards.filter(c => trackCount(c.number, t) >= n).length;
     return `<button type="button" class="chip" data-ctier="${n}" aria-pressed="${k === n}">${tierName(n)} <span class="num">${have}/120</span></button>`;
   }).join("");
-  const passes = n => state.cfilter === "missing" ? trackCount(n, t) < k : state.cfilter === "have" ? trackCount(n, t) >= k : true;
+  // Tribe and rarity filters (Stephen, Dec 23, 2026), on top of Show
+  const rarOk = n => state.crar === "all" || CARD[n].rarity === state.crar;
+  const passes = n => rarOk(n) && (state.cfilter === "missing" ? trackCount(n, t) < k : state.cfilter === "have" ? trackCount(n, t) >= k : true);
+  const fchip = (attr, v, label, on, extra = "") => `<button type="button" class="chip" data-${attr}="${esc(v)}" aria-pressed="${on}"${extra}>${label}</button>`;
   let html = `<div class="cctl">
     <div class="row"><span class="lbl">Track</span><button type="button" class="chip" data-ctrack="any" aria-pressed="${t === "any"}">Any finish</button><button type="button" class="chip" data-ctrack="base" aria-pressed="${t === "base"}">Base</button><button type="button" class="chip holo" data-ctrack="foil" aria-pressed="${t === "foil"}"><span class="holo-t">✦ Foil</span></button></div>
     <div class="row"><span class="lbl">Collection</span>${tiers}</div>
     <div class="row"><span class="lbl">Show</span>${[["all", "All 120"], ["missing", "Missing"], ["have", "Collected"]].map(([f, l]) => `<button type="button" class="chip" data-cfilter="${f}" aria-pressed="${state.cfilter === f}">${l}</button>`).join("")}
+      </div>
+    <div class="row"><span class="lbl">Tribe</span>${fchip("ctribe", "all", "All", state.ctribe === "all")}${Object.keys(DATA.tribes).map(tr => fchip("ctribe", tr, esc(tr), state.ctribe === tr)).join("")}</div>
+    <div class="row"><span class="lbl">Rarity</span>${fchip("crar", "all", "All", state.crar === "all")}${Object.keys(RARITY_RANK).slice().reverse().map(r => fchip("crar", r, `<span class="rar ${r}">${r}</span>`, state.crar === r)).join("")}</div>
+    <div class="row"><span class="lbl"></span>
       <button type="button" class="btn small${state.physEdit ? " editing" : ""}" id="physEdit" aria-pressed="${state.physEdit}">${state.physEdit ? "Done marking" : "Mark physical cards"}</button></div>
     ${state.physUnlock ? `<div class="unlock"><p class="pnote">This browser can't change this wallet's physical cards yet. On a device that can, go to Binder → Mark physical cards → <b>Edit on another device</b>, then scan the QR code or open the link here. Or type the edit code:</p>
       <div class="row"><input id="physCodeIn" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Edit code"><button type="button" class="btn small" id="physUnlockBtn">Unlock</button></div>
@@ -1655,6 +1663,7 @@ function renderCBinder() {
     ${state.qrAfter && !state.physEdit && STORE && physCode(state.C.addr) ? phoneCard() : ""}
   </div>`;
   for (const tribe of Object.keys(DATA.tribes)) {
+    if (state.ctribe !== "all" && state.ctribe !== tribe) continue;
     const sets = DATA.sets.filter(s => s.tribe === tribe);
     let setHtml = "";
     for (const s of sets) {
@@ -1688,7 +1697,7 @@ function renderCBinder() {
 // both, physical only). The copy kept for Primary is the rarest finish (Cracked Ice > Serialized > Foil > Base), so the
 // extras are the rest. Extras are valued at the snapshot floor of their finish (physical copies at the digital floor,
 // an estimate); in Physical only there are no prices, as elsewhere in My Collection.
-Object.assign(state, { dtrack: "any", dsort: "num" });
+Object.assign(state, { dtrack: "any", dsort: "num", ctribe: "all", crar: "all" });
 function dupesFor(track) {
   const out = [];
   for (const c of DATA.cards) {
@@ -1859,6 +1868,8 @@ document.addEventListener("click", e => {
   const ct = e.target.closest("[data-ctrack]"); if (ct) { state.ctrack = ct.dataset.ctrack; renderCBinder(); return; }
   const ck = e.target.closest("[data-ctier]"); if (ck) { state.ctier = +ck.dataset.ctier; renderCBinder(); return; }
   const cf = e.target.closest("[data-cfilter]"); if (cf) { state.cfilter = cf.dataset.cfilter; renderCBinder(); return; }
+  const ctr = e.target.closest("[data-ctribe]"); if (ctr) { state.ctribe = ctr.dataset.ctribe; renderCBinder(); return; }
+  const crr = e.target.closest("[data-crar]"); if (crr) { state.crar = crr.dataset.crar; renderCBinder(); return; }
   if (e.target.closest("#physEdit")) {
     if (state.physEdit || canEditPhys()) {
       state.physEdit = !state.physEdit; state.physUnlock = false;
