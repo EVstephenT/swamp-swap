@@ -1,14 +1,14 @@
 // Tests for passkey sign-in and private goals, with a simulated passkey (a software ES256 authenticator) and an
 // in-memory stand-in for Cloudflare KV. Run: npm test (in store/).
 import { handle } from "../src/index.js";
-import { cleanGoals } from "../src/goals.js";
+import { cleanGoals, makeSetupCode, watchCards } from "../src/goals.js";
 import { encodeCBOR } from "@levischuck/tiny-cbor";
 import { webcrypto as wc, createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 
 let fails = 0;
 const check = (ok, msg, detail) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${msg}`); if (!ok) { fails++; if (detail !== undefined) console.log("       ", JSON.stringify(detail).slice(0, 300)); } };
 const kv = () => { const m = new Map(); let writes = 0; return { m, get writes() { return writes; }, async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { writes++; m.set(k, v); } }; };
-const env = { PHYS: kv(), RP_ID: "onehundred8.com", ORIGIN: "https://swamp.onehundred8.com", OWNER_SETUP: "setup-123", SIGNING_KEY: "sign-key-abc", WATCH_KEY: "watch-xyz" };
+const env = { PHYS: kv(), RP_ID: "onehundred8.com", ORIGIN: "https://swamp.onehundred8.com" };
 const call = async (method, path, body, headers = {}) => {
   const r = await handle(new Request("https://swamp-store.example.workers.dev" + path, { method, headers: { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }), env);
   return { status: r.status, body: await r.json().catch(() => null) };
@@ -43,29 +43,44 @@ function makePasskey(origin = env.ORIGIN, rpID = env.RP_ID) {
 }
 const auth = token => ({ Authorization: "Bearer " + token });
 
-// Registration needs the setup code
-let r = await call("POST", "/auth/options", { purpose: "register" });
+// No secrets: the store makes its own signing key, once
+check(!env.PHYS.m.get("owner:signkey"), "no signing key before first use");
+let r = await call("POST", "/auth/options", { purpose: "login" });
+const sk = env.PHYS.m.get("owner:signkey");
+check(sk && sk.length >= 40, "first use: the store makes a random signing key and keeps it");
+await call("POST", "/auth/options", { purpose: "login" });
+check(env.PHYS.m.get("owner:signkey") === sk, "…and keeps using the same one");
+
+// Registration needs a one-time setup code (from Telegram /setup)
+r = await call("POST", "/auth/options", { purpose: "register" });
 check(r.status === 403, "registering without the setup code is refused");
 r = await call("POST", "/auth/options", { purpose: "register", setup: "wrong" });
 check(r.status === 403, "…and with a wrong setup code");
 r = await call("POST", "/auth/options", { purpose: "login" });
 check(r.status === 404, "sign-in before any passkey exists: 404");
+const SETUP = await makeSetupCode(env);
+check(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(SETUP) && !env.PHYS.m.get("owner:setup").includes(SETUP.replace(/-/g, "")), "setup code: 12 easy characters; only its hash is stored", SETUP);
 const pk = makePasskey();
-r = await call("POST", "/auth/options", { purpose: "register", setup: "setup-123" });
+r = await call("POST", "/auth/options", { purpose: "register", setup: SETUP.toLowerCase().replace(/-/g, " ") });
+check(r.status === 200, "setup code works typed in lower case with spaces");
+r = await call("POST", "/auth/options", { purpose: "register", setup: SETUP });
 check(r.status === 200 && r.body.options.rp.id === "onehundred8.com" && r.body.options.authenticatorSelection.residentKey === "required", "setup code: registration options for onehundred8.com, discoverable passkey", r.body && r.body.options && r.body.options.rp);
 const regOpts = r.body;
 r = await call("POST", "/auth/register", { challenge: regOpts.challenge, response: pk.register(regOpts.options) });
 check(r.status === 403, "finishing registration without the setup code is refused");
-r = await call("POST", "/auth/register", { challenge: regOpts.challenge, setup: "setup-123", response: pk.register(regOpts.options) });
+r = await call("POST", "/auth/register", { challenge: regOpts.challenge, setup: SETUP, response: pk.register(regOpts.options) });
 check(r.status === 200 && /^s\./.test(r.body.token), "passkey registered → signed in", r.body);
 let token = r.body.token;
 const saved = JSON.parse(env.PHYS.m.get("owner:creds"));
-check(saved.length === 1 && saved[0].id === pk.id && !JSON.stringify(saved).includes("setup-123"), "the passkey's public key is saved (no secrets)");
+check(saved.length === 1 && saved[0].id === pk.id && !JSON.stringify(saved).includes(SETUP), "the passkey's public key is saved (no secrets)");
 
 // A passkey made for another site, or a replayed / tampered challenge, is refused
 const evil = makePasskey("https://evil.example");
-r = await call("POST", "/auth/options", { purpose: "register", setup: "setup-123" });
-r = await call("POST", "/auth/register", { challenge: r.body.challenge, setup: "setup-123", response: evil.register(r.body.options) });
+r = await call("POST", "/auth/options", { purpose: "register", setup: SETUP });
+check(r.status === 403, "a setup code works only once");
+const SETUP2 = await makeSetupCode(env);
+r = await call("POST", "/auth/options", { purpose: "register", setup: SETUP2 });
+r = await call("POST", "/auth/register", { challenge: r.body.challenge, setup: SETUP2, response: evil.register(r.body.options) });
 check(r.status === 400, "a passkey response from another website is refused");
 r = await call("POST", "/auth/options", { purpose: "login" });
 const loginOpts = r.body;
@@ -122,11 +137,11 @@ for (const [bad, why] of [[[{ id: "Ab", name: "x", cards: [] }], "id with capita
   check(cleanGoals(bad) === null, `goals refused: ${why}`);
 check(cleanGoals(Array.from({ length: 31 }, (_, i) => ({ id: "g" + i, name: "g", cards: [] }))) === null, "goals refused: more than 30");
 
-// Swamp Watch's list
+// Swamp Watch's list (only over the service binding, never the web)
+const wc2 = await watchCards(env);
+check(JSON.stringify(wc2) === JSON.stringify([{ num: 118, finish: "any", target: 4, goal: "Arcana foils" }, { num: 120, finish: "Ice", target: null, goal: "Arcana foils" }]), "watchCards lists missing cards of goals with alerts on (with finish and target)", wc2);
 r = await call("GET", "/watch");
-check(r.status === 403, "/watch without the key is refused");
-r = await call("GET", "/watch", undefined, { "X-Watch-Key": "watch-xyz" });
-check(r.status === 200 && JSON.stringify(r.body.cards) === JSON.stringify([{ num: 118, finish: "any", target: 4, goal: "Arcana foils" }, { num: 120, finish: "Ice", target: null, goal: "Arcana foils" }]), "/watch lists missing cards of goals with alerts on (with finish and target)", r.body.cards);
+check(r.status === 404, "there is no /watch web address");
 
 // Backup key
 r = await call("POST", "/auth/backup");
@@ -148,10 +163,11 @@ r = await call("POST", "/auth/options", { purpose: "register" }, auth(token));
 r = await call("POST", "/auth/register", { challenge: r.body.challenge, response: pk2.register(r.body.options) }, auth(token));
 check(r.status === 200 && JSON.parse(env.PHYS.m.get("owner:creds")).length === 2, "signed in: add another passkey without the setup code");
 
-// Not set up yet: everything says so
-const env2 = { ...env, SIGNING_KEY: "" };
-const r3 = await handle(new Request("https://x.dev/auth/options", { method: "POST", body: "{}" }), env2);
-check(r3.status === 503, "before the secrets are added: 503 not set up");
+// Setup codes expire after 10 minutes
+const SETUP3 = await makeSetupCode(env);
+const rec = JSON.parse(env.PHYS.m.get("owner:setup")); rec.exp = Math.floor(Date.now() / 1000) - 1; env.PHYS.m.set("owner:setup", JSON.stringify(rec));
+r = await call("POST", "/auth/options", { purpose: "register", setup: SETUP3 });
+check(r.status === 403, "an expired setup code is refused");
 // The public physical-card API still works alongside
 r = await call("GET", "/p/jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY");
 check(r.status === 404 && r.body.error === "none", "physical-card API unchanged");

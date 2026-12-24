@@ -11,10 +11,12 @@
 // Goals:
 //   GET  /goals          (signed in)                     -> { goals, updated }
 //   PUT  /goals          (signed in) { goals }           -> { updated }
-//   GET  /watch          header X-Watch-Key              -> { cards: [{ num, finish, target, goal }] } for Swamp Watch
+// For Swamp Watch only (Cloudflare service binding, not reachable from the internet; see worker.js):
+//   makeSetupCode(env) -> one-time setup code for saving a passkey, good for 10 minutes (Stephen sends /setup to the bot)
+//   watchCards(env)    -> [{ num, finish, target, goal }] missing cards of goals with Telegram alerts on
 //
-// Challenges and sessions are signed with SIGNING_KEY (HMAC), so they need no storage. Sessions last 30 days.
-// Secrets (Cloudflare → swamp-store → Settings → Variables and Secrets): OWNER_SETUP, SIGNING_KEY, WATCH_KEY.
+// Challenges and sessions are signed (HMAC) with a random key the store makes for itself the first time and keeps in KV
+// (owner:signkey), so they need no storage. Sessions last 30 days. No secrets to set by hand (Stephen, Dec 24, 2026).
 // Vars (wrangler.toml): RP_ID, ORIGIN.
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 
@@ -25,8 +27,15 @@ const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")
 const strB64u = s => b64u(enc.encode(s));
 const b64uStr = s => new TextDecoder().decode(unb64u(s));
 
+let signKey = null;   // cached for this Worker instance
+async function signingKey(env) {
+  if (signKey && signKey.kv === env.PHYS) return signKey.v;
+  let v = await env.PHYS.get("owner:signkey");
+  if (!v) { v = b64u(crypto.getRandomValues(new Uint8Array(32))); await env.PHYS.put("owner:signkey", v); }
+  signKey = { kv: env.PHYS, v }; return v;
+}
 async function hmac(env, text) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(env.SIGNING_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(await signingKey(env)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64u(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(text))));
 }
 const sha256 = async text => b64u(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(text))));
@@ -72,10 +81,29 @@ export function cleanGoals(goals) {
   return out;
 }
 
+// One-time setup codes, asked for from Telegram (/setup). Only a hash is kept; it expires after 10 minutes or once used.
+const SETUP_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ", SETUP_SECONDS = 600;
+const normCode = c => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+export async function makeSetupCode(env) {
+  await signingKey(env);   // make the signing key now, before any sign-in needs it
+  const r = crypto.getRandomValues(new Uint8Array(12));
+  const code = Array.from(r, x => SETUP_ALPHABET[x % 32]).join("").replace(/(.{4})(?!$)/g, "$1-");
+  await env.PHYS.put("owner:setup", JSON.stringify({ hash: await sha256(normCode(code)), exp: Math.floor(Date.now() / 1000) + SETUP_SECONDS }), { expirationTtl: SETUP_SECONDS });
+  return code;
+}
+async function setupValid(env, code) {
+  const s = await env.PHYS.get("owner:setup", "json");
+  return !!(s && s.hash && s.exp > Date.now() / 1000 && normCode(code) && same(await sha256(normCode(code)), s.hash));
+}
+export async function watchCards(env) {
+  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
+  for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name });
+  return cards;
+}
+
 export async function handleGoals(req, env, url, json, readBody) {
   const path = url.pathname;
-  const setupOk = async b => !!env.OWNER_SETUP && same(String((b && b.setup) || ""), env.OWNER_SETUP);
-  if (!env.SIGNING_KEY) return json({ error: "not set up" }, 503);
+  const setupOk = b => setupValid(env, b && b.setup);
 
   if (path === "/auth/options" && req.method === "POST") {
     const b = await readBody(req); if (!b) return json({ error: "bad body" }, 400);
@@ -108,6 +136,7 @@ export async function handleGoals(req, env, url, json, readBody) {
       const c = v.registrationInfo.credential, list = await creds(env);
       if (!list.some(x => x.id === c.id)) list.push({ id: c.id, publicKey: b64u(c.publicKey), counter: c.counter, transports: c.transports || [], added: new Date().toISOString() });
       await env.PHYS.put("owner:creds", JSON.stringify(list));
+      if (await setupOk(b)) await env.PHYS.put("owner:setup", "{}", { expirationTtl: 60 });   // the code is used up
       return json({ token: await makeToken(env, "s", SESSION_DAYS * 86400) });
     }
     const list = await creds(env), cred = list.find(x => x.id === b.response.id);
@@ -149,11 +178,5 @@ export async function handleGoals(req, env, url, json, readBody) {
     return json({ error: "method" }, 405);
   }
 
-  if (path === "/watch" && req.method === "GET") {
-    if (!env.WATCH_KEY || !same(req.headers.get("X-Watch-Key") || "", env.WATCH_KEY)) return json({ error: "no" }, 403);
-    const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
-    for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name });
-    return json({ cards, updated: g.updated || null }, 200, { "Cache-Control": "no-store" });
-  }
   return null;
 }

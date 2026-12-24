@@ -5,7 +5,7 @@
 //                            -> 201 { code, updated } on the first save (the new edit code; shown once to the browser)
 //                            -> 200 { updated } after that, only with the right edit code, else 403
 //   POST /p/<wallet>/verify  body { code } -> 200 { ok: true } | 403
-//   /auth/*, /goals, /watch  -> the owner's private goals and passkey sign-in (see goals.js)
+//   /auth/*, /goals          -> the owner's private goals and passkey sign-in (see goals.js)
 //
 // marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies } }, counts 0-99.
 // Only a SHA-256 hash of each edit code is stored. Nobody can recover a lost code, including us.
@@ -32,7 +32,7 @@ export default {
 export async function handle(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
-  if (/^\/(auth\/|goals$|watch$)/.test(url.pathname)) { const r = await handleGoals(req, env, url, json, readBody); if (r) return r; return json({ error: "not found" }, 404); }
+  if (/^\/(auth\/|goals$)/.test(url.pathname)) { const r = await handleGoals(req, env, url, json, readBody); if (r) return r; return json({ error: "not found" }, 404); }
   const m = url.pathname.match(/^\/p\/([^/]+)(\/verify)?\/?$/);
   if (!m) return json({ error: "not found" }, 404);
   const wallet = m[1];

@@ -1,7 +1,7 @@
 # Swamp Swap's physical-card store: saves each wallet's physical Mudwater cards online so they show up in any browser.
 # Built and deployed by Cloudflare Workers Builds from this folder (Root directory: store).
 name = "swamp-store"
-main = "src/index.js"
+main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
@@ -9,7 +9,7 @@ preview_urls = false
 [[kv_namespaces]]
 binding = "PHYS"
 
-# Private goals (passkey sign-in). Secrets set in Cloudflare: OWNER_SETUP, SIGNING_KEY, WATCH_KEY.
+# Private goals (passkey sign-in). No secrets: the store makes its own signing key; setup codes come from Swamp Watch (/setup).
 [vars]
 RP_ID = "onehundred8.com"
 ORIGIN = "https://swamp.onehundred8.com"
