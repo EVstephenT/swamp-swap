@@ -6,6 +6,11 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
 
+# Install this folder's packages (the passkey library) before Wrangler bundles: Workers Builds doesn't install them
+# on its own here (root directory is the repo, deploy command "cd store && npx wrangler deploy").
+[build]
+command = "npm ci --no-audit --no-fund"
+
 [[kv_namespaces]]
 binding = "PHYS"
 
