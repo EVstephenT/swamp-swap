@@ -8,3 +8,8 @@ preview_urls = false
 
 [[kv_namespaces]]
 binding = "PHYS"
+
+# Private goals (passkey sign-in). Secrets set in Cloudflare: OWNER_SETUP, SIGNING_KEY, WATCH_KEY.
+[vars]
+RP_ID = "onehundred8.com"
+ORIGIN = "https://swamp.onehundred8.com"

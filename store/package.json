@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/store.test.js",
+    "test": "node test/store.test.js && node test/goals.test.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4.45.0"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.1"
   }
 }

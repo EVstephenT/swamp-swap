@@ -5,9 +5,12 @@
 //                            -> 201 { code, updated } on the first save (the new edit code; shown once to the browser)
 //                            -> 200 { updated } after that, only with the right edit code, else 403
 //   POST /p/<wallet>/verify  body { code } -> 200 { ok: true } | 403
+//   /auth/*, /goals, /watch  -> the owner's private goals and passkey sign-in (see goals.js)
 //
 // marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies } }, counts 0-99.
 // Only a SHA-256 hash of each edit code is stored. Nobody can recover a lost code, including us.
+
+import { handleGoals } from "./goals.js";
 
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // no 0/O/1/I, so codes are easy to read and type
@@ -15,7 +18,7 @@ const MAX_BODY = 8192, MAX_COPIES = 99, CARDS = 120;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code",
+  "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code, Authorization",
   "Access-Control-Max-Age": "86400"
 };
 
@@ -28,7 +31,9 @@ export default {
 
 export async function handle(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  const m = new URL(req.url).pathname.match(/^\/p\/([^/]+)(\/verify)?\/?$/);
+  const url = new URL(req.url);
+  if (/^\/(auth\/|goals$|watch$)/.test(url.pathname)) { const r = await handleGoals(req, env, url, json, readBody); if (r) return r; return json({ error: "not found" }, 404); }
+  const m = url.pathname.match(/^\/p\/([^/]+)(\/verify)?\/?$/);
   if (!m) return json({ error: "not found" }, 404);
   const wallet = m[1];
   if (!WALLET.test(wallet)) return json({ error: "bad wallet" }, 400);
@@ -94,9 +99,9 @@ async function codeOk(wallet, code, rec) {
   if (!normCode(code)) return false;
   return (await hashCode(wallet, code)) === rec.hash;
 }
-async function readBody(req) {
+async function readBody(req, max = MAX_BODY) {
   const t = await req.text();
-  if (t.length > MAX_BODY) return null;
+  if (t.length > max) return null;
   try { const j = JSON.parse(t); return j && typeof j === "object" ? j : null; } catch { return null; }
 }
 function json(body, status = 200, extra = {}) {

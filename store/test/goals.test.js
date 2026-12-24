@@ -1,0 +1,160 @@
+// Tests for passkey sign-in and private goals, with a simulated passkey (a software ES256 authenticator) and an
+// in-memory stand-in for Cloudflare KV. Run: npm test (in store/).
+import { handle } from "../src/index.js";
+import { cleanGoals } from "../src/goals.js";
+import { encodeCBOR } from "@levischuck/tiny-cbor";
+import { webcrypto as wc, createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
+
+let fails = 0;
+const check = (ok, msg, detail) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${msg}`); if (!ok) { fails++; if (detail !== undefined) console.log("       ", JSON.stringify(detail).slice(0, 300)); } };
+const kv = () => { const m = new Map(); let writes = 0; return { m, get writes() { return writes; }, async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { writes++; m.set(k, v); } }; };
+const env = { PHYS: kv(), RP_ID: "onehundred8.com", ORIGIN: "https://swamp.onehundred8.com", OWNER_SETUP: "setup-123", SIGNING_KEY: "sign-key-abc", WATCH_KEY: "watch-xyz" };
+const call = async (method, path, body, headers = {}) => {
+  const r = await handle(new Request("https://swamp-store.example.workers.dev" + path, { method, headers: { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  return { status: r.status, body: await r.json().catch(() => null) };
+};
+const b64u = buf => Buffer.from(buf).toString("base64url");
+
+// A simulated passkey: one P-256 key, behaves like a platform authenticator (user present + verified)
+function makePasskey(origin = env.ORIGIN, rpID = env.RP_ID) {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  const credId = wc.getRandomValues(new Uint8Array(16));
+  const rpHash = createHash("sha256").update(rpID).digest();
+  let counter = 0;
+  const clientData = (type, challenge) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+  return {
+    id: b64u(credId),
+    register(options) {
+      const cose = new Map([[1, 2], [3, -7], [-1, 1], [-2, new Uint8Array(Buffer.from(jwk.x, "base64url"))], [-3, new Uint8Array(Buffer.from(jwk.y, "base64url"))]]);
+      const coseBytes = encodeCBOR(cose);
+      const authData = Buffer.concat([rpHash, Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), Buffer.from([0, credId.length]), Buffer.from(credId), Buffer.from(coseBytes)]);
+      const att = encodeCBOR(new Map([["fmt", "none"], ["attStmt", new Map()], ["authData", new Uint8Array(authData)]]));
+      const cd = clientData("webauthn.create", options.challenge);
+      return { id: b64u(credId), rawId: b64u(credId), type: "public-key", clientExtensionResults: {}, response: { clientDataJSON: b64u(cd), attestationObject: b64u(att), transports: ["internal", "hybrid"] } };
+    },
+    login(options) {
+      const authData = Buffer.concat([rpHash, Buffer.from([0x05]), Buffer.from([0, 0, 0, counter])]);   // synced passkeys report counter 0
+      const cd = clientData("webauthn.get", options.challenge);
+      const sig = nodeSign("sha256", Buffer.concat([authData, createHash("sha256").update(cd).digest()]), privateKey);
+      return { id: b64u(credId), rawId: b64u(credId), type: "public-key", clientExtensionResults: {}, response: { clientDataJSON: b64u(cd), authenticatorData: b64u(authData), signature: b64u(sig), userHandle: b64u(Buffer.from("swamp-owner")) } };
+    }
+  };
+}
+const auth = token => ({ Authorization: "Bearer " + token });
+
+// Registration needs the setup code
+let r = await call("POST", "/auth/options", { purpose: "register" });
+check(r.status === 403, "registering without the setup code is refused");
+r = await call("POST", "/auth/options", { purpose: "register", setup: "wrong" });
+check(r.status === 403, "…and with a wrong setup code");
+r = await call("POST", "/auth/options", { purpose: "login" });
+check(r.status === 404, "sign-in before any passkey exists: 404");
+const pk = makePasskey();
+r = await call("POST", "/auth/options", { purpose: "register", setup: "setup-123" });
+check(r.status === 200 && r.body.options.rp.id === "onehundred8.com" && r.body.options.authenticatorSelection.residentKey === "required", "setup code: registration options for onehundred8.com, discoverable passkey", r.body && r.body.options && r.body.options.rp);
+const regOpts = r.body;
+r = await call("POST", "/auth/register", { challenge: regOpts.challenge, response: pk.register(regOpts.options) });
+check(r.status === 403, "finishing registration without the setup code is refused");
+r = await call("POST", "/auth/register", { challenge: regOpts.challenge, setup: "setup-123", response: pk.register(regOpts.options) });
+check(r.status === 200 && /^s\./.test(r.body.token), "passkey registered → signed in", r.body);
+let token = r.body.token;
+const saved = JSON.parse(env.PHYS.m.get("owner:creds"));
+check(saved.length === 1 && saved[0].id === pk.id && !JSON.stringify(saved).includes("setup-123"), "the passkey's public key is saved (no secrets)");
+
+// A passkey made for another site, or a replayed / tampered challenge, is refused
+const evil = makePasskey("https://evil.example");
+r = await call("POST", "/auth/options", { purpose: "register", setup: "setup-123" });
+r = await call("POST", "/auth/register", { challenge: r.body.challenge, setup: "setup-123", response: evil.register(r.body.options) });
+check(r.status === 400, "a passkey response from another website is refused");
+r = await call("POST", "/auth/options", { purpose: "login" });
+const loginOpts = r.body;
+check(r.status === 200 && loginOpts.options.allowCredentials.length === 1 && loginOpts.options.rpId === "onehundred8.com", "sign-in options list the saved passkey");
+r = await call("POST", "/auth/login", { challenge: loginOpts.challenge, response: pk.login(loginOpts.options) });
+check(r.status === 200 && /^s\./.test(r.body.token), "sign in with the passkey");
+r = await call("POST", "/auth/login", { challenge: regOpts.challenge, response: pk.login(regOpts.options) });
+check(r.status === 403, "a registration challenge can't be used to sign in");
+const forged = loginOpts.challenge.replace(/\.[^.]+$/, ".AAAA");
+r = await call("POST", "/auth/login", { challenge: forged, response: pk.login({ challenge: b64u(Buffer.from(forged)) }) });
+check(r.status === 403, "a forged challenge is refused");
+const other = makePasskey();
+r = await call("POST", "/auth/options", { purpose: "login" });
+r = await call("POST", "/auth/login", { challenge: r.body.challenge, response: other.login(r.body.options) });
+check(r.status === 403, "an unknown passkey can't sign in");
+// Wrong signature: same passkey id, different key
+r = await call("POST", "/auth/options", { purpose: "login" });
+const bad = other.login(r.body.options); bad.id = bad.rawId = pk.id;
+r = await call("POST", "/auth/login", { challenge: r.body.challenge, response: bad });
+check(r.status === 403, "a bad signature is refused");
+// Expired challenge
+const realNow = Date.now; Date.now = () => realNow() + 301000;
+r = await call("POST", "/auth/login", { challenge: loginOpts.challenge, response: pk.login(loginOpts.options) });
+check(r.status === 403, "a challenge older than 5 minutes is refused");
+Date.now = realNow;
+
+// Sessions
+r = await call("GET", "/auth/me", undefined, auth(token));
+check(r.status === 200 && r.body.passkeys === 1 && r.body.backup === false, "signed in: /auth/me");
+r = await call("GET", "/goals");
+check(r.status === 401, "goals without signing in: 401");
+r = await call("GET", "/goals", undefined, auth(token.replace(/.$/, c => c === "A" ? "B" : "A")));
+check(r.status === 401, "a tampered session token: 401");
+Date.now = () => realNow() + 31 * 86400000;
+r = await call("GET", "/goals", undefined, auth(token));
+check(r.status === 401, "sessions expire after 30 days");
+Date.now = realNow;
+r = await call("GET", "/goals", undefined, auth(token));
+check(r.status === 200 && Array.isArray(r.body.goals) && !r.body.goals.length, "signed in: empty goals to start");
+
+// Goals
+const goals = [{ id: "arcana", name: "Arcana foils", alerts: true, cards: [{ num: 118, finish: "any", target: 4 }, { num: 119, finish: "Serialized", target: null }, { num: 120, finish: "Ice" }], missing: [118, 120, 5] },
+  { id: "quiet", name: "Quiet goal", alerts: false, cards: [{ num: 1, finish: "any" }], missing: [1] }];
+r = await call("PUT", "/goals", { goals }, auth(token));
+check(r.status === 200 && r.body.updated, "save goals");
+r = await call("GET", "/goals", undefined, auth(token));
+check(r.body.goals.length === 2 && JSON.stringify(r.body.goals[0].missing) === "[118,120]" && r.body.goals[0].cards[2].target === null, "goals come back cleaned (missing only lists goal cards)", r.body.goals[0]);
+const w = env.PHYS.writes;
+r = await call("PUT", "/goals", { goals }, auth(token));
+check(env.PHYS.writes === w, "saving the same goals again doesn't use a storage write");
+r = await call("PUT", "/goals", { goals: [{ id: "x", name: "Bad", cards: [{ num: 5, finish: "Gold" }] }] }, auth(token));
+check(r.status === 400, "bad finish refused");
+for (const [bad, why] of [[[{ id: "Ab", name: "x", cards: [] }], "id with capitals"], [[{ id: "a", name: "", cards: [] }], "empty name"], [[{ id: "a", name: "x", cards: [{ num: 121, finish: "any" }] }], "card 121"], [[{ id: "a", name: "x", cards: [{ num: 5, finish: "any" }, { num: 5, finish: "any" }] }], "same card twice"], [[{ id: "a", name: "x", cards: [{ num: 5, finish: "any", target: -1 }] }], "negative target"], [[{ id: "a", name: "x", cards: [] }, { id: "a", name: "y", cards: [] }], "same id twice"]])
+  check(cleanGoals(bad) === null, `goals refused: ${why}`);
+check(cleanGoals(Array.from({ length: 31 }, (_, i) => ({ id: "g" + i, name: "g", cards: [] }))) === null, "goals refused: more than 30");
+
+// Swamp Watch's list
+r = await call("GET", "/watch");
+check(r.status === 403, "/watch without the key is refused");
+r = await call("GET", "/watch", undefined, { "X-Watch-Key": "watch-xyz" });
+check(r.status === 200 && JSON.stringify(r.body.cards) === JSON.stringify([{ num: 118, finish: "any", target: 4, goal: "Arcana foils" }, { num: 120, finish: "Ice", target: null, goal: "Arcana foils" }]), "/watch lists missing cards of goals with alerts on (with finish and target)", r.body.cards);
+
+// Backup key
+r = await call("POST", "/auth/backup");
+check(r.status === 401, "backup key needs signing in");
+r = await call("POST", "/auth/backup", {}, auth(token));
+const key = r.body.key;
+check(r.status === 200 && key.length >= 30 && !env.PHYS.m.get("owner:backup").includes(key), "backup key made; only its hash is stored");
+r = await call("POST", "/auth/key", { key: "nope" });
+check(r.status === 403, "wrong backup key refused");
+r = await call("POST", "/auth/key", { key });
+check(r.status === 200 && /^s\./.test(r.body.token), "sign in with the backup key");
+r = await call("POST", "/auth/backup", {}, auth(token));
+const r2 = await call("POST", "/auth/key", { key });
+check(r2.status === 403, "making a new backup key retires the old one");
+
+// Signed in, a second passkey can be added without the setup code (e.g. a new phone)
+const pk2 = makePasskey();
+r = await call("POST", "/auth/options", { purpose: "register" }, auth(token));
+r = await call("POST", "/auth/register", { challenge: r.body.challenge, response: pk2.register(r.body.options) }, auth(token));
+check(r.status === 200 && JSON.parse(env.PHYS.m.get("owner:creds")).length === 2, "signed in: add another passkey without the setup code");
+
+// Not set up yet: everything says so
+const env2 = { ...env, SIGNING_KEY: "" };
+const r3 = await handle(new Request("https://x.dev/auth/options", { method: "POST", body: "{}" }), env2);
+check(r3.status === 503, "before the secrets are added: 503 not set up");
+// The public physical-card API still works alongside
+r = await call("GET", "/p/jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY");
+check(r.status === 404 && r.body.error === "none", "physical-card API unchanged");
+
+console.log(fails ? `${fails} FAILED` : "all passed");
+process.exit(fails ? 1 : 0);
