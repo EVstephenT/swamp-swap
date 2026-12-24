@@ -70,13 +70,15 @@ function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["
 // store: the physical-card store address the page uses ("" = this browser only, the default here).
 // qr: load the real qrcode.js into the page first (in the browser it's loaded on demand from the site).
 // touch: act like a phone (touch screen, share sheet); shared links are collected in window.__shared.
-function open(url, { fetch, storage, store = "", qr = false, touch = false } = {}) {
+// passkey: a fakePasskey() to act as the browser's passkey support.
+function open(url, { fetch, storage, store = "", qr = false, touch = false, passkey = null } = {}) {
   const errs = [];
   let clip = "";
   const dom = new JSDOM(html, {
     runScripts: "dangerously", url,
     beforeParse(w) {
       w.fetch = fetch; w.CSS = { escape: s => s }; w.SWAMP_STORE = store;
+      if (passkey) { w.PublicKeyCredential = function PublicKeyCredential() {}; Object.defineProperty(w.navigator, "credentials", { value: passkey.credentials, configurable: true }); }
       if (touch) { w.matchMedia = q => ({ matches: /pointer: coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {} }); w.__shared = []; w.navigator.share = async d => { w.__shared.push(d); }; }
       if (qr) w.eval(require("fs").readFileSync(require("path").join(__dirname, "..", "qrcode.js"), "utf8") + ";window.qrcode = qrcode;");
       w.navigator.clipboard = { writeText: async t => { clip = t; } };
@@ -103,15 +105,16 @@ function done(name) { console.log(fails ? `${name}: ${fails} FAILED` : `${name}:
 
 // The real physical-card store (store/src/index.js) running in memory, at address `url`. Wrap a fake fetch with it.
 // down: true makes it unreachable (fetch throws), like being offline.
-async function fakeStore(url = "https://store.test") {
+async function fakeStore(url = "https://store.test", extra = {}) {
   const { handle } = await import("../store/src/index.js");
+  const goalsApi = await import("../store/src/goals.js");
   const m = new Map(), calls = [];
-  const env = { PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
+  const env = { RP_ID: "x.test", ORIGIN: "https://x.test", ...extra, PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
   const st = { url, kv: m, calls, down: false,
     wrap(base) {
       const f = async (u, opts = {}) => {
         if (typeof u === "string" && u.startsWith(url)) {
-          calls.push({ url: u, method: opts.method || "GET", code: opts.headers && opts.headers["X-Edit-Code"], body: opts.body });
+          calls.push({ url: u, method: opts.method || "GET", code: opts.headers && opts.headers["X-Edit-Code"], auth: opts.headers && opts.headers.Authorization, body: opts.body });
           if (st.down) throw new TypeError("Failed to fetch");
           return handle(new Request(u, { method: opts.method || "GET", headers: opts.headers, body: opts.body }), env);
         }
@@ -119,9 +122,48 @@ async function fakeStore(url = "https://store.test") {
       };
       f.calls = base.calls; return f;
     },
-    marks(addr) { const v = m.get("p:" + addr); return v ? JSON.parse(v).marks : null; }
+    marks(addr) { const v = m.get("p:" + addr); return v ? JSON.parse(v).marks : null; },
+    goals() { const v = m.get("owner:goals"); return v ? JSON.parse(v).goals : null; },
+    setupCode: () => goalsApi.makeSetupCode(env),    // what Telegram /setup gets (over the service binding)
+    watch: async () => ({ cards: await goalsApi.watchCards(env) }),
+    env
   };
   return st;
 }
 
-module.exports = { A, B, html, sleep, nft, parseHoldings, nftsFrom, loadFixture, fakeFetch, fakeStore, open, check, done };
+// A simulated passkey for the test browser (navigator.credentials): one P-256 key that answers create() and get()
+// like a platform authenticator. `origin` is what the browser would report.
+function fakePasskey(origin = "https://x.test") {
+  const crypto = require("node:crypto"), path = require("path");
+  const { encodeCBOR } = require(path.join(__dirname, "..", "store", "node_modules", "@levischuck", "tiny-cbor"));
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" }), credId = crypto.randomBytes(16);
+  const ab = buf => { const b = Buffer.from(buf); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const b64u = buf => Buffer.from(buf).toString("base64url");
+  const pk = { saved: false, calls: [] };
+  const cd = (type, challenge) => Buffer.from(JSON.stringify({ type, challenge: b64u(challenge), origin, crossOrigin: false }));
+  pk.credentials = {
+    async create({ publicKey: o }) {
+      pk.calls.push("create");
+      const rpHash = crypto.createHash("sha256").update(o.rp.id).digest();
+      const cose = encodeCBOR(new Map([[1, 2], [3, -7], [-1, 1], [-2, new Uint8Array(Buffer.from(jwk.x, "base64url"))], [-3, new Uint8Array(Buffer.from(jwk.y, "base64url"))]]));
+      const authData = Buffer.concat([rpHash, Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), Buffer.from([0, 16]), credId, Buffer.from(cose)]);
+      const att = encodeCBOR(new Map([["fmt", "none"], ["attStmt", new Map()], ["authData", new Uint8Array(authData)]]));
+      pk.saved = true; pk.rpId = o.rp.id;
+      return { id: b64u(credId), rawId: ab(credId), type: "public-key", getClientExtensionResults: () => ({}), response: { clientDataJSON: ab(cd("webauthn.create", o.challenge)), attestationObject: ab(att), getTransports: () => ["internal", "hybrid"] } };
+    },
+    async get({ publicKey: o }) {
+      pk.calls.push("get");
+      if (!pk.saved || pk.cancel) { const e = new Error("cancelled"); e.name = "NotAllowedError"; throw e; }
+      const rpHash = crypto.createHash("sha256").update(o.rpId).digest();
+      const authData = Buffer.concat([rpHash, Buffer.from([0x05]), Buffer.alloc(4)]);
+      const c = cd("webauthn.get", o.challenge);
+      const sig = crypto.sign("sha256", Buffer.concat([authData, crypto.createHash("sha256").update(c).digest()]), privateKey);
+      return { id: b64u(credId), rawId: ab(credId), type: "public-key", getClientExtensionResults: () => ({}), response: { clientDataJSON: ab(c), authenticatorData: ab(authData), signature: ab(sig), userHandle: ab(Buffer.from("swamp-owner")) } };
+    }
+  };
+  return pk;
+}
+
+
+module.exports = { A, B, html, sleep, nft, parseHoldings, nftsFrom, loadFixture, fakeFetch, fakeStore, fakePasskey, open, check, done };

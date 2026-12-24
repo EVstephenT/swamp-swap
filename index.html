@@ -133,7 +133,7 @@ form.bench { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; alig
 .tabs button[aria-selected="true"] { color: var(--fg); border-color: var(--mutant); }
 .tabs button { white-space: nowrap; }
 .tabs .ts { display: none; }
-@media (max-width: 480px) { #ctabs { gap: 2px; } #ctabs button { padding: 10px 8px; font-size: 13px; } #ctabs .tl { display: none; } #ctabs .ts { display: inline; } }
+@media (max-width: 480px) { #ctabs { gap: 1px; } #ctabs button { padding: 10px 6px; font-size: 12.5px; } #ctabs .tl { display: none; } #ctabs .ts { display: inline; } }
 .tray-prices { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .tray-offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; min-width: 0; padding-left: 18px; border-left: 1px solid var(--line); }
 .tray-offer .onote { grid-column: 1; grid-row: 1; }
@@ -336,6 +336,46 @@ body:not(.mode-c) #collection { display: none !important; }
 .cctl { display: grid; gap: 8px; }
 .cctl .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip .rar { font-size: inherit; }
+/* Goals */
+.gsign { display: grid; gap: 10px; justify-items: start; }
+.gsign p { margin: 0; color: var(--muted); }
+.gside { display: grid; gap: 8px; justify-items: start; }
+.gside .row, .geditor .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gside input, .geditor input#gName, .geditor select { font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); }
+.gtop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.gacct { font-size: 13px; color: var(--muted); }
+.ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.gcard { text-align: left; display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
+.gcard:hover, .gcard:focus-visible { border-color: var(--you); }
+.gname { font-weight: 700; font-size: 16px; }
+.gprog { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.gprog .bar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+.gprog .bar i { display: block; height: 100%; background: var(--holo); }
+.gprog .num, .gcost b { font-family: var(--mono); }
+.gcost { font-size: 14px; } .gcost .usd, .gnext { color: var(--muted); font-size: 12.5px; }
+.gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0 8px; }
+.gbar .fxnote { font-size: 12px; color: var(--muted); flex: 1 1 260px; }
+.gedit { font-size: 13px; }
+.crow.ghave { opacity: .55; }
+.gfin { font-size: 11px; border-radius: 4px; padding: 0 5px; border: 1px solid var(--line); }
+.gfin.f-any { border-color: transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--holo) border-box; }
+.gfin.f-Serialized { border-color: #d6b25e; color: #e8c97a; } .gfin.f-Ice { border-color: #9fd8ff; color: #c8ecff; }
+.gok { color: var(--you); font-size: 12px; }
+.gtarget { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.gtarget input { width: 72px; font: inherit; font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); }
+.gunder { font-size: 12px; color: #f5d76e; font-weight: 600; }
+.geditor { display: grid; gap: 10px; }
+.gnamel { display: grid; gap: 4px; font-size: 13px; color: var(--muted); max-width: 360px; }
+.gtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; padding: 2px; }
+.gtile { position: relative; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; opacity: .45; }
+.gtile.on { opacity: 1; border-color: var(--you); }
+.gtile img { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 6px; display: block; background: var(--panel-2); }
+.gtile span { position: absolute; left: 3px; top: 3px; font-size: 10px; font-family: var(--mono); background: rgba(0,0,0,.65); color: #fff; border-radius: 4px; padding: 0 3px; }
+.glh { margin: 4px 0 0; }
+.glines { display: grid; gap: 4px; max-height: 320px; overflow: auto; }
+.gline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 13px; }
+.gline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) { .gline select { font-size: 13px; padding: 5px 6px; max-width: 118px; } .gtiles { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); } }
 .trfilters { display: grid; gap: 8px; }
 .trfilters .filters { align-items: center; }
 .flbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); min-width: 56px; }
@@ -505,6 +545,7 @@ body:not(.mode-c) #collection { display: none !important; }
       <button role="tab" id="ctab-runs" aria-selected="false" aria-controls="runs">Collections</button>
       <button role="tab" id="ctab-cbinder" aria-selected="false" aria-controls="cbinder">Binder</button>
       <button role="tab" id="ctab-dupes" aria-selected="false" aria-controls="dupes"><span class="tl">Duplicates</span><span class="ts">Dupes</span></button>
+      <button role="tab" id="ctab-goals" aria-selected="false" aria-controls="goals" hidden><span class="tl">Goals 🔒</span><span class="ts">Goals</span></button>
     </div>
     <div class="copts">
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
@@ -517,6 +558,7 @@ body:not(.mode-c) #collection { display: none !important; }
     <section id="runs" role="tabpanel" aria-labelledby="ctab-runs" class="wrap" style="gap:12px" hidden></section>
     <section id="cbinder" role="tabpanel" aria-labelledby="ctab-cbinder" class="wrap" style="gap:18px" hidden></section>
     <section id="dupes" role="tabpanel" aria-labelledby="ctab-dupes" class="wrap" style="gap:12px" hidden></section>
+    <section id="goals" role="tabpanel" aria-labelledby="ctab-goals" class="wrap" style="gap:12px" hidden></section>
   </section>
 
   <div class="tray" id="tray" hidden>
@@ -1783,9 +1825,274 @@ async function copyDupes() {
   const text = `Mudwater duplicates (${state.dtrack === "any" ? "any finish" : TRACKS[state.dtrack]}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""}): ${copies} copies of ${list.length} cards\n\n${list.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(sum, ", ")}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
   await copyText(text, "#copyDupes", "List copied");
 }
-function renderCollection() { renderCollectionNote(); renderCSummary(); renderCost(); renderRuns(); renderCBinder(); renderDupes(); }
+// ---------- Goals: private mini collections (Stephen, Dec 24, 2026) ----------
+// Only on Stephen's wallet. Signed in with a passkey (Face ID / Touch ID) against Swamp Store; goals are saved there,
+// never in the page or the link. Each goal is a list of cards, each wanting a foil finish: "any" (Foil, Serialized or
+// Cracked Ice), "Serialized" (numbered, not 1/1) or "Ice" (Cracked Ice 1/1), with an optional target price. Goals with
+// Telegram alerts on feed Swamp Watch (which pings on every listing of the right finish, 🎯 at or under target).
+const GOALS_WALLET = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
+const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1" };
+Object.assign(state, { g: { token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), setup: false, backup: false, newKey: "" } });
+const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
+
+// base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
+const gB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const gUnB64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer;
+function gCreateOpts(o) {
+  return { ...o, challenge: gUnB64u(o.challenge), user: { ...o.user, id: gUnB64u(o.user.id) }, excludeCredentials: (o.excludeCredentials || []).map(c => ({ ...c, id: gUnB64u(c.id) })) };
+}
+function gGetOpts(o) { return { ...o, challenge: gUnB64u(o.challenge), allowCredentials: (o.allowCredentials || []).map(c => ({ ...c, id: gUnB64u(c.id) })) }; }
+function gCredJSON(c) {
+  const r = c.response, out = { id: c.id, rawId: gB64u(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {}, response: { clientDataJSON: gB64u(r.clientDataJSON) } };
+  if (r.attestationObject) { out.response.attestationObject = gB64u(r.attestationObject); out.response.transports = r.getTransports ? r.getTransports() : []; }
+  if (r.authenticatorData) { out.response.authenticatorData = gB64u(r.authenticatorData); out.response.signature = gB64u(r.signature); if (r.userHandle) out.response.userHandle = gB64u(r.userHandle); }
+  return out;
+}
+async function gApi(path, method = "GET", body) {
+  const r = await fetch(STORE + path, { method, headers: Object.assign({ "Content-Type": "application/json" }, state.g.token ? { Authorization: "Bearer " + state.g.token } : {}), body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { gSignedOut(); }
+  return { ok: r.ok, status: r.status, j };
+}
+function gSignedOut(msg = "") { state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
+function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
+const passkeysOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
+const gErr = e => e && e.name === "NotAllowedError" ? "Cancelled, or that passkey isn't saved on this device." : "Something went wrong. Try again.";
+async function gSignIn() {
+  state.g.err = ""; renderGoals();
+  try {
+    const o = await gApi("/auth/options", "POST", { purpose: "login" });
+    if (o.status === 404) { state.g.setup = true; state.g.err = "No passkey set up yet. Set one up below."; return renderGoals(); }
+    if (!o.ok) throw new Error();
+    const cred = await navigator.credentials.get({ publicKey: gGetOpts(o.j.options) });
+    const r = await gApi("/auth/login", "POST", { challenge: o.j.challenge, response: gCredJSON(cred) });
+    if (!r.ok) { state.g.err = "That passkey wasn't accepted."; return renderGoals(); }
+    gSignedIn(r.j.token);
+  } catch (e) { state.g.err = gErr(e); renderGoals(); }
+}
+async function gSetupPasskey(setup) {
+  state.g.err = ""; renderGoals();
+  try {
+    const o = await gApi("/auth/options", "POST", { purpose: "register", setup });
+    if (o.status === 403) { state.g.err = "That setup code isn't right or has expired. Send /setup to the bot for a new one."; return renderGoals(); }
+    if (!o.ok) throw new Error();
+    const cred = await navigator.credentials.create({ publicKey: gCreateOpts(o.j.options) });
+    const r = await gApi("/auth/register", "POST", { challenge: o.j.challenge, setup, response: gCredJSON(cred) });
+    if (!r.ok) { state.g.err = "That passkey couldn't be saved."; return renderGoals(); }
+    gSignedIn(r.j.token);
+  } catch (e) { state.g.err = gErr(e); renderGoals(); }
+}
+async function gUseKey(key) {
+  const r = await gApi("/auth/key", "POST", { key: key.trim() });
+  if (!r.ok) { state.g.err = "That backup key isn't right."; return renderGoals(); }
+  gSignedIn(r.j.token);
+}
+async function gLoad() {
+  renderGoals();
+  const r = await gApi("/goals");
+  if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your goals. Try again in a moment."; } return renderGoals(); }
+  state.g.list = r.j.goals || []; state.g.status = "in";
+  renderGoals();
+  gSyncMissing();
+}
+
+// What a goal card needs, whether it's collected, and what it costs
+function gHave(c) {
+  const f = (state.C && state.C.cards.get(c.num)) || {};
+  if (c.finish === "Ice") return (f[ICE] || 0) > 0;
+  if (c.finish === "Serialized") return (f.Serialized || 0) > 0;
+  return trackCount(c.num, "foil") > 0;   // any foil: follows Count (physical foils count with Both)
+}
+function gHaveForAlerts(c) {   // for Swamp Watch: owning it digitally or physically means no alerts, whatever Count says
+  const f = (state.C && state.C.cards.get(c.num)) || {};
+  if (c.finish === "Ice") return (f[ICE] || 0) > 0;
+  if (c.finish === "Serialized") return (f.Serialized || 0) > 0;
+  return Object.entries(f).some(([k, n]) => isPremium(k) && n > 0) || physOf(c.num).f > 0;
+}
+function gPrice(c) {   // { v (SOL | null = no listing | undefined = unknown), key }
+  if (c.finish === "any") { const fl = floorFor(c.num, "foil"); return { v: fl.v, key: fl.finish ? c.num + "|" + fl.finish : null }; }
+  const key = c.num + "|" + (c.finish === "Ice" ? ICE : "Serialized");
+  return { v: prices.has(key) ? prices.get(key) : undefined, key };
+}
+function gStats(g) {
+  const rows = g.cards.map(c => Object.assign({}, c, { have: gHave(c) }, gPrice(c)));
+  const miss = rows.filter(x => !x.have), cost = miss.reduce((t, x) => t + (x.v || 0), 0), unl = miss.filter(x => x.v == null).length;
+  const next = miss.filter(x => x.v != null).sort((a, b) => a.v - b.v)[0] || null;
+  return { rows, have: rows.length - miss.length, miss, cost, unl, next };
+}
+// Keep Swamp Watch's list of missing cards up to date whenever the goals are seen with the wallet loaded
+function gMissing(g) { return g.cards.filter(c => !gHaveForAlerts(c)).map(c => c.num); }
+function gSyncMissing() {
+  if (!state.g.list || !isGoalsOwner()) return;
+  let changed = false;
+  for (const g of state.g.list) { const m = gMissing(g); if (JSON.stringify(m) !== JSON.stringify(g.missing || [])) { g.missing = m; changed = true; } }
+  if (changed) gSave();
+}
+let gSaveTimer = null;
+function gSave(now) {
+  clearTimeout(gSaveTimer);
+  const go = async () => { const r = await gApi("/goals", "PUT", { goals: state.g.list }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
+  if (now) return go(); gSaveTimer = setTimeout(go, 600);
+}
+const gNewId = () => Math.random().toString(36).slice(2, 10);
+
+function renderGoals() {
+  const box = $("#goals"), tab = $("#ctab-goals"); if (!box || !tab) return;
+  tab.hidden = !isGoalsOwner();
+  if (!isGoalsOwner()) { box.innerHTML = ""; if (!box.hidden) showCTab("cost"); return; }
+  const G = state.g;
+  if (G.token && G.status === "idle") { G.status = "loading"; gLoad(); return; }
+  if (G.status === "out" || !G.token) {
+    box.innerHTML = `<article class="set gsign">
+      <h4>🔒 Your goals are private</h4>
+      <p>Sign in to see and build your mini collections. Nothing here shows to anyone else who opens your wallet.</p>
+      ${passkeysOk() ? `<button type="button" class="btn" id="gSignIn">Sign in with Face ID / Touch ID</button>` : `<p class="pnote">This browser can't use passkeys. Use your backup key below.</p>`}
+      ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}
+      <div class="gside">
+        ${passkeysOk() ? (G.setup ? `<div class="row"><input id="gSetupIn" placeholder="Setup code" autocomplete="off" spellcheck="false" aria-label="Setup code"><button type="button" class="btn small" id="gSetupGo">Set up passkey</button></div><p class="pnote">First time only: send <b>/setup</b> to your Swamp Watch bot on Telegram for a one-time code (good for 10 minutes). After that, it's just your face or fingerprint, and your iPhone gets the passkey through iCloud Keychain.</p>` : `<button type="button" class="linkish" id="gSetupShow">First time? Set up a passkey</button>`) : ""}
+        ${G.backup ? `<div class="row"><input id="gKeyIn" placeholder="Backup key" autocomplete="off" spellcheck="false" aria-label="Backup key"><button type="button" class="btn small" id="gKeyGo">Sign in</button></div>` : `<button type="button" class="linkish" id="gKeyShow">Use a backup key</button>`}
+      </div></article>`;
+    return;
+  }
+  if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your goals…</p>`; return; }
+  if (G.edit) return renderGoalEditor(box);
+  const top = `<div class="gtop"><button type="button" class="btn" id="gNew">+ New goal</button>
+    <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
+    ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
+    ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
+  const open = G.open && G.list.find(g => g.id === G.open);
+  if (open) { box.innerHTML = top + goalDetail(open); renderGoalPick(); return; }
+  const cards = G.list.map(g => {
+    const st = gStats(g), n = g.cards.length;
+    return `<button type="button" class="gcard" data-gopen="${g.id}">
+      <span class="gname">${esc(g.name)}${g.alerts ? ` <span class="galert" title="Telegram alerts on">🔔</span>` : ""}</span>
+      <span class="gprog"><span class="bar"><i style="width:${n ? st.have / n * 100 : 0}%"></i></span><span class="num">${st.have}/${n}</span></span>
+      <span class="gcost">${st.miss.length ? `<b>${sol(st.cost)}</b>${state.usd ? ` <span class="usd">≈ ${usd(st.cost)}</span>` : ""} to finish${st.unl ? ` · ${st.unl} no listing` : ""}` : `<b>Complete ✓</b>`}</span>
+      ${st.next ? `<span class="gnext">Next: #${st.next.num} ${esc(CARD[st.next.num].name)} · ${sol(st.next.v)}</span>` : ""}
+    </button>`;
+  }).join("");
+  box.innerHTML = top + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No goals yet. Tap <b>+ New goal</b> to build your first mini collection.</p>`);
+}
+function goalDetail(g) {
+  const st = gStats(g), by = state.g.sort;
+  const order = st.rows.slice().sort((a, b) => (a.have - b.have) || (by === "num" ? a.num - b.num : by === "rarity" ? byRarity(a, b) : (a.v == null) - (b.v == null) || (by === "desc" ? (b.v || 0) - (a.v || 0) : (a.v || 0) - (b.v || 0)) || a.num - b.num));
+  const rows = order.map(x => {
+    const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
+    return `<div class="crow pick${x.have ? " ghave" : ""}">${!x.have && x.v != null ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(x.num) ? " checked" : ""} aria-label="Select #${x.num} ${esc(c.name)}">` : `<span></span>`}
+      <img class="thumb" src="${esc(artFor(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
+      <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
+        <span class="sub"><span class="gfin f-${x.finish}">${GFIN[x.finish]}</span><span class="rar ${c.rarity}">${c.rarity}</span>
+          ${x.have ? `<span class="gok">✓ Collected</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
+      <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}</span></div>`;
+  }).join("");
+  return `<article class="set clist">
+    <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Goals</button> ${esc(g.name)} <span class="rng">${st.have}/${g.cards.length} collected</span></h4>
+      <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span></div></div>
+    <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
+      <span class="fxnote">${g.alerts ? "Swamp Watch pings you on every listing of a missing card's finish, 🎯 when it's at or under your target." : "Off: no Telegram messages for this goal."}</span>
+      <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
+    ${rows}
+    <div class="ctotal"><span>To finish (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>
+    <div class="cpickbar" id="gPickBar" role="status" aria-live="polite" hidden></div>
+    <p class="pnote">Any foil = Foil, Serialized or Cracked Ice. ${state.src === "both" ? "Physical foils count (Count: Both)." : "Physical foils count when Count is on Both."} Prices are OpenSea floors.</p>
+  </article>`;
+}
+function renderGoalPick() {
+  const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
+  const st = gStats(g), pk = st.miss.filter(x => state.g.picks.has(x.num) && x.v != null), s = pk.reduce((t, x) => t + x.v, 0);
+  bar.hidden = !pk.length;
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum"><b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
+}
+// Building / editing a goal
+function renderGoalEditor(box) {
+  const E = state.g.edit, chosen = new Map(E.cards.map(c => [c.num, c]));
+  const chip = (attr, v, label, on) => `<button type="button" class="chip" data-${attr}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
+  const vis = DATA.cards.filter(c => (E.tribe === "all" || c.tribe === E.tribe) && (E.rar === "all" || c.rarity === E.rar));
+  const tiles = vis.map(c => `<button type="button" class="gtile${chosen.has(c.number) ? " on" : ""}" data-gtoggle="${c.number}" aria-pressed="${chosen.has(c.number)}" title="#${c.number} ${esc(c.name)}"><img src="${esc(artFor(c.number, "Foil", 256))}" alt="" loading="lazy"><span>#${c.number}</span></button>`).join("");
+  const list = E.cards.slice().sort((a, b) => a.num - b.num).map(c => `<div class="gline"><span>#${c.num} ${esc(CARD[c.num].name)}</span>
+    <select data-gfin="${c.num}" aria-label="Finish for #${c.num}">${Object.entries(GFIN).map(([k, l]) => `<option value="${k}"${c.finish === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <button type="button" class="linkish" data-gtoggle="${c.num}" aria-label="Remove #${c.num}">✕</button></div>`).join("");
+  box.innerHTML = `<article class="set geditor">
+    <h4>${E.id ? "Edit goal" : "New goal"}</h4>
+    <label class="gnamel">Name <input id="gName" maxlength="60" value="${esc(E.name)}" placeholder="e.g. Arcana foils"></label>
+    <div class="row"><span class="flbl">Add a group</span>
+      <select id="gSet" aria-label="Official set"><option value="">A set…</option>${DATA.sets.map((s, i) => `<option value="${i}">${esc(s.set)} (${s.cards.length})</option>`).join("")}</select>
+      ${Object.keys(DATA.tribes).map(t => `<button type="button" class="chip" data-gaddtribe="${esc(t)}">+ ${esc(t)}</button>`).join("")}
+      ${Object.keys(RARITY_RANK).slice().reverse().map(r => `<button type="button" class="chip" data-gaddrar="${r}">+ <span class="rar ${r}">${r}</span></button>`).join("")}</div>
+    <div class="row"><span class="flbl">Show</span>${chip("getribe", "all", "All tribes", E.tribe === "all")}${Object.keys(DATA.tribes).map(t => chip("getribe", t, esc(t), E.tribe === t)).join("")}</div>
+    <div class="row"><span class="flbl"></span>${chip("gerar", "all", "All rarities", E.rar === "all")}${Object.keys(RARITY_RANK).slice().reverse().map(r => chip("gerar", r, `<span class="rar ${r}">${r}</span>`, E.rar === r)).join("")}</div>
+    <p class="pnote">Tap cards to add or remove them. ${E.cards.length} in this goal.</p>
+    <div class="gtiles">${tiles}</div>
+    ${E.cards.length ? `<h4 class="glh">Finish for each card</h4><div class="glines">${list}</div>` : ""}
+    ${state.g.err ? `<p class="psync err" role="alert">${esc(state.g.err)}</p>` : ""}
+    <div class="row"><button type="button" class="btn" id="gSaveGoal">Save goal</button><button type="button" class="btn small" id="gCancel">Cancel</button></div>
+  </article>`;
+}
+function gAddCards(nums) { const have = new Set(state.g.edit.cards.map(c => c.num)); for (const n of nums) if (!have.has(n)) state.g.edit.cards.push({ num: n, finish: "any", target: null }); }
+
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals")) return;
+  const G = state.g, at = sel => t.closest(sel);
+  if (at("#gSignIn")) return gSignIn();
+  if (at("#gSetupShow")) { G.setup = true; renderGoals(); const i = $("#gSetupIn"); if (i) i.focus(); return; }
+  if (at("#gSetupGo")) return gSetupPasskey($("#gSetupIn").value);
+  if (at("#gKeyShow")) { G.backup = true; renderGoals(); const i = $("#gKeyIn"); if (i) i.focus(); return; }
+  if (at("#gKeyGo")) return gUseKey($("#gKeyIn").value);
+  if (at("#gOut")) { gSignedOut(); G.open = null; return renderGoals(); }
+  if (at("#gBackup")) { gApi("/auth/backup", "POST", {}).then(r => { if (r.ok) { G.newKey = r.j.key; renderGoals(); } }); return; }
+  if (at("#gCopyKey")) return copyText(G.newKey, "#gCopyKey", "Copied");
+  if (at("#gKeyDone")) { G.newKey = ""; return renderGoals(); }
+  if (at("#gNew")) { G.edit = { id: null, name: "", cards: [], tribe: "all", rar: "all" }; G.err = ""; return renderGoals(); }
+  const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.picks = new Set(); return renderGoals(); }
+  if (at("#gBack")) { G.open = null; return renderGoals(); }
+  const gs = at("[data-gsort]"); if (gs) { G.sort = gs.dataset.gsort; return renderGoals(); }
+  if (at("[data-galerts]")) { const g = G.list.find(x => x.id === G.open); g.alerts = !g.alerts; g.missing = gMissing(g); gSave(); return renderGoals(); }
+  if (at("#gEdit")) { const g = G.list.find(x => x.id === G.open); G.edit = { id: g.id, name: g.name, cards: g.cards.map(c => ({ ...c })), tribe: "all", rar: "all" }; G.err = ""; return renderGoals(); }
+  if (at("#gDel")) {
+    const g = G.list.find(x => x.id === G.open);
+    if (!t.closest("#gDel").dataset.sure) { const b = t.closest("#gDel"); b.dataset.sure = "1"; b.textContent = `Delete "${g.name}"? Tap again`; return; }
+    G.list = G.list.filter(x => x.id !== G.open); G.open = null; gSave(true); return renderGoals();
+  }
+  if (at("#gPickClear")) { G.picks.clear(); document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = false; }); return renderGoalPick(); }
+  // editor
+  const tg = at("[data-gtoggle]"); if (tg && G.edit) { const n = +tg.dataset.gtoggle, i = G.edit.cards.findIndex(c => c.num === n); if (i >= 0) G.edit.cards.splice(i, 1); else gAddCards([n]); G.edit.name = $("#gName").value; return renderGoals(); }
+  const atr = at("[data-gaddtribe]"); if (atr) { G.edit.name = $("#gName").value; gAddCards(DATA.sets.filter(s => s.tribe === atr.dataset.gaddtribe).flatMap(s => s.cards)); return renderGoals(); }
+  const ar = at("[data-gaddrar]"); if (ar) { G.edit.name = $("#gName").value; gAddCards(DATA.cards.filter(c => c.rarity === ar.dataset.gaddrar).map(c => c.number)); return renderGoals(); }
+  const et = at("[data-getribe]"); if (et) { G.edit.name = $("#gName").value; G.edit.tribe = et.dataset.getribe; return renderGoals(); }
+  const er = at("[data-gerar]"); if (er) { G.edit.name = $("#gName").value; G.edit.rar = er.dataset.gerar; return renderGoals(); }
+  if (at("#gCancel")) { G.edit = null; G.err = ""; return renderGoals(); }
+  if (at("#gSaveGoal")) {
+    const E = G.edit, name = $("#gName").value.trim();
+    if (!name) { G.err = "Give the goal a name."; E.name = ""; return renderGoals(); }
+    if (!E.cards.length) { G.err = "Add at least one card."; E.name = name; return renderGoals(); }
+    const g = E.id ? G.list.find(x => x.id === E.id) : { id: gNewId(), alerts: false };
+    Object.assign(g, { name, cards: E.cards.map(c => ({ num: c.num, finish: c.finish, target: c.target == null ? null : c.target })) });
+    g.missing = gMissing(g);
+    if (!E.id) G.list.push(g);
+    G.edit = null; G.err = ""; G.open = g.id; gSave(true); return renderGoals();
+  }
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals")) return;
+  const G = state.g;
+  if (t.dataset.gpick) { if (t.checked) G.picks.add(+t.dataset.gpick); else G.picks.delete(+t.dataset.gpick); return renderGoalPick(); }
+  if (t.dataset.gtarget) {
+    const g = G.list.find(x => x.id === G.open), c = g && g.cards.find(x => x.num === +t.dataset.gtarget); if (!c) return;
+    const v = t.value === "" ? null : Number(t.value); c.target = v != null && v > 0 && v < 100000 ? Math.round(v * 10000) / 10000 : null;
+    gSave(); return renderGoals();
+  }
+  if (t.dataset.gfin && G.edit) { const c = G.edit.cards.find(x => x.num === +t.dataset.gfin); if (c) c.finish = t.value; return; }
+  if (t.id === "gSet" && t.value !== "" && G.edit) { G.edit.name = $("#gName").value; gAddCards(DATA.sets[+t.value].cards); return renderGoals(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "gSetupIn") gSetupPasskey(e.target.value);
+  if (e.target.id === "gKeyIn") gUseKey(e.target.value);
+});
+
+function renderCollection() { renderCollectionNote(); renderCSummary(); renderCost(); renderRuns(); renderCBinder(); renderDupes(); renderGoals(); }
 function showCTab(name) {
-  for (const t of ["cost", "runs", "cbinder", "dupes"]) { $("#ctab-" + t).setAttribute("aria-selected", t === name); $("#" + t).hidden = t !== name; }
+  for (const t of ["cost", "runs", "cbinder", "dupes", "goals"]) { $("#ctab-" + t).setAttribute("aria-selected", t === name); $("#" + t).hidden = t !== name; }
 }
 
 // Load one wallet for My Collection.
@@ -1836,7 +2143,7 @@ function setMode(m) {
 // ---------- Events ----------
 $("#bench").addEventListener("submit", e => { e.preventDefault(); if (state.mode === "c") showCollection(false); else compare(false); });
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { if (state.mode !== b.dataset.mode) setMode(b.dataset.mode); }));
-["cost", "runs", "cbinder", "dupes"].forEach(t => $("#ctab-" + t).addEventListener("click", () => showCTab(t)));
+["cost", "runs", "cbinder", "dupes", "goals"].forEach(t => $("#ctab-" + t).addEventListener("click", () => showCTab(t)));
 document.querySelectorAll("[data-src]").forEach(b => b.addEventListener("click", () => { state.src = b.dataset.src; renderCollection(); }));
 $("#recent").addEventListener("click", e => {
   const fill = e.target.closest("[data-fill]"), forget = e.target.closest("[data-forget]");

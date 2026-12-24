@@ -1,0 +1,140 @@
+// Goals (private mini collections): only on Stephen's wallet, passkey sign-in against the real store code in memory,
+// building a goal, finishes, target prices, the Telegram alerts list (/watch), backup key, sign out, other browsers.
+const { sleep, nftsFrom, loadFixture, fakeFetch, fakeStore, fakePasskey, open, check, done, A } = require("./lib");
+
+const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
+const [inv] = loadFixture();
+const wa = nftsFrom(inv);
+const prices = {}, items = {};
+for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n / 1000; prices[n + "|Foil"] = n / 100; prices[n + "|Serialized"] = n / 10; }
+const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status: 200, json: async () => ({ solana: { usd: 50 } }) } : base(u, o);
+const SAVE_WAIT = 900;
+
+(async () => {
+  const st = await fakeStore("https://store.test");
+  const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa, [A]: wa }, prices, items })));
+  const page = (opts = {}, addr = ME) => open(`https://x.test/swap/?c=${addr}`, { fetch, store: st.url, ...opts }).ready(1300);
+  const G = p => p.d.querySelector("#goals");
+  const click = (p, sel) => { const e = p.d.querySelector(sel); if (!e) throw new Error("missing " + sel); e.click(); };
+
+  console.log("only on Stephen's wallet");
+  const other = await page({}, A);
+  check(other.d.querySelector("#ctab-goals").hidden && !G(other).textContent.trim(), "another wallet: no Goals tab, nothing rendered");
+  check(!st.calls.some(c => /\/goals|\/auth/.test(c.url)), "…and nothing is asked of the goals service");
+
+  console.log("first visit: set up a passkey");
+  const pk = fakePasskey();
+  const p = await page({ passkey: pk });
+  const tab = p.d.querySelector("#ctab-goals");
+  check(!tab.hidden && /Goals 🔒/.test(tab.textContent), "Stephen's wallet: Goals 🔒 tab shows");
+  tab.click();
+  check(!G(p).hidden && /Your goals are private/.test(G(p).textContent) && p.d.querySelector("#gSignIn"), "signed out: private note and Sign in with Face ID / Touch ID");
+  click(p, "#gSignIn"); await sleep(200);
+  check(/No passkey set up yet/.test(G(p).textContent) && p.d.querySelector("#gSetupIn"), "sign in before setup: says so and shows the setup code box");
+  p.d.querySelector("#gSetupIn").value = "wrong"; click(p, "#gSetupGo"); await sleep(200);
+  check(/setup code isn.t right or has expired/.test(G(p).textContent) && !pk.saved, "wrong setup code: refused, no passkey made");
+  p.d.querySelector("#gSetupIn").value = await st.setupCode(); click(p, "#gSetupGo"); await sleep(400);
+  check(pk.saved && pk.rpId === "x.test", "right setup code: passkey created for this site");
+  const token = p.w.localStorage.getItem("swampswap.gtoken");
+  check(token && token.length > 20, "signed in: session kept in this browser");
+  check(/No goals yet/.test(G(p).textContent) && p.d.querySelector("#gNew"), "empty state with + New goal");
+
+  console.log("build a goal");
+  click(p, "#gNew");
+  check(p.d.querySelectorAll("#goals .gtile").length === 120, "editor shows all 120 cards");
+  click(p, '[data-gaddtribe="Arcana"]'); await sleep(20);
+  check(p.d.querySelectorAll("#goals .gtile.on").length === 20, "+ Arcana adds the 20 Arcana cards");
+  click(p, '[data-getribe="Cosmic"]');
+  check(p.d.querySelectorAll("#goals .gtile").length === 16 && p.d.querySelectorAll("#goals .gtile.on").length === 0, "Show Cosmic filters the grid (16 cards, none picked yet)");
+  click(p, '[data-gtoggle="90"]');
+  click(p, '[data-gerar="Legendary"]');
+  click(p, '[data-gtoggle="101"]');   // not in the Legendary view; toggle via the finish list instead
+  check(!p.d.querySelector('#goals .gtile[data-gtoggle="101"]'), "rarity filter hides non-Legendary cards");
+  p.d.querySelector('#goals .gline [data-gtoggle="101"]') && click(p, '#goals .gline [data-gtoggle="101"]');
+  check(p.d.querySelectorAll("#goals .gline").length === 20, "finish list: Arcana 20 + #90 − #101 = 20", p.d.querySelectorAll("#goals .gline").length);
+  const fin = p.d.querySelector('select[data-gfin="118"]'); fin.value = "Serialized"; fin.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+  const fin2 = p.d.querySelector('select[data-gfin="120"]'); fin2.value = "Ice"; fin2.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+  click(p, "#gSaveGoal");
+  check(/Give the goal a name/.test(G(p).textContent), "no name: asks for one");
+  p.d.querySelector("#gName").value = "Arcana foils"; click(p, "#gSaveGoal"); await sleep(200);
+  const saved = st.goals();
+  check(saved && saved.length === 1 && saved[0].name === "Arcana foils" && saved[0].cards.length === 20 && saved[0].alerts === false, "saved online: 20 cards, alerts off by default", saved);
+  const sc = n => saved[0].cards.find(c => c.num === n);
+  check(sc(118).finish === "Serialized" && sc(120).finish === "Ice" && sc(90).finish === "any" && !sc(101), "finishes saved per card");
+
+  console.log("goal detail");
+  check(/Arcana foils/.test(G(p).textContent) && /collected/.test(G(p).textContent), "opens the new goal");
+  const rows = [...p.d.querySelectorAll("#goals .crow")];
+  check(rows.length === 20, "one row per card", rows.length);
+  const r118 = rows.find(r => /#118 /.test(r.textContent)), r120 = rows.find(r => /#120 /.test(r.textContent));
+  check(r118 && /Serialized/.test(r118.textContent) && (/✓ Collected/.test(r118.textContent) || /11\.8|◎/.test(r118.textContent)), "#118 Sun Dog wants Serialized; priced from the Serialized floor or collected", r118 && r118.textContent);
+  check(r120 && /Cracked Ice 1\/1/.test(r120.textContent) && (/✓ Collected/.test(r120.textContent) || /—/.test(r120.textContent)), "#120 The High Priest wants Cracked Ice; no price data shows —", r120 && r120.textContent);
+  const st0 = p.w.eval(`gStats(state.g.list[0])`);
+  check(/To finish/.test(p.d.querySelector("#goals .ctotal").textContent) && st0.miss.length + st0.have === 20, "to-finish total row", st0.have);
+
+  console.log("target price and alerts");
+  const miss = st0.miss.find(x => x.v != null);
+  const ti = p.d.querySelector(`input[data-gtarget="${miss.num}"]`);
+  ti.value = String(miss.v + 1); ti.dispatchEvent(new p.w.Event("change", { bubbles: true })); await sleep(20);
+  check(/🎯 under target/.test([...p.d.querySelectorAll("#goals .crow")].find(r => r.textContent.includes(`#${miss.num} `)).textContent), "target above the floor shows 🎯 under target");
+  await sleep(SAVE_WAIT);
+  check(st.goals()[0].cards.find(c => c.num === miss.num).target === Math.round((miss.v + 1) * 10000) / 10000, "target saved online");
+  check((await st.watch()).cards.length === 0, "alerts off: Swamp Watch gets nothing");
+  click(p, "#goals [data-galerts]"); await sleep(SAVE_WAIT);
+  const w = (await st.watch()).cards;
+  check(w.length === st0.miss.length && w.every(c => c.goal === "Arcana foils"), "alerts on: Swamp Watch gets exactly the missing cards", { w: w.length, miss: st0.miss.length });
+  check(w.find(c => c.num === miss.num).target != null, "…with the target price");
+
+  console.log("selection total");
+  const boxes = [...p.d.querySelectorAll("#goals input[data-gpick]")].slice(0, 2);
+  boxes.forEach(b => { b.checked = true; b.dispatchEvent(new p.w.Event("change", { bubbles: true })); });
+  const bar = p.d.querySelector("#gPickBar");
+  check(!bar.hidden && /2 cards selected/.test(bar.textContent), "two picked: selected total shows", bar.textContent);
+
+  console.log("goal list, sorts, back");
+  click(p, '[data-gsort="num"]');
+  const nums = [...p.d.querySelectorAll("#goals .crow:not(.ghave) .nm")].map(e => +e.textContent.match(/#(\d+)/)[1]);
+  check(nums.every((n, i) => !i || nums[i - 1] < n), "Card # sort", nums);
+  click(p, "#gBack");
+  const card = p.d.querySelector("#goals .gcard");
+  check(card && /Arcana foils/.test(card.textContent) && /🔔/.test(card.textContent) && /\d+\/20/.test(card.textContent), "goal card: name, alerts bell, progress", card && card.textContent);
+
+  console.log("another browser on the same computer signs in with the passkey");
+  const p2 = await page({ passkey: pk });
+  p2.d.querySelector("#ctab-goals").click();
+  check(/Your goals are private/.test(G(p2).textContent) && !/Arcana foils/.test(G(p2).textContent), "new browser: signed out, goals not shown");
+  click(p2, "#gSignIn"); await sleep(400);
+  check(/Arcana foils/.test(G(p2).textContent), "Face ID / Touch ID sign-in loads the goals");
+
+  console.log("cancelled sign-in");
+  const p3 = await page({ passkey: pk });
+  p3.d.querySelector("#ctab-goals").click(); pk.cancel = true;
+  click(p3, "#gSignIn"); await sleep(300); pk.cancel = false;
+  check(/Cancelled/.test(G(p3).textContent) && !p3.w.localStorage.getItem("swampswap.gtoken"), "cancelling says so; stays signed out");
+
+  console.log("backup key");
+  click(p2, "#gBackup"); await sleep(200);
+  const key = p2.d.querySelector("#goals .codebox .code").textContent;
+  check(key && key.length >= 16 && /keep it private/i.test(G(p2).textContent), "Backup key shows once with a keep-private note");
+  const p4 = await page();   // no passkey support at all
+  p4.d.querySelector("#ctab-goals").click();
+  check(/can't use passkeys/.test(G(p4).textContent) && !p4.d.querySelector("#gSignIn"), "browser without passkeys: says so, offers backup key");
+  click(p4, "#gKeyShow"); p4.d.querySelector("#gKeyIn").value = "nope"; click(p4, "#gKeyGo"); await sleep(200);
+  check(/backup key isn't right/.test(G(p4).textContent), "wrong backup key refused");
+  p4.d.querySelector("#gKeyIn").value = key; click(p4, "#gKeyGo"); await sleep(400);
+  check(/Arcana foils/.test(G(p4).textContent), "right backup key signs in");
+
+  console.log("delete, sign out, expired session");
+  click(p4, "[data-gopen]"); click(p4, "#gDel");
+  check(/Tap again/.test(p4.d.querySelector("#gDel").textContent) && st.goals().length === 1, "Delete asks to tap again first");
+  click(p4, "#gDel"); await sleep(200);
+  check(st.goals().length === 0 && /No goals yet/.test(G(p4).textContent), "second tap deletes it online");
+  click(p4, "#gOut");
+  check(!p4.w.localStorage.getItem("swampswap.gtoken") && /Your goals are private/.test(G(p4).textContent), "Sign out forgets the session");
+  const p5 = await page({ passkey: pk, storage: { "swampswap.gtoken": JSON.stringify("l.1.x.bad") } });
+  p5.d.querySelector("#ctab-goals").click(); await sleep(200);
+  check(/Your goals are private/.test(G(p5).textContent), "a bad or expired session goes back to sign in");
+
+  for (const x of [other, p, p2, p3, p4, p5]) check(!x.errs.length, "no page errors", x.errs);
+  done("goals");
+})();

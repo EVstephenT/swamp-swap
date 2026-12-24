@@ -10,6 +10,10 @@ const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const [invA, invB] = loadFixture();
 const toNfts = inv => nftsFrom(inv);
 const wa = toNfts(invA), wb = toNfts(invB);
+const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";   // Stephen's wallet: the only one with the Goals tab
+const GOALS = [
+  { id: "arcana", name: "Arcana foils", alerts: true, missing: [], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
+  { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
 const snap = { updated: new Date(Date.now() - 6e5).toISOString(), finishes: ["Base", "Foil", "Serialized"], prices: {} };
 for (let n = 1; n <= 120; n++) { snap.prices[n + "|Base"] = +(0.01 + n / 2000).toFixed(4); snap.prices[n + "|Foil"] = n === 84 || n === 106 ? null : +(0.08 + n / 400).toFixed(4); snap.prices[n + "|Serialized"] = null; }
 snap.items = Object.fromEntries(Object.entries(snap.prices).filter(([, v]) => v != null).map(([k]) => [k, "Mint" + k.replace("|", "x")]));
@@ -32,10 +36,11 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
       if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value]; return r.fulfill({ json: { listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] } }); }
       r.fulfill({ status: 404, body: "" }); });
     // Physical-card store: starts empty, then keeps whatever the page saves (edit code TEST-CODE-1234)
-    let saved = null;
+    let saved = null, goals = GOALS.map(g => ({ ...g, cards: g.cards.map(c => ({ ...c })) }));
     await pg.addInitScript(() => { window.SWAMP_STORE = "https://store.test"; const c = new URLSearchParams(location.search).get("c"); if (c && !localStorage.getItem("swampswap.seeded")) { localStorage.setItem("swampswap.seeded", "1"); localStorage.setItem("swampswap.physical", JSON.stringify({ [c]: { "82": { b: 1 }, "90": { b: 2, f: 1 } } })); } });
     await pg.route("https://store.test/**", r => { const req = r.request(), h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
       if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
+      if (/\/goals$/.test(req.url())) { if (req.method() === "PUT") goals = JSON.parse(req.postData()).goals; return r.fulfill({ headers: h, json: { goals, updated: new Date().toISOString() } }); }   // Goals, signed in
       if (req.url().endsWith("/verify")) return r.fulfill({ status: 403, headers: h, json: { error: "wrong code" } });
       if (req.method() === "PUT") { const first = !saved; saved = JSON.parse(req.postData()).marks; return r.fulfill({ status: first ? 201 : 200, headers: h, json: first ? { code: "TEST-CODE-1234", updated: new Date().toISOString() } : { updated: new Date().toISOString() } }); }
       if (req.url().includes(B)) return r.fulfill({ headers: h, json: { marks: { "1": { b: 2 }, "2": { f: 1 } }, updated: new Date().toISOString() } });   // Blake's physical cards
@@ -122,6 +127,20 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.fill("#physCodeIn", "WRONG-CODE"); await pg.click("#physUnlockBtn"); await pg.waitForTimeout(300);
     await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9b-enter-code.png` });
     r.otherBrowser = await pg.evaluate(() => document.querySelector("#physCount").textContent);
+    // Goals (Stephen's wallet): signed out, then signed in (session seeded; the passkey itself can't run here)
+    await pg.goto(`https://site.test/?c=${ME}`); await pg.waitForTimeout(1500);
+    await pg.click("#ctab-goals"); await pg.waitForTimeout(200);
+    await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10a-goals-signed-out.png` });
+    r.goalsTabs = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth + 1; });
+    await pg.evaluate(() => localStorage.setItem("swampswap.gtoken", JSON.stringify("test-session"))); await pg.reload(); await pg.waitForTimeout(1500);
+    await pg.click("#ctab-goals"); await pg.waitForTimeout(400);
+    await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10b-goals-list.png` });
+    await pg.click('[data-gopen="arcana"]'); await pg.waitForTimeout(200);
+    await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10c-goal-detail.png` });
+    r.noSidewaysG = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await pg.click("#gEdit"); await pg.waitForTimeout(200);
+    await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10d-goal-editor.png` });
+    r.noSidewaysE = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();
