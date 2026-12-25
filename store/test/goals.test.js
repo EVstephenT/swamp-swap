@@ -141,7 +141,13 @@ check(cleanGoals(Array.from({ length: 31 }, (_, i) => ({ id: "g" + i, name: "g",
 const wc2 = await watchCards(env);
 check(JSON.stringify(wc2) === JSON.stringify([{ num: 118, finish: "any", target: 4, goal: "Arcana foils", left: 1 }, { num: 120, finish: "Ice", target: null, goal: "Arcana foils", left: 1 }]), "watchCards lists missing cards of goals with alerts on (with finish, target, copies left)", wc2);
 // Several sets: a target and copies left per card are kept and passed on
-check(JSON.stringify(cleanGoals([{ id: "a", name: "x", sets: 3, cards: [{ num: 5, finish: "any" }, { num: 6, finish: "any" }], missing: [5, 6], left: { 5: 2, 6: 3 } }])[0]) === JSON.stringify({ id: "a", name: "x", alerts: false, sets: 3, cards: [{ num: 5, finish: "any", target: null }, { num: 6, finish: "any", target: null }], missing: [5, 6], left: { 5: 2, 6: 3 } }), "goals keep a sets target and copies left");
+check(JSON.stringify(cleanGoals([{ id: "a", name: "x", sets: 3, cards: [{ num: 5, finish: "any" }, { num: 6, finish: "any" }], missing: [5, 6], left: { 5: 2, 6: 3 } }])[0]) === JSON.stringify({ id: "a", name: "x", alerts: false, sets: 3, cards: [{ num: 5, finish: "any", target: null }, { num: 6, finish: "any", target: null }], missing: [5, 6], left: { 5: 2, 6: 3 }, copies: null }), "goals keep a sets target and copies left");
+// Copies of a custom set
+const cp = [{ id: "c1", status: "sold", created: "2026-12-25", listed: { date: "2026-12-27", where: "Whatnot", price: 50 }, sale: "m123" }, { id: "c2", status: "active", created: "2026-12-26", listed: null, sale: null }];
+const withCopies = cleanGoals([{ id: "a", name: "x", cards: [{ num: 5, finish: "any" }], missing: [], copies: cp }]);
+check(withCopies && JSON.stringify(withCopies[0].copies) === JSON.stringify(cp), "copies are kept (status, listed, sale)", withCopies && withCopies[0].copies);
+for (const [bad, why] of [[[{ ...cp[1], status: "gone" }], "status"], [[{ ...cp[1], id: "x1" }], "id"], [[cp[1], cp[1]], "same id twice"], [[{ ...cp[1], created: "today" }], "date"], [[{ ...cp[0], listed: { date: "2026-12-27", price: -1 } }], "negative list price"], [Array.from({ length: 51 }, (_, i) => ({ ...cp[1], id: "c" + i })), "more than 50"]])
+  check(cleanGoals([{ id: "a", name: "x", cards: [], copies: bad }]) === null, `copies refused: ${why}`);
 check(cleanGoals([{ id: "a", name: "x", sets: 0, cards: [] }]) === null && cleanGoals([{ id: "a", name: "x", sets: 2.5, cards: [] }]) === null, "goals refused: sets 0 or not a whole number");
 check(cleanGoals([{ id: "a", name: "x", cards: [{ num: 5, finish: "any" }], missing: [5] }])[0].sets === null && cleanGoals([{ id: "a", name: "x", cards: [{ num: 5, finish: "any" }], missing: [5] }])[0].left[5] === 1, "no target = open-ended; copies left defaults to 1");
 r = await call("GET", "/watch");

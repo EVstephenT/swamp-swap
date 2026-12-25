@@ -64,6 +64,7 @@ for (const [bad, why] of [
   [{ ...sale, qty: 0 }, "quantity 0"], [{ ...sale, price: -1 }, "negative price"], [{ ...sale, cur: "EUR" }, "currency"], [{ ...sale, goal: "Bad Goal" }, "goal id"]
 ]) check(cleanManual([bad]) === null, `refused: ${why}`);
 check(cleanManual([sale, { ...pbuy, id: "m1" }]) === null, "refused: same id twice");
+check(cleanManual([{ ...sale, copy: "c2" }])[0].copy === "c2" && cleanManual([sale])[0].copy === null && cleanManual([{ ...sale, copy: "Copy 2" }]) === null, "manual entries can name a copy (c…), or none");
 check((await call("PUT", "/ledger", { manual: [{ ...sale, type: "trade" }], assign: {} }, tok)).status === 400, "bad ledger → 400");
 check(cleanManual([{ ...sale, market: "x".repeat(80), note: "y".repeat(300) }])[0].market.length === 40, "long text is trimmed");
 

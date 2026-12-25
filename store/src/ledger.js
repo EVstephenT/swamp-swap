@@ -10,13 +10,14 @@
 // auto entry:   { id: "os-<tx>", date (ISO), num, finish ("Base"|"Foil"|"Serialized"|"Cracked Ice 1/1"), sol, usd|null,
 //                 tx, goals: [ids of goals that wanted this card/finish when it was bought] }
 // manual entry: { id, date "YYYY-MM-DD", type "buy"|"sell", kind "physical"|"digital", num|null, finish|null, qty,
-//                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, sets (sales: how many goal sets), market, note }
-// assign:       { "<auto id>": { goal: id|null, hidden: bool } }   Stephen's goal choice for an auto entry, or hide it
+//                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, copy (custom set copy id)|null,
+//                 sets (sales: how many sets), market, note }
+// assign:       { "<auto id>": { goal: id|null, hidden: bool, copy: id|null } }   Stephen's goal choice for an auto entry, or hide it
 import { signedIn } from "./goals.js";
 
 const MAX_LEDGER_BODY = 524288, MAX_MANUAL = 2000, MAX_AUTO = 5000;
 const FIN = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
-const ID = /^[a-z0-9-]{1,100}$/i, GOAL = /^[a-z0-9]{1,20}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ID = /^[a-z0-9-]{1,100}$/i, GOAL = /^[a-z0-9]{1,20}$/, COPY = /^c[a-z0-9]{1,15}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 
@@ -41,10 +42,10 @@ export function cleanManual(list) {
     const finish = e.finish == null || e.finish === "" ? null : e.finish;
     if (finish !== null && !FIN.includes(finish)) return null;
     const qty = num(e.qty, 1, 999), price = num(e.price, 0, 1e7), usd = num(e.usd, 0, 1e9), fees = num(e.fees || 0, 0, 1e7);
-    const sets = num(e.sets || 0, 0, 99), goal = e.goal == null || e.goal === "" ? null : String(e.goal);
-    if (!Number.isInteger(qty) || price === null || usd === null || fees === null || !Number.isInteger(sets) || (goal !== null && !GOAL.test(goal))) return null;
+    const sets = num(e.sets || 0, 0, 99), goal = e.goal == null || e.goal === "" ? null : String(e.goal), copy = e.copy == null || e.copy === "" ? null : String(e.copy);
+    if (!Number.isInteger(qty) || price === null || usd === null || fees === null || !Number.isInteger(sets) || (goal !== null && !GOAL.test(goal)) || (copy !== null && !COPY.test(copy))) return null;
     ids.add(id);
-    out.push({ id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, sets, market: str(e.market, 40), note: str(e.note, 200) });
+    out.push({ id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, market: str(e.market, 40), note: str(e.note, 200) });
   }
   return out;
 }
@@ -54,8 +55,9 @@ export function cleanAssign(a) {
   for (const [k, v] of Object.entries(a)) {
     if (++n > MAX_AUTO || !ID.test(k) || !v || typeof v !== "object") return null;
     const goal = v.goal == null || v.goal === "" ? null : String(v.goal);
-    if (goal !== null && !GOAL.test(goal)) return null;
-    out[k] = { goal, hidden: !!v.hidden };
+    const copy = v.copy == null || v.copy === "" ? null : String(v.copy);
+    if ((goal !== null && !GOAL.test(goal)) || (copy !== null && !COPY.test(copy))) return null;
+    out[k] = { goal, hidden: !!v.hidden, copy };
   }
   return out;
 }

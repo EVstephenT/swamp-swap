@@ -81,8 +81,29 @@ export function cleanGoals(goals) {
     const sets = g.sets == null || g.sets === "" ? null : Number(g.sets);
     if (sets !== null && !(Number.isInteger(sets) && sets >= 1 && sets <= 20)) return null;
     const left = {};
-    for (const n of missing) { const v = Number(g.left && g.left[n]); left[n] = Number.isInteger(v) && v >= 1 && v <= 21 ? v : 1; }
-    out.push({ id, name, alerts: !!g.alerts, sets, cards, missing, left });
+    for (const n of missing) { const v = Number(g.left && g.left[n]); left[n] = Number.isInteger(v) && v >= 1 && v <= 60 ? v : 1; }
+    // copies (Dec 25): each copy of the custom set Stephen collects to sell, in the order started.
+    // { id, status "active"|"listed"|"sold", created "YYYY-MM-DD", listed {date, where, price}|null, sale (P/L entry id)|null }
+    let copies = null;
+    if (g.copies != null) {
+      if (!Array.isArray(g.copies) || g.copies.length > 50) return null;
+      copies = []; const cids = new Set();
+      for (const c of g.copies) {
+        const cid = String((c && c.id) || "");
+        if (!/^c[a-z0-9]{1,15}$/.test(cid) || cids.has(cid) || !["active", "listed", "sold"].includes(c.status) || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.created || ""))) return null;
+        cids.add(cid);
+        let listed = null;
+        if (c.listed) {
+          const price = c.listed.price == null || c.listed.price === "" ? null : Number(c.listed.price);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(String(c.listed.date || "")) || (price !== null && !(Number.isFinite(price) && price >= 0 && price < 1e7))) return null;
+          listed = { date: c.listed.date, where: String(c.listed.where || "").trim().slice(0, 40), price };
+        }
+        const sale = c.sale == null || c.sale === "" ? null : String(c.sale);
+        if (sale !== null && !/^[a-z0-9-]{1,100}$/i.test(sale)) return null;
+        copies.push({ id: cid, status: c.status, created: c.created, listed, sale });
+      }
+    }
+    out.push({ id, name, alerts: !!g.alerts, sets, cards, missing, left, copies });
   }
   return out;
 }
