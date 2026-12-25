@@ -10,7 +10,8 @@
 //   /moves                   -> cards that left the owner's wallet (redemptions; see moves.js)
 //
 // marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies },
-//           "prm-01".."prm-08": { "a": copies } (ApeFest 2026 promo cards, physical only; Dec 25, 2026),
+//           "prm-01".."prm-08": { "b": Base, "f": Foil } (ApeFest 2026 promo cards, physical only; Dec 25, 2026;
+//                                 saves from the first hours have a single count "a", read as Base, PRM-08 as Foil),
 //           "sl-booster-pack" | "sl-booster-box" | "sl-sealed-case" | "sl-first-pull-pack": { "a": count } (sealed products) },
 //           counts 0-99.
 // Only a SHA-256 hash of each edit code is stored. Nobody can recover a lost code, including us.
@@ -84,7 +85,7 @@ export function cleanMarks(marks) {
     if (!promo && (!Number.isInteger(n) || n < 1 || n > CARDS || String(n) !== k)) return null;
     if (!v || typeof v !== "object") return null;
     const e = {};
-    for (const f of promo ? ["a"] : ["b", "f"]) {
+    for (const f of !promo ? ["b", "f"] : k.startsWith("sl-") ? ["a"] : ["b", "f", "a"]) {   // promos: Base/Foil ("a" = older single count)
       const c = v[f] ?? 0;
       if (!Number.isInteger(c) || c < 0 || c > MAX_COPIES) return null;
       if (c) e[f] = c;

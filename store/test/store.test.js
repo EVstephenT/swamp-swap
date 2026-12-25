@@ -62,7 +62,8 @@ for (const [bad, why] of [[{ "0": { b: 1 } }, "card 0"], [{ "121": { b: 1 } }, "
 check(JSON.stringify(cleanMarks({ "9": { b: 0, f: 2 }, "3": { b: 1, f: 0 }, "7": { b: 0 } })) === JSON.stringify({ "3": { b: 1 }, "9": { f: 2 } }), "zero counts dropped, sorted by card number");
 check(JSON.stringify(cleanMarks({ "prm-03": { a: 2 }, "9": { f: 1 }, "prm-01": { a: 1 }, "prm-02": { a: 0 } })) === JSON.stringify({ "9": { f: 1 }, "prm-01": { a: 1 }, "prm-03": { a: 2 } }), "ApeFest promos (prm-01..08, count a): kept after the cards, zero dropped");
 check(JSON.stringify(cleanMarks({ "sl-first-pull-pack": { a: 1 }, "sl-booster-box": { a: 2 }, "prm-02": { a: 1 } })) === JSON.stringify({ "prm-02": { a: 1 }, "sl-booster-box": { a: 2 }, "sl-first-pull-pack": { a: 1 } }) && cleanMarks({ "sl-mystery": { a: 1 } }) === null, "sealed products (sl-…) kept after the promos; unknown ones refused");
-check(cleanMarks({ "prm-09": { a: 1 } }) === null && cleanMarks({ "prm-01": { a: 100 } }) === null && JSON.stringify(cleanMarks({ "prm-01": { b: 3 } })) === "{}", "bad promos refused (prm-09, over 99); promo b/f ignored");
+check(JSON.stringify(cleanMarks({ "prm-01": { b: 1, f: 2 }, "prm-08": { f: 1 } })) === JSON.stringify({ "prm-01": { b: 1, f: 2 }, "prm-08": { f: 1 } }) && JSON.stringify(cleanMarks({ "sl-booster-box": { b: 2 } })) === "{}", "promos keep Base and Foil counts; sealed only a count");
+check(cleanMarks({ "prm-09": { a: 1 } }) === null && cleanMarks({ "prm-01": { a: 100 } }) === null && true, "bad promos refused (prm-09, over 99)");
 r = await call("PUT", `/p/${W}`, "{not json", { "X-Edit-Code": code });
 check(r.status === 400, "broken JSON refused");
 r = await call("PUT", `/p/${W}`, JSON.stringify({ marks: {}, pad: "x".repeat(9000) }), { "X-Edit-Code": code });
