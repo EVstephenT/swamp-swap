@@ -421,6 +421,15 @@ body:not(.mode-c) #collection { display: none !important; }
 a.phv:hover { text-decoration: underline; }
 .phv.na { color: var(--muted); }
 .phcredit { font-size: 11.5px; color: var(--muted); }
+.gest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 8px; }
+.gest .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.epick { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
+.ep { font: inherit; font-size: 11.5px; font-family: var(--mono); padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.ep.on { border-color: var(--you); color: var(--fg); background: rgba(94, 214, 214, .12); }
+.ep.own { box-shadow: inset 0 0 0 1px var(--you); }
+.ep:disabled { opacity: .4; cursor: default; }
+.epnote { display: block; font-size: 11px; color: var(--muted); }
+.esplit { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
 .promos h3 { color: #b7a8ff; }
 .tile.promo .art .ph { display: grid; place-items: center; height: 100%; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .tile.promo .tcp a { color: #b7a8ff; text-decoration: none; margin-left: 4px; }
@@ -2193,9 +2202,23 @@ function gCopiesOf(g) {   // older custom sets had a Sets target (or none): turn
   return g.copies;
 }
 const copyLabel = (g, c) => "#" + (gCopiesOf(g).indexOf(c) + 1);
+// Estimates (Stephen, Dec 25): each card is priced digital (OpenSea floor, SOL → USD at today's rate) or physical (the
+// cheapest printed copy on eBay US, BAYC P2P or Grimy's, incl. stated shipping, from MudwaterCards.com). The custom set
+// chooses Digital / Physical / Cheapest (g.est), and any card can override it (c.src). A card with no price on the chosen
+// side falls back to the other. Serialized and Cracked Ice have no physical prices.
+const EST = { digital: "Digital", physical: "Physical", cheapest: "Cheapest" };
+function gEstimate(g, c, v) {
+  const d = v != null && state.usd ? v * state.usd.rate : null;
+  const pe = c.finish === "any" && physP.get(c.num + "|Foil"), p = pe && pe.low != null ? pe.low : null;
+  const want = c.src || g.est || "digital";
+  let use = want === "cheapest" ? (d == null ? "physical" : p == null ? "digital" : p < d ? "physical" : "digital") : want;
+  if (use === "physical" && p == null) use = "digital"; else if (use === "digital" && d == null && p != null) use = "physical";
+  const e = use === "physical" ? p : d;
+  return { d, p, pVenue: pe && pe.venue, want, use: e == null ? null : use, e, fell: e != null && want !== "cheapest" && use !== want };
+}
 function gStats(g) {
   const copies = gCopiesOf(g), active = copies.filter(c => c.status !== "sold"), target = active.length;
-  const rows = g.cards.map(c => Object.assign({}, c, { owned: gOwned(c) }, gPrice(c)));
+  const rows = g.cards.map(c => { const pr = gPrice(c); return Object.assign({}, c, { owned: gOwned(c) }, pr, { est: gEstimate(g, c, pr.v) }); });
   const complete = rows.length ? Math.min(...rows.map(x => x.owned)) : 0;
   const done = complete >= target, cur = done ? target : complete + 1, curCopy = active[cur - 1] || null;
   rows.forEach(x => { x.have = done || x.owned >= cur; x.left = Math.max(0, target - x.owned); });
@@ -2203,7 +2226,9 @@ function gStats(g) {
   const next = miss.filter(x => x.v != null).sort((a, b) => a.v - b.v)[0] || null;
   const allCopies = rows.reduce((t, x) => t + x.left, 0), costAll = rows.reduce((t, x) => t + x.left * (x.v || 0), 0), unlAll = rows.filter(x => x.left && x.v == null).length;
   const progress = active.map((c, i) => ({ copy: c, complete: complete >= i + 1, have: rows.filter(x => x.owned >= i + 1).length }));
-  return { rows, have: rows.length - miss.length, miss, cost, unl, next, complete, target, done, cur, curCopy, allCopies, costAll, unlAll, copies, active, progress, sold: copies.length - active.length };
+  const sumEst = (list, mult = () => 1) => { const t = { usd: 0, dUsd: 0, dSol: 0, pUsd: 0, none: 0 }; for (const x of list) { const m = mult(x); if (!m) continue; if (x.est.e == null) { t.none++; continue; } t.usd += m * x.est.e; if (x.est.use === "physical") t.pUsd += m * x.est.e; else { t.dUsd += m * x.est.e; t.dSol += m * x.v; } } return t; };
+  const est = sumEst(miss), estAll = sumEst(rows, x => x.left);
+  return { est, estAll, rows, have: rows.length - miss.length, miss, cost, unl, next, complete, target, done, cur, curCopy, allCopies, costAll, unlAll, copies, active, progress, sold: copies.length - active.length };
 }
 // What each copy cost, from the buys logged for this custom set (P/L), oldest first: each card bought goes to the
 // earliest copy that doesn't have that card yet, unless Stephen moved the buy to a copy (copy chosen in P/L).
@@ -2336,7 +2361,7 @@ function renderGoals() {
       <span class="gname">${esc(g.name)}${g.alerts ? ` <span class="galert" title="Telegram alerts on">🔔</span>` : ""}</span>
       <span class="gsets">${gSetLabel(st, g)}${st.sold ? ` · ${st.sold} sold` : ""}</span>
       <span class="gprog"><span class="bar"><i style="width:${n ? st.have / n * 100 : 0}%"></i></span><span class="num">${st.have}/${n}</span></span>
-      <span class="gcost">${st.done ? `<b>Done ✓</b>` : `<b>${sol(st.cost)}</b>${state.usd ? ` <span class="usd">≈ ${usd(st.cost)}</span>` : ""} to finish ${copyLabel(g, st.curCopy)}${st.unl ? ` · ${st.unl} no listing` : ""}`}</span>
+      <span class="gcost">${st.done ? `<b>Done ✓</b>` : state.usd && st.est.pUsd ? `<b>${money(st.est.usd)}</b> <span class="usd">est. (${EST[g.est || "digital"].toLowerCase()})</span> to finish` : `<b>${sol(st.cost)}</b>${state.usd ? ` <span class="usd">≈ ${usd(st.cost)}</span>` : ""} to finish ${copyLabel(g, st.curCopy)}${st.unl ? ` · ${st.unl} no listing` : ""}`}</span>
       ${!st.done && st.target > st.cur ? `<span class="gnext">All ${st.target} copies: ${sol(st.costAll)}${st.unlAll ? ` + ${st.unlAll} no listing` : ""}</span>` : ""}
       ${st.next ? `<span class="gnext">Next: #${st.next.num} ${esc(CARD[st.next.num].name)} · ${sol(st.next.v)}</span>` : ""}
     </button>`;
@@ -2353,7 +2378,7 @@ function goalDetail(g) {
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${GFIN[x.finish]}</span><span class="rar ${c.rarity}">${c.rarity}</span>
           ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
-      <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${x.finish === "any" ? physSmall(x.num, "any") : ""}</span></div>`;
+      <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${x.have ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span></div>`;
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
@@ -2362,18 +2387,29 @@ function goalDetail(g) {
       <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while your ${st.target} cop${st.target === 1 ? "y" : "ies"} in progress need it, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
     ${copiesHtml(g, st)}
+    ${st.done ? "" : `<div class="gest"><span class="lbl">Estimate with</span><span class="seg" role="group" aria-label="Estimate with">${Object.entries(EST).map(([k, l]) => `<button type="button" data-gest="${k}" aria-pressed="${(g.est || "digital") === k}">${l}</button>`).join("")}</span>
+      <span class="fxnote">${physSnap ? "Tap D or P on a card to price just that card differently. Physical = cheapest printed copy (eBay, BAYC P2P, Grimy's) incl. stated shipping." : "Physical prices aren't available right now, so estimates use OpenSea."}${g.cards.some(c => c.src) ? ` <button type="button" class="linkish" id="gEstReset">Clear card picks</button>` : ""}</span></div>`}
     ${rows}
-    ${st.done ? `<div class="ctotal"><span>${gSetLabel(st, g)}</span><span>${st.complete > st.target ? `spares for ${st.complete - st.target} more` : ""}</span></div>` : `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>`}
-    ${!st.done && st.target > st.cur ? `<div class="ctotal"><span>All ${st.target} copies in progress (${st.allCopies} more cards)</span><span><b>${solUsd(st.costAll)}</b>${st.unlAll ? ` + ${st.unlAll} with no listing` : ""}</span></div>` : ""}
+    ${st.done ? `<div class="ctotal"><span>${gSetLabel(st, g)}</span><span>${st.complete > st.target ? `spares for ${st.complete - st.target} more` : ""}</span></div>` : (state.usd ? `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span>${estTotal(st.est)}</span></div>` : `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>`)}
+    ${!st.done && st.target > st.cur ? (state.usd ? `<div class="ctotal"><span>All ${st.target} copies in progress (${st.allCopies} more cards)</span><span>${estTotal(st.estAll)}</span></div>` : `<div class="ctotal"><span>All ${st.target} copies in progress (${st.allCopies} more cards)</span><span><b>${solUsd(st.costAll)}</b>${st.unlAll ? ` + ${st.unlAll} with no listing` : ""}</span></div>`) : ""}
     <div class="cpickbar" id="gPickBar" role="status" aria-live="polite" hidden></div>
-    <p class="pnote">Spare cards (beyond your base set) for ${st.complete} full cop${st.complete === 1 ? "y" : "ies"}. "All copies" cost uses today's floor for every card (estimate); copy costs come from your logged buys. Any foil = Foil, Serialized or Cracked Ice. ${state.src === "both" ? "Physical foils count (Count: Both)." : "Physical foils count when Count is on Both."} Prices are OpenSea floors.</p>
+    <p class="pnote">Spare cards (beyond your base set) for ${st.complete} full cop${st.complete === 1 ? "y" : "ies"}. "All copies" cost uses today's floor for every card (estimate); copy costs come from your logged buys. Any foil = Foil, Serialized or Cracked Ice. ${state.src === "both" ? "Physical foils count (Count: Both)." : "Physical foils count when Count is on Both."} Totals follow Estimate with: digital = OpenSea floor at today's SOL price, physical = cheapest printed copy (MudwaterCards.com).</p>
   </article>`;
 }
+// Per-card choice for estimates: D / P buttons; the one used is lit; tapping the card's own choice again goes back to the
+// custom set's choice. Shows the cheapest physical copy's price (what the estimate uses for physical).
+function estPick(x) {
+  const E = x.est, on = k => E.use === k, own = k => x.src === k;
+  const btn = (k, label, price, tip) => `<button type="button" class="ep${on(k) ? " on" : ""}${own(k) ? " own" : ""}" data-gsrc="${x.num}|${k}" aria-pressed="${on(k)}" title="${esc(tip)}"${price == null ? " disabled" : ""}>${label} ${price == null ? "—" : money(price)}</button>`;
+  return `<span class="epick" role="group" aria-label="Price #${x.num} as">${btn("digital", "D", E.d, "Digital: OpenSea floor in USD")}${btn("physical", "P", E.p, `Physical: cheapest printed copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""}, incl. stated shipping`)}</span>${x.src ? `<small class="epnote">your pick</small>` : E.fell ? `<small class="epnote">no ${E.want} price</small>` : ""}`;
+}
+const estTotal = t => `<b>${money(t.usd)}</b>${t.dUsd && t.pUsd ? `<small class="esplit">${money(t.dUsd)} digital (${sol(t.dSol)}) + ${money(t.pUsd)} physical</small>` : t.pUsd ? `<small class="esplit">all physical</small>` : t.dUsd ? `<small class="esplit">all digital (${sol(t.dSol)})</small>` : ""}${t.none ? ` + ${t.none} with no price` : ""}`;
 function renderGoalPick() {
   const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
   const st = gStats(g), pk = st.miss.filter(x => state.g.picks.has(x.num) && x.v != null), s = pk.reduce((t, x) => t + x.v, 0);
   bar.hidden = !pk.length;
-  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum"><b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
+  const eu = pk.reduce((t, x) => t + (x.est.e || 0), 0), phys = pk.some(x => x.est.use === "physical");
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${state.usd && phys ? `<b>${money(eu)}</b> <span class="usd">as picked</span>` : `<b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}`}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
 }
 // ---------- P/L: profit and loss for goal sets (Stephen, Dec 24, 2026) ----------
 // OpenSea buys arrive by themselves (Swamp Watch logs every buy by his wallet, with SOL and the USD value at the time);
@@ -2664,6 +2700,13 @@ document.addEventListener("click", e => {
     plSave(true); Object.assign(g, gMissing(g)); gSave(true); return renderGoals();
   }
   if (at("#gBaseToggle")) { G.baseOpen = !G.baseOpen; return renderGoals(); }
+  if (at("[data-gest]")) { const g = G.list.find(x => x.id === G.open); if (g) { g.est = at("[data-gest]").dataset.gest; gSave(); } return renderGoals(); }
+  if (at("[data-gsrc]")) {
+    const g = G.list.find(x => x.id === G.open), [num, k] = at("[data-gsrc]").dataset.gsrc.split("|"), c = g && g.cards.find(x => x.num === +num);
+    if (c) { if (c.src === k) delete c.src; else c.src = k; gSave(); }
+    return renderGoals();
+  }
+  if (at("#gEstReset")) { const g = G.list.find(x => x.id === G.open); if (g) { g.cards.forEach(c => delete c.src); gSave(); } return renderGoals(); }
   if (at("#mvHist")) { G.mvHist = !G.mvHist; return renderGoals(); }
   const mvB = sel => { const el = at(sel); return el && (G.moves || []).find(b => b.id === el.dataset[Object.keys(el.dataset)[0]]); };
   if (at("[data-mvshow]")) { const id = at("[data-mvshow]").dataset.mvshow; G.mvOpen = G.mvOpen === id ? null : id; return renderGoals(); }

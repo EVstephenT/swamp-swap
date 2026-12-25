@@ -270,6 +270,26 @@ const SAVE_WAIT = 900;
   click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TAR}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
   check(st.goals().length === 1, "cleaned up the test goal");
 
+  console.log("estimates: digital / physical / cheapest");
+  {
+    const nums = p.w.eval(`DATA.cards.map(c => c.number).filter(n => gOwned({ num: n, finish: "any" }) === 0).slice(0, 3)`);
+    p.w.eval(`state.g.list.push({ id: "estx", name: "Estimate test", alerts: false, sets: null, cards: ${JSON.stringify(nums)}.map(n => ({ num: n, finish: "any", target: null })), missing: [], left: {}, copies: [{ id: "ce1", status: "active", created: "2026-12-25", listed: null, sale: null }], est: "digital" }); state.g.view = "goals"; state.g.open = "estx"; renderGoals();`); await sleep(300);
+    const rate = p.w.eval("state.usd.rate"), dig = nums.map(n => p.w.eval(`gPrice({ num: ${n}, finish: "any" }).v`) * rate), tot = () => [...p.d.querySelectorAll("#goals .ctotal")].map(e => e.textContent.replace(/\s+/g, " "))[0];
+    const fmt = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    check(new RegExp(fmt(dig.reduce((a, b) => a + b, 0)).replace(/[$.]/g, "\\$&") + ".*all digital").test(tot()), "Digital (default): total = OpenSea floors in USD", [tot(), dig]);
+    click(p, '[data-gest="physical"]'); await sleep(SAVE_WAIT);
+    check(st.goals().find(g => g.id === "estx").est === "physical" && /\$30\.00\s*all physical/.test(tot()), "Physical: 3 × cheapest copy $10 = $30, choice saved", tot());
+    click(p, `[data-gsrc="${nums[0]}|digital"]`); await sleep(SAVE_WAIT);
+    const mixed = 20 + dig[0];
+    check(st.goals().find(g => g.id === "estx").cards[0].src === "digital" && tot().includes(fmt(mixed)) && /digital .* \+ \$20\.00 physical/.test(tot()) && /your pick/.test(G(p).textContent), "one card set to D: total mixes digital + $20 physical, pick saved", tot());
+    click(p, `[data-gsrc="${nums[0]}|digital"]`); await sleep(SAVE_WAIT);
+    check(!("src" in st.goals().find(g => g.id === "estx").cards[0]) && /\$30\.00/.test(tot()), "tapping it again goes back to the set's choice");
+    click(p, '[data-gest="cheapest"]'); await sleep(200);
+    const cheap = dig.reduce((a, d) => a + Math.min(d, 10), 0);
+    check(tot().includes(fmt(cheap)), "Cheapest: each card at the lower of digital and physical", [tot(), cheap]);
+    p.w.eval(`state.g.list = state.g.list.filter(g => g.id !== "estx"); state.g.open = null; gSave(true); renderGoals();`); await sleep(SAVE_WAIT);
+  }
+
   console.log("redemptions");
   {
     const OA = "J2dAPPMJuGu1HSvyMTi2AC6eZzHNV8pgnsqFu7MKHXDF", OB = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
