@@ -81,7 +81,7 @@ const SAVE_WAIT = 900;
   check(sc(118).finish === "Serialized" && sc(120).finish === "Ice" && sc(90).finish === "any" && !sc(101), "finishes saved per card");
 
   console.log("goal detail");
-  check(/Arcana foils/.test(G(p).textContent) && /collected/.test(G(p).textContent), "opens the new goal");
+  check(/Arcana foils/.test(G(p).textContent) && /Set 1 · \d+\/20/.test(G(p).textContent), "opens the new goal (working on Set 1)");
   const rows = [...p.d.querySelectorAll("#goals .crow")];
   check(rows.length === 20, "one row per card", rows.length);
   const r118 = rows.find(r => /#118 /.test(r.textContent)), r120 = rows.find(r => /#120 /.test(r.textContent));
@@ -116,6 +116,34 @@ const SAVE_WAIT = 900;
   click(p, "#gBack");
   const card = p.d.querySelector("#goals .gcard");
   check(card && /Arcana foils/.test(card.textContent) && /🔔/.test(card.textContent) && /\d+\/20/.test(card.textContent), "goal card: name, alerts bell, progress", card && card.textContent);
+
+  console.log("several sets of a goal");
+  click(p, "#gNew");
+  for (const n of [103, 107, 108, 114]) { p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, `[data-gtoggle="${n}"]`); }
+  p.d.querySelector("#gName").value = "Tarot run"; click(p, "#gSaveGoal"); await sleep(300);
+  // Stitches owns 2 foils each of #103, #107, #108 and 1 of #114: one full set, Set 2 needs #114
+  const head = () => p.d.querySelector("#goals .set-head h4").textContent;
+  check(/Set 2 · 3\/4/.test(head()), "open-ended: 1 full set owned, working on Set 2 (3 of 4 cards have 2 copies)", head());
+  check(/To finish Set 2 \(1\)/.test(G(p).textContent) && /1\.14 SOL/.test(p.d.querySelector("#goals .ctotal").textContent), "cost to finish Set 2 = #114's floor", p.d.querySelector("#goals .ctotal").textContent);
+  check(/×2/.test([...p.d.querySelectorAll("#goals .crow")].find(r => /#103 /.test(r.textContent)).textContent) && /✓ Set 2/.test([...p.d.querySelectorAll("#goals .crow")].find(r => /#103 /.test(r.textContent)).textContent), "rows show copies owned (×2) and ✓ Set 2");
+  check(!/All \d+ sets/.test(G(p).textContent) && /Open-ended/.test(G(p).textContent), "no all-sets cost without a target");
+  const setT = v => { const i = p.d.querySelector("[data-gsets]"); i.value = v; i.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
+  setT("3"); await sleep(SAVE_WAIT);
+  check(/Set 2 of 3/.test(head()) && /All 3 sets \(5 more copies\)/.test(G(p).textContent) && /5\.46 SOL/.test(G(p).textContent), "target 3: Set 2 of 3, all 3 sets = 5 more copies, 5.46 SOL at floor", G(p).querySelector(".ctotal + .ctotal") && G(p).querySelector(".ctotal + .ctotal").textContent);
+  const tr = st.goals().find(g => g.name === "Tarot run");
+  check(tr.sets === 3 && JSON.stringify(tr.left) === JSON.stringify({ 103: 1, 107: 1, 108: 1, 114: 2 }), "saved: target 3, copies left per card for Swamp Watch", tr);
+  click(p, "#goals [data-galerts]"); await sleep(SAVE_WAIT);
+  const tw = (await st.watch()).cards.filter(c => c.goal === "Tarot run");
+  check(tw.length === 4 && tw.find(c => c.num === 114).left === 2, "alerts: all 4 cards until each has 3 copies (#114 needs 2 more)", tw);
+  setT(""); await sleep(SAVE_WAIT);
+  check(JSON.stringify(st.goals().find(g => g.name === "Tarot run").left) === JSON.stringify({ 114: 1 }) && /Set 2 · 3\/4/.test(head()), "back to open-ended: alerts only for what Set 2 needs (#114)");
+  setT("1");
+  check(/Complete ✓/.test(head()) && !/To finish/.test(G(p).textContent), "target 1: already complete");
+  click(p, "#gBack");
+  const tc = [...p.d.querySelectorAll("#goals .gcard")].find(c => /Tarot run/.test(c.textContent));
+  check(tc && /Complete ✓/.test(tc.textContent) && /Done ✓/.test(tc.textContent), "goal card shows Complete / Done", tc && tc.textContent);
+  click(p, '[data-gopen]:not([data-gopen="' + st.goals().find(g => g.name === "Arcana foils").id + '"])'); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
+  check(st.goals().length === 1 && st.goals()[0].name === "Arcana foils", "cleaned up the test goal");
 
   console.log("another browser on the same computer signs in with the passkey");
   const p2 = await page({ passkey: pk });

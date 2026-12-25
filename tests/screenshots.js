@@ -12,7 +12,7 @@ const toNfts = inv => nftsFrom(inv);
 const wa = toNfts(invA), wb = toNfts(invB);
 const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";   // Stephen's wallet: the only one with the Goals tab
 const GOALS = [
-  { id: "arcana", name: "Arcana foils", alerts: true, missing: [], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
+  { id: "arcana", name: "Arcana foils", alerts: true, sets: 3, missing: [], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
 const snap = { updated: new Date(Date.now() - 6e5).toISOString(), finishes: ["Base", "Foil", "Serialized"], prices: {} };
 for (let n = 1; n <= 120; n++) { snap.prices[n + "|Base"] = +(0.01 + n / 2000).toFixed(4); snap.prices[n + "|Foil"] = n === 84 || n === 106 ? null : +(0.08 + n / 400).toFixed(4); snap.prices[n + "|Serialized"] = null; }

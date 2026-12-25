@@ -345,14 +345,18 @@ body:not(.mode-c) #collection { display: none !important; }
 .gtop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .gacct { font-size: 13px; color: var(--muted); }
 .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-.gcard { text-align: left; display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
+.gcard { text-align: left; display: grid; align-content: start; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
 .gcard:hover, .gcard:focus-visible { border-color: var(--you); }
 .gname { font-weight: 700; font-size: 16px; }
 .gprog { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 .gprog .bar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
 .gprog .bar i { display: block; height: 100%; background: var(--holo); }
 .gprog .num, .gcost b { font-family: var(--mono); }
-.gcost { font-size: 14px; } .gcost .usd, .gnext { color: var(--muted); font-size: 12.5px; }
+.gcost { font-size: 14px; }
+.gsets { font-size: 12.5px; font-weight: 600; color: var(--you); }
+.gown { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.gsetsin { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.gsetsin input { width: 56px; font: inherit; font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); } .gcost .usd, .gnext { color: var(--muted); font-size: 12.5px; }
 .gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0 8px; }
 .gbar .fxnote { font-size: 12px; color: var(--muted); flex: 1 1 260px; }
 .gedit { font-size: 13px; }
@@ -1897,37 +1901,52 @@ async function gLoad() {
 }
 
 // What a goal card needs, whether it's collected, and what it costs
-function gHave(c) {
+// Copies of a goal card's finish (Stephen, Dec 24: several sets of each goal; open-ended, optional target).
+function gOwned(c) {   // follows Count (physical foils count with Both)
   const f = (state.C && state.C.cards.get(c.num)) || {};
-  if (c.finish === "Ice") return (f[ICE] || 0) > 0;
-  if (c.finish === "Serialized") return (f.Serialized || 0) > 0;
-  return trackCount(c.num, "foil") > 0;   // any foil: follows Count (physical foils count with Both)
+  if (c.finish === "Ice") return f[ICE] || 0;
+  if (c.finish === "Serialized") return f.Serialized || 0;
+  return trackCount(c.num, "foil");
 }
-function gHaveForAlerts(c) {   // for Swamp Watch: owning it digitally or physically means no alerts, whatever Count says
+function gOwnedForAlerts(c) {   // for Swamp Watch: digital and physical copies count, whatever Count says
   const f = (state.C && state.C.cards.get(c.num)) || {};
-  if (c.finish === "Ice") return (f[ICE] || 0) > 0;
-  if (c.finish === "Serialized") return (f.Serialized || 0) > 0;
-  return Object.entries(f).some(([k, n]) => isPremium(k) && n > 0) || physOf(c.num).f > 0;
+  if (c.finish === "Ice") return f[ICE] || 0;
+  if (c.finish === "Serialized") return f.Serialized || 0;
+  return Object.entries(f).reduce((t, [k, n]) => t + (isPremium(k) ? n : 0), 0) + physOf(c.num).f;
 }
 function gPrice(c) {   // { v (SOL | null = no listing | undefined = unknown), key }
   if (c.finish === "any") { const fl = floorFor(c.num, "foil"); return { v: fl.v, key: fl.finish ? c.num + "|" + fl.finish : null }; }
   const key = c.num + "|" + (c.finish === "Ice" ? ICE : "Serialized");
   return { v: prices.has(key) ? prices.get(key) : undefined, key };
 }
+// Sets: "complete" = full sets owned (fewest copies of any card); "cur" = the set being worked on; with a target
+// (g.sets) the goal is done once every card has that many copies. Costs: one floor copy per card the current set needs;
+// "all" = every copy still needed for the target, each at today's floor (an estimate).
 function gStats(g) {
-  const rows = g.cards.map(c => Object.assign({}, c, { have: gHave(c) }, gPrice(c)));
+  const rows = g.cards.map(c => Object.assign({}, c, { owned: gOwned(c) }, gPrice(c)));
+  const complete = rows.length ? Math.min(...rows.map(x => x.owned)) : 0, target = g.sets || null;
+  const done = !!target && complete >= target, cur = done ? target : complete + 1;
+  rows.forEach(x => { x.have = done || x.owned >= cur; x.left = target ? Math.max(0, target - x.owned) : 0; });
   const miss = rows.filter(x => !x.have), cost = miss.reduce((t, x) => t + (x.v || 0), 0), unl = miss.filter(x => x.v == null).length;
   const next = miss.filter(x => x.v != null).sort((a, b) => a.v - b.v)[0] || null;
-  return { rows, have: rows.length - miss.length, miss, cost, unl, next };
+  const allCopies = rows.reduce((t, x) => t + x.left, 0), costAll = rows.reduce((t, x) => t + x.left * (x.v || 0), 0), unlAll = rows.filter(x => x.left && x.v == null).length;
+  return { rows, have: rows.length - miss.length, miss, cost, unl, next, complete, target, done, cur, allCopies, costAll, unlAll };
 }
-// Keep Swamp Watch's list of missing cards up to date whenever the goals are seen with the wallet loaded
-function gMissing(g) { return g.cards.filter(c => !gHaveForAlerts(c)).map(c => c.num); }
+// Keep Swamp Watch's list up to date whenever the goals are seen with the wallet loaded: for each card, how many more
+// copies the goal needs (up to the target, or for the next set when open-ended).
+function gMissing(g) {
+  const own = g.cards.map(c => gOwnedForAlerts(c)), complete = own.length ? Math.min(...own) : 0, need = g.sets || complete + 1;
+  const left = {};
+  g.cards.forEach((c, i) => { if (need - own[i] > 0) left[c.num] = need - own[i]; });
+  return { missing: Object.keys(left).map(Number), left };
+}
 function gSyncMissing() {
   if (!state.g.list || !isGoalsOwner()) return;
   let changed = false;
-  for (const g of state.g.list) { const m = gMissing(g); if (JSON.stringify(m) !== JSON.stringify(g.missing || [])) { g.missing = m; changed = true; } }
+  for (const g of state.g.list) { const m = gMissing(g); if (JSON.stringify(m.left) !== JSON.stringify(g.left || {}) || JSON.stringify(m.missing) !== JSON.stringify(g.missing || [])) { Object.assign(g, m); changed = true; } }
   if (changed) gSave();
 }
+const gSetLabel = st => st.done ? `${st.target > 1 ? `All ${st.target} sets` : "Complete"} ✓` : `Set ${st.cur}${st.target ? ` of ${st.target}` : ""}`;
 let gSaveTimer = null;
 function gSave(now) {
   clearTimeout(gSaveTimer);
@@ -1966,8 +1985,10 @@ function renderGoals() {
     const st = gStats(g), n = g.cards.length;
     return `<button type="button" class="gcard" data-gopen="${g.id}">
       <span class="gname">${esc(g.name)}${g.alerts ? ` <span class="galert" title="Telegram alerts on">🔔</span>` : ""}</span>
+      <span class="gsets">${gSetLabel(st)}${st.complete && !st.done ? ` · ${st.complete} set${st.complete === 1 ? "" : "s"} complete` : ""}</span>
       <span class="gprog"><span class="bar"><i style="width:${n ? st.have / n * 100 : 0}%"></i></span><span class="num">${st.have}/${n}</span></span>
-      <span class="gcost">${st.miss.length ? `<b>${sol(st.cost)}</b>${state.usd ? ` <span class="usd">≈ ${usd(st.cost)}</span>` : ""} to finish${st.unl ? ` · ${st.unl} no listing` : ""}` : `<b>Complete ✓</b>`}</span>
+      <span class="gcost">${st.done ? `<b>Done ✓</b>` : `<b>${sol(st.cost)}</b>${state.usd ? ` <span class="usd">≈ ${usd(st.cost)}</span>` : ""} to finish Set ${st.cur}${st.unl ? ` · ${st.unl} no listing` : ""}`}</span>
+      ${st.target && !st.done && st.target > st.cur ? `<span class="gnext">All ${st.target} sets: ${sol(st.costAll)}${st.unlAll ? ` + ${st.unlAll} no listing` : ""}</span>` : ""}
       ${st.next ? `<span class="gnext">Next: #${st.next.num} ${esc(CARD[st.next.num].name)} · ${sol(st.next.v)}</span>` : ""}
     </button>`;
   }).join("");
@@ -1982,19 +2003,21 @@ function goalDetail(g) {
       <img class="thumb" src="${esc(artFor(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${GFIN[x.finish]}</span><span class="rar ${c.rarity}">${c.rarity}</span>
-          ${x.have ? `<span class="gok">✓ Collected</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
+          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ Set ${st.cur}</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
       <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}</span></div>`;
   }).join("");
   return `<article class="set clist">
-    <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Goals</button> ${esc(g.name)} <span class="rng">${st.have}/${g.cards.length} collected</span></h4>
+    <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Goals</button> ${esc(g.name)} <span class="rng">${gSetLabel(st)} · ${st.have}/${g.cards.length}</span></h4>
       <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span></div></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
-      <span class="fxnote">${g.alerts ? "Swamp Watch pings you on every listing of a missing card's finish, 🎯 when it's at or under your target." : "Off: no Telegram messages for this goal."}</span>
+      <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while ${g.sets ? `you have fewer than ${g.sets} copies` : `Set ${st.cur} needs it`}, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this goal."}</span>
+      <label class="gsetsin">Sets target <input type="number" min="1" max="20" step="1" inputmode="numeric" data-gsets value="${g.sets || ""}" placeholder="open"></label>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
     ${rows}
-    <div class="ctotal"><span>To finish (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>
+    ${st.done ? `<div class="ctotal"><span>${gSetLabel(st)}</span><span>${st.complete > st.target ? `${st.complete} full sets owned` : ""}</span></div>` : `<div class="ctotal"><span>To finish Set ${st.cur} (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>`}
+    ${st.target && !st.done && st.target > st.cur ? `<div class="ctotal"><span>All ${st.target} sets (${st.allCopies} more copies)</span><span><b>${solUsd(st.costAll)}</b>${st.unlAll ? ` + ${st.unlAll} with no listing` : ""}</span></div>` : ""}
     <div class="cpickbar" id="gPickBar" role="status" aria-live="polite" hidden></div>
-    <p class="pnote">Any foil = Foil, Serialized or Cracked Ice. ${state.src === "both" ? "Physical foils count (Count: Both)." : "Physical foils count when Count is on Both."} Prices are OpenSea floors.</p>
+    <p class="pnote">${st.complete} full set${st.complete === 1 ? "" : "s"} owned. ${st.target ? `Target: ${st.target} sets; all-sets cost uses today's floor for every copy (estimate).` : "Open-ended: type a Sets target to see the cost of all of them."} Any foil = Foil, Serialized or Cracked Ice. ${state.src === "both" ? "Physical foils count (Count: Both)." : "Physical foils count when Count is on Both."} Prices are OpenSea floors.</p>
   </article>`;
 }
 function renderGoalPick() {
@@ -2046,7 +2069,7 @@ document.addEventListener("click", e => {
   const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.picks = new Set(); return renderGoals(); }
   if (at("#gBack")) { G.open = null; return renderGoals(); }
   const gs = at("[data-gsort]"); if (gs) { G.sort = gs.dataset.gsort; return renderGoals(); }
-  if (at("[data-galerts]")) { const g = G.list.find(x => x.id === G.open); g.alerts = !g.alerts; g.missing = gMissing(g); gSave(); return renderGoals(); }
+  if (at("[data-galerts]")) { const g = G.list.find(x => x.id === G.open); g.alerts = !g.alerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
   if (at("#gEdit")) { const g = G.list.find(x => x.id === G.open); G.edit = { id: g.id, name: g.name, cards: g.cards.map(c => ({ ...c })), tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }
   if (at("#gDel")) {
     const g = G.list.find(x => x.id === G.open);
@@ -2073,7 +2096,7 @@ document.addEventListener("click", e => {
     if (!E.cards.length) { G.err = "Add at least one card."; E.name = name; return renderGoals(); }
     const g = E.id ? G.list.find(x => x.id === E.id) : { id: gNewId(), alerts: false };
     Object.assign(g, { name, cards: E.cards.map(c => ({ num: c.num, finish: c.finish, target: c.target == null ? null : c.target })) });
-    g.missing = gMissing(g);
+    Object.assign(g, gMissing(g));
     if (!E.id) G.list.push(g);
     G.edit = null; G.err = ""; G.open = g.id; gSave(true); return renderGoals();
   }
@@ -2082,6 +2105,11 @@ document.addEventListener("change", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   const G = state.g;
   if (t.dataset.gpick) { if (t.checked) G.picks.add(+t.dataset.gpick); else G.picks.delete(+t.dataset.gpick); return renderGoalPick(); }
+  if (t.dataset.gsets !== undefined && t.matches("[data-gsets]")) {
+    const g = G.list.find(x => x.id === G.open); if (!g) return;
+    const v = parseInt(t.value, 10); g.sets = v >= 1 && v <= 20 ? v : null;
+    Object.assign(g, gMissing(g)); gSave(); return renderGoals();
+  }
   if (t.dataset.gtarget) {
     const g = G.list.find(x => x.id === G.open), c = g && g.cards.find(x => x.num === +t.dataset.gtarget); if (!c) return;
     const v = t.value === "" ? null : Number(t.value); c.target = v != null && v > 0 && v < 100000 ? Math.round(v * 10000) / 10000 : null;
