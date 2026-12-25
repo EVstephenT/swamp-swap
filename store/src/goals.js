@@ -74,7 +74,9 @@ export function cleanGoals(goals) {
       if (!Number.isInteger(num) || num < 1 || num > 120 || nums.has(num) || !FINISHES.includes(c.finish)) return null;
       const target = c.target == null || c.target === "" ? null : Number(c.target);
       if (target !== null && !(Number.isFinite(target) && target > 0 && target < 100000)) return null;
-      nums.add(num); cards.push({ num, finish: c.finish, target });
+      // src (Dec 25): price this card as "digital" or "physical" when estimating; null = the custom set's choice
+      const src = ["digital", "physical"].includes(c.src) ? c.src : null;
+      nums.add(num); cards.push(src ? { num, finish: c.finish, target, src } : { num, finish: c.finish, target });
     }
     const missing = Array.isArray(g.missing) ? [...new Set(g.missing.map(Number))].filter(n => nums.has(n)) : [];
     // sets: target number of sets (null = open-ended); left: copies each missing card still needs (default 1)
@@ -103,7 +105,9 @@ export function cleanGoals(goals) {
         copies.push({ id: cid, status: c.status, created: c.created, listed, sale });
       }
     }
-    out.push({ id, name, alerts: !!g.alerts, sets, cards, missing, left, copies });
+    // est (Dec 25): how cost estimates price cards: "digital" (OpenSea), "physical" (cheapest printed copy), "cheapest"
+    const est = ["digital", "physical", "cheapest"].includes(g.est) ? g.est : "digital";
+    out.push({ id, name, alerts: !!g.alerts, sets, cards, missing, left, copies, est });
   }
   return out;
 }
