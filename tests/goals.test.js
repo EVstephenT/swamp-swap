@@ -9,6 +9,7 @@ const prices = {}, items = {};
 for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n / 1000; prices[n + "|Foil"] = n / 100; prices[n + "|Serialized"] = n / 10; }
 const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status: 200, json: async () => ({ solana: { usd: 50 } }) } : base(u, o);
 const SAVE_WAIT = 900;
+const DATA_SET1 = Array.from({ length: 12 }, (_, i) => 14 + i);   // No Crying in the Casino: #14-#25
 
 (async () => {
   const st = await fakeStore("https://store.test");
@@ -42,8 +43,20 @@ const SAVE_WAIT = 900;
   console.log("build a goal");
   click(p, "#gNew");
   check(p.d.querySelectorAll("#goals .gtile").length === 120, "editor shows all 120 cards");
+  const pick = v => { const sel = p.d.querySelector("#gSet"); sel.value = v; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
+  pick("1");   // No Crying in the Casino
+  check(p.d.querySelectorAll("#goals .gtile").length === 12 && p.d.querySelectorAll("#goals .gtile.on").length === 12 && p.d.querySelector("#gSet").value === "1", "picking No Crying in the Casino adds its 12 cards and shows just those 12; the dropdown stays on it");
+  check(/Showing No Crying in the Casino \(12 cards, 12 in this goal\)/.test(G(p).textContent), "says what's showing", G(p).querySelector(".pnote").textContent);
+  click(p, '[data-gtoggle="21"]');
+  check(p.d.querySelectorAll("#goals .gtile").length === 12 && p.d.querySelectorAll("#goals .gtile.on").length === 11, "tapping a card there removes it; still showing the set");
+  click(p, "#gShowAll");
+  check(p.d.querySelectorAll("#goals .gtile").length === 120 && p.d.querySelector("#gSet").value === "", "Show all cards: back to all 120");
+  pick("1"); pick("");
+  check(p.d.querySelectorAll("#goals .gtile").length === 120 && p.d.querySelectorAll("#goals .gline").length === 12, "'All sets' only clears the filter (re-adding the set brought #21 back: 12)");
+  for (const n of DATA_SET1) click(p, `#goals .gline [data-gtoggle="${n}"]`);
+  check(!p.d.querySelectorAll("#goals .gline").length, "cleared again for the rest of the test");
   click(p, '[data-gaddtribe="Arcana"]'); await sleep(20);
-  check(p.d.querySelectorAll("#goals .gtile.on").length === 20, "+ Arcana adds the 20 Arcana cards");
+  check(p.d.querySelectorAll("#goals .gtile").length === 20 && p.d.querySelectorAll("#goals .gtile.on").length === 20 && p.d.querySelector('[data-getribe="Arcana"]').getAttribute("aria-pressed") === "true", "+ Arcana adds the 20 Arcana cards and shows just Arcana");
   click(p, '[data-getribe="Cosmic"]');
   check(p.d.querySelectorAll("#goals .gtile").length === 16 && p.d.querySelectorAll("#goals .gtile.on").length === 0, "Show Cosmic filters the grid (16 cards, none picked yet)");
   click(p, '[data-gtoggle="90"]');

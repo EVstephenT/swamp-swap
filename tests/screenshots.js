@@ -141,6 +141,9 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10d-goal-editor.png` });
     r.noSidewaysE = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await pg.selectOption("#gSet", "1"); await pg.waitForTimeout(200);
+    await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10e-editor-picked-set.png` });
+    r.pickedSet = await pg.evaluate(() => document.querySelectorAll("#goals .gtile").length);
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();
