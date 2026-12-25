@@ -254,6 +254,18 @@ async function duplicates() {
   d.querySelector('[data-dsort="rarity"]').click();
   const rm = rarOf(), byR = eb.map(x => x.n).sort((a, b) => rm[a] - rm[b] || a - b);
   check(JSON.stringify(nums()) === JSON.stringify(byR) && new Set(Object.values(rm)).size > 1, "Duplicates: Rarity sort, rarest first then card #");
+  // Tribe and Rarity filters (their own, not the Binder's)
+  d.querySelector('[data-dsort="num"]').click();
+  const tribeOf = n => w.eval(`CARD[${n}].tribe`), rarityOf = n => w.eval(`CARD[${n}].rarity`);
+  d.querySelector('#dupes [data-dtribe="Club"]').click();
+  const ec = eb.filter(x => tribeOf(x.n) === "Club"), cc = ec.reduce((a, x) => a + x.extra, 0);
+  check(JSON.stringify(nums()) === JSON.stringify(ec.map(x => x.n)) && head().startsWith(`${cc} duplicate`) && /· Club/.test(head()), `Tribe Club: only Club duplicates (${ec.length} cards, ${cc} copies)`, head());
+  d.querySelector('#dupes [data-drar="Common"]').click();
+  const ecr = ec.filter(x => rarityOf(x.n) === "Common");
+  check(JSON.stringify(nums()) === JSON.stringify(ecr.map(x => x.n)) && /Club, Common/.test(head()), `+ Rarity Common: ${ecr.length} cards`, head());
+  check(d.querySelector("#dupes .ctotal").textContent.includes(solStr(ecr.reduce((a, x) => a + x.v, 0))), "total follows the filters");
+  d.querySelector('#dupes [data-dtribe="all"]').click(); d.querySelector('#dupes [data-drar="all"]').click();
+  check(JSON.stringify(nums()) === JSON.stringify(eb.map(x => x.n)) && w.eval("state.ctribe") === "all", "All / All: back to every duplicate; the Binder's filters untouched");
   // Count: Both / Physical only follow the same rules
   const pick = ALL.find(n => !(inv.get(n) || {}).Base) || 120;   // a card with no digital Base
   const phys = { [pick]: { b: 2 } };

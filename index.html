@@ -1966,7 +1966,10 @@ function promoSection() {
 // both, physical only). The copy kept for Primary is the rarest finish (Cracked Ice > Serialized > Foil > Base), so the
 // extras are the rest. Extras are valued at the snapshot floor of their finish (physical copies at the digital floor,
 // an estimate); in Physical only there are no prices, as elsewhere in My Collection.
-Object.assign(state, { dtrack: "any", dsort: "num", ctribe: "all", crar: "all" });
+Object.assign(state, { dtrack: "any", dsort: "num", ctribe: "all", crar: "all", dtribe: "all", drar: "all" });
+// Duplicates' own Tribe and Rarity filters (Stephen, Dec 25), separate from the Binder's
+const dupesShown = t => dupesFor(t).filter(x => (state.dtribe === "all" || CARD[x.num].tribe === state.dtribe) && (state.drar === "all" || CARD[x.num].rarity === state.drar));
+const dupesFilterTxt = () => [state.dtribe !== "all" && state.dtribe, state.drar !== "all" && state.drar].filter(Boolean).join(", ");
 function dupesFor(track) {
   const out = [];
   for (const c of DATA.cards) {
@@ -2002,9 +2005,13 @@ const extraText = x => Object.entries(x.extra).sort((a, b) => FINISH_ORDER(a[0])
 function renderDupes() {
   const box = $("#dupes"); if (!box || !state.C) return;
   const soon = state.src === "physical", sortBy = soon && state.dsort !== "rarity" ? "num" : state.dsort, t = state.dtrack;
-  const list = sortDupes(dupesFor(t), sortBy);
+  const list = sortDupes(dupesShown(t), sortBy), filt = dupesFilterTxt();
   const copies = list.reduce((a, x) => a + x.n, 0), sum = list.reduce((a, x) => a + x.v, 0), unl = list.reduce((a, x) => a + x.unlisted, 0);
   const anyPhys = list.some(x => x.nPhys);
+  const fchip = (attr, v, label, on) => `<button type="button" class="chip" data-${attr}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
+  const filters = `<div class="cctl dfilt">
+    <div class="row"><span class="lbl">Tribe</span>${fchip("dtribe", "all", "All", state.dtribe === "all")}${Object.keys(DATA.tribes).map(tr => fchip("dtribe", tr, esc(tr), state.dtribe === tr)).join("")}</div>
+    <div class="row"><span class="lbl">Rarity</span>${fchip("drar", "all", "All", state.drar === "all")}${Object.keys(RARITY_RANK).slice().reverse().map(r => fchip("drar", r, `<span class="rar ${r}">${r}</span>`, state.drar === r)).join("")}</div></div>`;
   const tracks = Object.keys(TRACKS).map(k => `<button type="button" data-dtrack="${k}" aria-pressed="${t === k}">${k === "foil" ? "✦ Foil" : TRACKS[k]}</button>`).join("");
   const rows = list.map(x => {
     const c = CARD[x.num], show = Object.keys(x.extra).sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b))[0];
@@ -2015,23 +2022,23 @@ function renderDupes() {
         <span class="sub dline">Extra: ${esc(extraText(x))} · owns ${x.total} (${esc(finishList(x.fins))}${x.nPhys ? `, incl. ${x.nPhys} physical` : ""}) · keeps 1 ${esc(x.keep)} for Primary</span></span>
       <span class="cprice${soon || (!x.v && x.unlisted) ? " na" : ""}">${price}${soon ? "" : physSmall(x.num, show)}</span></div>`;
   }).join("");
-  const title = t === "any" ? "any finish" : TRACKS[t];
-  box.innerHTML = `<article class="set clist">
+  const title = (t === "any" ? "any finish" : TRACKS[t]) + (filt ? " · " + filt : "");
+  box.innerHTML = filters + `<article class="set clist">
     <div class="set-head"><h4>${list.length ? `${copies} duplicate${copies === 1 ? "" : "s"} of ${list.length} card${list.length === 1 ? "" : "s"}: ${title}` : `No duplicates: ${title}`}</h4>
       <div class="ctools"><span class="sorts" role="group" aria-label="Track">${tracks}</span>
       ${list.length ? `<span class="sorts" role="group" aria-label="Sort the duplicates">${(soon ? [["num", "Card #"], ["rarity", "Rarity"]] : [["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]]).map(([k, l]) => `<button type="button" data-dsort="${k}" aria-pressed="${sortBy === k}">${l}</button>`).join("")}</span>
       <button type="button" class="linkish" id="copyDupes">Copy list</button>` : ""}</div></div>
     ${rows}
     ${list.length && !soon ? `<div class="ctotal"><span>Duplicates at floor</span><span><b>${solUsd(sum)}</b>${unl ? ` + ${unl} with no listing` : ""}</span></div>` : ""}
-    ${!list.length ? `<p class="cdone">Every card has just one copy${t === "any" ? "" : ` in ${title}`}.</p>` : ""}
+    ${!list.length ? `<p class="cdone">${filt ? `No duplicates among ${esc(filt)} cards.` : `Every card has just one copy${t === "any" ? "" : ` in ${title}`}.`}</p>` : ""}
     <p class="pnote">A duplicate is a copy beyond your Primary collection${t === "any" ? " (any finish; the rarest finish is the one kept)" : t === "foil" ? " (Foil, Serialized or Cracked Ice; the rarest is the one kept)" : ""}. It follows Count above${state.src === "both" ? ": digital and physical" : state.src === "physical" ? ": physical only" : ": digital only"}.${soon ? " Prices for physical cards are coming soon." : ` Prices are OpenSea floors per copy${anyPhys ? "; physical copies use the digital floor (est.)" : ""}.`}</p>
   </article>`;
 }
 async function copyDupes() {
-  const soon = state.src === "physical", list = sortDupes(dupesFor(state.dtrack), soon && state.dsort !== "rarity" ? "num" : state.dsort);
+  const soon = state.src === "physical", list = sortDupes(dupesShown(state.dtrack), soon && state.dsort !== "rarity" ? "num" : state.dsort);
   const copies = list.reduce((a, x) => a + x.n, 0), sum = list.reduce((a, x) => a + x.v, 0);
   const line = x => `#${x.num} ${CARD[x.num].name}: ${extraText(x)}${x.nPhys ? ` (incl. ${x.nPhys} physical)` : ""}${soon ? "" : `, ${x.v ? solUsd(x.v, ", ") : "no listing"}`}`;
-  const text = `Mudwater duplicates (${state.dtrack === "any" ? "any finish" : TRACKS[state.dtrack]}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""}): ${copies} copies of ${list.length} cards\n\n${list.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(sum, ", ")}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
+  const text = `Mudwater duplicates (${state.dtrack === "any" ? "any finish" : TRACKS[state.dtrack]}${dupesFilterTxt() ? ", " + dupesFilterTxt() : ""}${state.src === "physical" ? ", physical" : state.src === "both" ? ", digital + physical" : ""}): ${copies} copies of ${list.length} cards\n\n${list.map(line).join("\n")}\n\n${soon ? "" : `Total at floor: ${solUsd(sum, ", ")}\nOpenSea floors as of ${snapWhen()}. `}${location.origin + location.pathname}`;
   await copyText(text, "#copyDupes", "List copied");
 }
 // ---------- Goals: private mini collections (Stephen, Dec 24, 2026) ----------
@@ -2957,6 +2964,8 @@ document.addEventListener("click", e => {
   const g = e.target.closest("[data-goal]"); if (g) { state.goal = g.dataset.goal; renderCost(); return; }
   const cs = e.target.closest("[data-csort]"); if (cs) { state.csort = cs.dataset.csort; renderCost(); return; }
   const dt = e.target.closest("[data-dtrack]"); if (dt) { state.dtrack = dt.dataset.dtrack; renderDupes(); return; }
+  const dtr = e.target.closest("[data-dtribe]"); if (dtr) { state.dtribe = dtr.dataset.dtribe; renderDupes(); return; }
+  const drr = e.target.closest("[data-drar]"); if (drr) { state.drar = drr.dataset.drar; renderDupes(); return; }
   const ds = e.target.closest("[data-dsort]"); if (ds) { state.dsort = ds.dataset.dsort; renderDupes(); return; }
   if (e.target.closest("#copyDupes")) { copyDupes(); return; }
   if (e.target.closest("#cpickClear")) { state.cpick[state.goal].clear(); document.querySelectorAll("#cost input[data-cpick]").forEach(i => { i.checked = false; }); renderPickBar(); return; }
