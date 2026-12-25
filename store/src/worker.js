@@ -4,9 +4,11 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker from "./index.js";
 import { makeSetupCode, watchCards } from "./goals.js";
+import { logBuy } from "./ledger.js";
 
 export class GoalsAPI extends WorkerEntrypoint {
   async setupCode() { return makeSetupCode(this.env); }
   async watchCards() { return watchCards(this.env); }
+  async logBuy(b) { return logBuy(this.env, b); }   // one of Stephen's OpenSea purchases, for the P/L ledger
 }
 export default worker;

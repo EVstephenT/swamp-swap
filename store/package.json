@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/store.test.js && node test/goals.test.js",
+    "test": "node test/store.test.js && node test/goals.test.js && node test/ledger.test.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
