@@ -112,14 +112,14 @@ async function costAndCollections() {
   d.querySelector('[data-tier="base|2"]').click();
   const e2 = expect("base", 2);
   check(!d.querySelector("#cbinder").hidden && d.querySelector('[data-ctier="2"]').getAttribute("aria-pressed") === "true" && d.querySelector('[data-cfilter="missing"]').getAttribute("aria-pressed") === "true", "tapping a collection opens it in the Binder, showing missing cards");
-  check(d.querySelectorAll("#cbinder .tile").length === e2.n, `Binder shows the ${e2.n} cards missing from Secondary Base`, d.querySelectorAll("#cbinder .tile").length);
+  check(d.querySelectorAll("#cbinder .tile:not(.promo)").length === e2.n, `Binder shows the ${e2.n} cards missing from Secondary Base`, d.querySelectorAll("#cbinder .tile:not(.promo)").length);
   d.querySelector('[data-ctrack="foil"]').click(); d.querySelector('[data-ctier="1"]').click(); d.querySelector('[data-cfilter="all"]').click();
-  const tiles = d.querySelectorAll("#cbinder .tile"), greyed = d.querySelectorAll("#cbinder .tile.unowned");
+  const tiles = d.querySelectorAll("#cbinder .tile:not(.promo)"), greyed = d.querySelectorAll("#cbinder .tile.unowned:not(.promo)");
   check(tiles.length === 120 && greyed.length === expect("foil").n, "Foil Primary binder: all 120, missing ones greyed", [tiles.length, greyed.length]);
   check([...tiles].every(t => /\/w\/512\//.test(t.querySelector("img").src)), "binder uses official art");
   // Any finish track in the Binder
   d.querySelector('[data-ctrack="any"]').click(); d.querySelector('[data-ctier="2"]').click(); d.querySelector('[data-cfilter="missing"]').click();
-  check(d.querySelectorAll("#cbinder .tile").length === expect("any", 2).n, `Any finish Secondary: ${expect("any", 2).n} missing`, d.querySelectorAll("#cbinder .tile").length);
+  check(d.querySelectorAll("#cbinder .tile:not(.promo)").length === expect("any", 2).n, `Any finish Secondary: ${expect("any", 2).n} missing`, d.querySelectorAll("#cbinder .tile:not(.promo)").length);
   check(!p.errs.length, "no script errors", p.errs);
   return p;
 }
@@ -137,7 +137,7 @@ async function physical() {
   d.querySelector("#ctab-cbinder").click(); d.querySelector('[data-ctrack="base"]').click();
   d.querySelector("#physEdit").click();
   const step = sel => { const b = d.querySelector(`button[data-pstep="${sel}"]`); if (!b) throw new Error("no stepper " + sel); b.click(); };
-  check(d.querySelectorAll("#cbinder .pstep").length === 2 * d.querySelectorAll("#cbinder .tile").length, "marking: a Base and a Foil counter on every tile");
+  check(d.querySelectorAll("#cbinder .tile:not(.promo) .pstep").length === 2 * d.querySelectorAll("#cbinder .tile:not(.promo)").length, "marking: a Base and a Foil counter on every tile");
   check(d.querySelector(`button[data-pstep="${nb}|b|-1"]`).disabled, "− is off at 0");
   step(nb + "|b|1"); step(nb + "|b|1"); step(nb + "|b|1"); step(nb + "|b|-1"); step(nf + "|f|1");
   const phys = { [nb]: { b: 2 } }; phys[nf] = Object.assign(phys[nf] || {}, { f: 1 });
@@ -149,7 +149,7 @@ async function physical() {
   check(/saved in this browser/.test(d.querySelector("#physCount").textContent) && /saved in this browser only/.test(d.querySelector("#cbinder").textContent), "says they're kept in this browser only", d.querySelector("#physCount").textContent);
   const gb = d.querySelector('[data-goal="base"] .gmeta').textContent, eb = expect("base", 1, phys);
   check(gb.startsWith(`${eb.n} card`), `Base goal counts the physical card (${eb.n} to buy)`, gb);
-  check([...d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent === "P×2", "physical badge on the tile shows the count (P×2)");
+  check([...d.querySelectorAll("#cbinder .tile:not(.promo)")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent === "P×2", "physical badge on the tile shows the count (P×2)");
   const eb2 = expect("base", 2, phys);
   d.querySelector("#ctab-runs").click();
   check(d.querySelector('[data-tier="base|2"]').textContent.includes(`${eb2.have}/120`), `2 physical copies count toward the Secondary collection too (${eb2.have}/120)`, d.querySelector('[data-tier="base|2"]').textContent);
@@ -168,7 +168,7 @@ async function physical() {
   check(!d.querySelector("#cbinder .tcp"), "Physical only: no prices on binder tiles");
   d.querySelector('[data-goal="base"]').click(); d.querySelector("#copyList").click(); await sleep(50);
   check(!/SOL|Total at floor/.test(p.clip()) && /physical\)/.test(p.clip()), "Physical only: copied list has cards, no prices", p.clip().slice(0, 120));
-  check([...d.querySelectorAll("#cbinder .tile")].every(t => !t.querySelector(".cnt:not(.phys)")), "Physical only binder shows no digital chips");
+  check([...d.querySelectorAll("#cbinder .tile:not(.promo)")].every(t => !t.querySelector(".cnt:not(.phys)")), "Physical only binder shows no digital chips");
   d.querySelector('[data-src="digital"]').click();
   check(d.querySelector('[data-goal="base"] .gmeta').textContent.startsWith(`${expect("base").n} card`), "Digital leaves physical cards out");
   check(d.querySelector('#cost [data-csort="asc"]').getAttribute("aria-pressed") === "true" && /SOL/.test(d.querySelector('[data-goal="base"] .gsol').textContent), "back on Digital: prices and price sort return");
@@ -322,8 +322,8 @@ async function binderFilters() {
   const p = await open(`https://x.test/swap/?c=${A}`, { fetch }).ready(1200);
   const { d } = p;
   d.querySelector("#ctab-cbinder").click(); d.querySelector('[data-cfilter="all"]').click();
-  const tiles = () => [...d.querySelectorAll("#cbinder .tile")].map(t => +t.querySelector(".no").textContent.slice(1));
-  const tribes = () => [...d.querySelectorAll("#cbinder .tribe h3")].map(h => h.firstChild.textContent.trim());
+  const tiles = () => [...d.querySelectorAll("#cbinder .tile:not(.promo)")].map(t => +t.querySelector(".no").textContent.slice(1));
+  const tribes = () => [...d.querySelectorAll("#cbinder .tribe:not(.promos) h3")].map(h => h.firstChild.textContent.trim());
   check(tiles().length === 120 && tribes().length === 4, "starts with all 120 cards, 4 tribes");
   const RANGE = { Club: [1, 62], Mutant: [63, 84], Cosmic: [85, 100], Arcana: [101, 120] };   // from the official set list
   for (const [tr, [a, b]] of Object.entries(RANGE)) {

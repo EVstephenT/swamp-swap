@@ -421,6 +421,9 @@ body:not(.mode-c) #collection { display: none !important; }
 a.phv:hover { text-decoration: underline; }
 .phv.na { color: var(--muted); }
 .phcredit { font-size: 11.5px; color: var(--muted); }
+.promos h3 { color: #b7a8ff; }
+.tile.promo .art .ph { display: grid; place-items: center; height: 100%; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.tile.promo .tcp a { color: #b7a8ff; text-decoration: none; margin-left: 4px; }
 .gmk { color: #b7a8ff !important; }
 .pltag.cost { color: #f5b46e; border-color: #7a5a3a; }
 .plrates .plgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -709,9 +712,17 @@ async function loadPhysical() {
     if (!r.ok) return;
     const j = await r.json(); if (!j.cards) return;
     for (const [k, v] of Object.entries(j.cards)) physP.set(k, v);
-    physSnap = { updated: new Date(j.updated), urls: j.urls || {}, sealed: j.sealed || {} };
+    physSnap = { updated: new Date(j.updated), urls: j.urls || {}, promos: j.promos || {}, sealed: j.sealed || {} };
   } catch (e) { /* no physical prices: they just don't show */ }
 }
+// ApeFest 2026 promo cards (physical only, handed out at ApeFest; Stephen, Dec 25, 2026). Facts from MudwaterCards.com's API.
+// Marked like other physical cards, saved as marks["prm-01"] = { a: copies }. Pictures and prices come with physical.json.
+const PROMOS = [["prm-01", "Away Game", "Uncommon", "Club"], ["prm-02", "The Joyride", "Uncommon", "Club"], ["prm-03", "Static", "Common", "Cosmic"],
+  ["prm-04", "Signal Rift", "Prestige", "Cosmic"], ["prm-05", "Hall of Mirrors", "Prestige", "Cosmic"], ["prm-06", "Still Here", "Common", "Arcana"],
+  ["prm-07", "Fear & Loathing", "Rare", "Club"], ["prm-08", "Blissfully Unbothered", "Prestige", "Arcana"]].map(([id, name, rarity, tribe]) => ({ id, name, rarity, tribe, label: id.toUpperCase() }));
+const isPromo = k => /^prm-0[1-8]$/.test(k);
+const promoCount = id => (state.phys[id] && state.phys[id].a) || 0;
+const promoInfo = id => (physSnap && physSnap.promos && physSnap.promos[id]) || null;
 const PHYS_FIN = f => f === "Base" ? "Base" : f === "Foil" || f === "any" ? "Foil" : null;   // a custom set's "any" foil → Foil
 function physVal(num, fin) { const f = PHYS_FIN(fin), e = f && physP.get(num + "|" + f); return e && e.v != null ? e.v : null; }
 const VENUE = { ebay: "eBay", grimys: "Grimy's", p2p: "BAYC P2P" };
@@ -726,7 +737,8 @@ function physSmall(num, fin) {
 function physWorth() {
   if (!physSnap) return null;
   let total = 0, priced = 0, unpriced = 0;
-  for (const [num, e] of Object.entries(state.phys || {})) for (const [k, fin] of [["b", "Base"], ["f", "Foil"]]) {
+  for (const [id, e] of Object.entries(state.phys || {})) if (isPromo(id) && e.a) { const v = (promoInfo(id) || {}).v; if (v == null) unpriced += e.a; else { total += e.a * v; priced += e.a; } }
+  for (const [num, e] of Object.entries(state.phys || {})) if (!isPromo(num)) for (const [k, fin] of [["b", "Base"], ["f", "Foil"]]) {
     const n = e[k] || 0; if (!n) continue; const v = physVal(+num, fin);
     if (v == null) unpriced += n; else { total += n * v; priced += n; }
   }
@@ -913,6 +925,7 @@ function tradeInv(inv) {
   if (!ph || !Object.keys(ph).length) return inv;
   const cards = new Map([...inv.cards].map(([n, f]) => [n, { ...f }]));
   for (const [k, e] of Object.entries(ph)) {
+    if (isPromo(k)) continue;   // promos aren't part of the 120-card set
     const n = +k, f = cards.get(n) || {};
     if (e.b) f.Base = (f.Base || 0) + e.b;
     if (e.f) f.Foil = (f.Foil || 0) + e.f;
@@ -920,7 +933,7 @@ function tradeInv(inv) {
   }
   return { ...inv, cards, digital: inv.cards, phys: ph };
 }
-const physCount = inv => { const ph = tradePhys.get(inv.addr); return ph ? Object.values(ph).reduce((t, e) => t + (e.b || 0) + (e.f || 0), 0) : 0; };
+const physCount = inv => { const ph = tradePhys.get(inv.addr); return ph ? Object.entries(ph).reduce((t, [k, e]) => t + (isPromo(k) ? 0 : (e.b || 0) + (e.f || 0)), 0) : 0; };
 // Which copy a spare is: "digital", "physical", or "either" (they own both kinds of that finish).
 function spareSrc(inv, num, finish) {
   if (!inv.phys || (finish !== "Base" && finish !== "Foil")) return "digital";
@@ -1485,6 +1498,7 @@ function qrSvg(text) {   // dark squares on white with a quiet zone, so phone ca
 function normPhys(m) {   // saves from before Dec 12, 2026 were "b" | "f" | "bf" per card
   const out = {};
   for (const [k, v] of Object.entries(m || {})) {
+    if (isPromo(k)) { const a = Math.max(0, Math.min(MAX_PHYS, Math.floor(Number(v && v.a) || 0))); if (a) out[k] = { a }; continue; }
     const e = typeof v === "string" ? { b: v.includes("b") ? 1 : 0, f: v.includes("f") ? 1 : 0 } : { b: Number(v && v.b) || 0, f: Number(v && v.f) || 0 };
     const b = Math.max(0, Math.min(MAX_PHYS, Math.floor(e.b))), f = Math.max(0, Math.min(MAX_PHYS, Math.floor(e.f)));
     if (b || f) out[k] = Object.assign(b ? { b } : {}, f ? { f } : {});
@@ -1500,7 +1514,13 @@ function physKeep(addr, marks) {
 const physCode = addr => store.get("physcodes", {})[addr] || "";
 function setPhysCode(addr, code) { const all = store.get("physcodes", {}); if (code) all[addr] = code; else delete all[addr]; store.set("physcodes", all); }
 function physOf(num) { const e = state.phys[num] || {}; return { b: e.b || 0, f: e.f || 0 }; }
-function physMarked() { return Object.values(state.phys).reduce((t, e) => t + (e.b || 0) + (e.f || 0), 0); }
+function physMarked() { return Object.values(state.phys).reduce((t, e) => t + (e.b || 0) + (e.f || 0) + (e.a || 0), 0); }
+function setPromo(id, n) {
+  const a = Math.max(0, Math.min(MAX_PHYS, n)), next = { ...state.phys };
+  if (a) next[id] = { a }; else delete next[id];
+  state.phys = next; physKeep(state.C.addr, next);
+  if (STORE) queueSave();
+}
 function canEditPhys() { const st = state.sync.status; return st === "idle" || st === "none" || (st === "online" && !!physCode(state.C.addr)); }
 function setPhys(num, kind, n) {
   const e = { ...physOf(num), [kind]: Math.max(0, Math.min(MAX_PHYS, n)) }, next = { ...state.phys };
@@ -1864,7 +1884,28 @@ function renderCBinder() {
     if (setHtml) html += `<section class="tribe"><h3 style="color:${TRIBE_COLOR[tribe]}">${tribe} <small>${sets.reduce((a, s) => a + s.cards.length, 0)} cards · ${sets.length} sets</small></h3>${setHtml}</section>`;
   }
   if (!html.includes('class="tribe"')) html += `<p class="empty">No cards match this filter.</p>`;
+  html += promoSection();
   box.innerHTML = html;
+}
+// ApeFest 2026 promos at the end of the Binder: greyed until marked; + / − while marking, like other physical cards.
+// Follows the Tribe, Rarity and Show filters; shown whatever Count says (they only exist as physical cards).
+function promoSection() {
+  const list = PROMOS.filter(p => (state.ctribe === "all" || state.ctribe === p.tribe) && (state.crar === "all" || state.crar === p.rarity))
+    .filter(p => state.cfilter === "missing" ? !promoCount(p.id) : state.cfilter === "have" ? promoCount(p.id) > 0 : true);
+  if (!list.length) return "";
+  const have = PROMOS.filter(p => promoCount(p.id)).length;
+  const tiles = list.map(p => {
+    const n = promoCount(p.id), info = promoInfo(p.id) || {}, img = info.thumb;
+    return `<div class="tile promo${n ? "" : " unowned"}">
+      <div class="art">${img ? `<img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy">` : `<span class="ph">ApeFest promo</span>`}<span class="no">${esc(p.label)}</span></div>
+      <div class="tn" title="${esc(p.name)}">${esc(p.name)}</div>
+      <div class="own"><div>${n ? `<span class="cnt phys" title="Physical promo: ${n} (marked by hand)">P${n > 1 ? "×" + n : ""}</span>` : `<span class="miss">not marked</span>`}</div></div>
+      ${info.v != null ? `<div class="tcp" title="Physical value from MudwaterCards.com${info.low != null ? ` · cheapest copy $${info.low.toFixed(2)}${info.venue ? " on " + (VENUE[info.venue] || info.venue) : ""}` : ""}"><span>${money(info.v)}</span>${info.url ? `<a href="${esc(info.url)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} promo on MudwaterCards.com">↗</a>` : ""}</div>` : physSnap ? `<div class="tcp na"><span>not priced</span></div>` : ""}
+      ${state.physEdit ? `<div class="physrow"><div class="pstep"><span>Qty</span><button type="button" data-promostep="${p.id}|-1" aria-label="One less ${esc(p.name)} promo"${n ? "" : " disabled"}>−</button><b>${n}</b><button type="button" data-promostep="${p.id}|1" aria-label="One more ${esc(p.name)} promo"${n >= MAX_PHYS ? " disabled" : ""}>+</button></div></div>` : ""}
+    </div>`;
+  }).join("");
+  return `<section class="tribe promos"><h3>ApeFest promos <small>8 physical-only cards · ${have}/8 marked${physSnap ? " · " + physCredit().trim() : ""}</small></h3>
+    <article class="set">${state.physEdit ? "" : `<p class="pnote">Greyed until you mark them: tap <b>Mark physical cards</b> and set how many of each you have.</p>`}<div class="grid">${tiles}</div></article></section>`;
 }
 // Duplicates (Stephen, Dec 21, 2026): copies beyond the Primary collection of a track, following Count (digital,
 // both, physical only). The copy kept for Primary is the rarest finish (Cracked Ice > Serialized > Foil > Base), so the
@@ -2854,6 +2895,15 @@ document.addEventListener("click", e => {
   if (e.target.closest("#codeDone")) { state.sync.newCode = ""; renderPhysStatus(); return; }
   if (e.target.closest("#noteDone")) { state.sync.note = ""; renderPhysStatus(); return; }
   if (e.target.closest("#physRetry")) { state.sync.retry = false; savePhys(state.C.addr); return; }
+  const pp = e.target.closest("[data-promostep]");
+  if (pp && state.C && state.physEdit) {
+    const [id, d] = pp.dataset.promostep.split("|");
+    setPromo(id, promoCount(id) + Number(d));
+    if (+d > 0 && state.src === "digital") state.src = "both";
+    renderCollection();
+    const again = document.querySelector(`[data-promostep="${pp.dataset.promostep}"]`); if (again && !again.disabled) again.focus();
+    return;
+  }
   const ps = e.target.closest("[data-pstep]");
   if (ps && state.C && state.physEdit) {
     const [num, kind, d] = ps.dataset.pstep.split("|");

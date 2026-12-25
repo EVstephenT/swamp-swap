@@ -22,7 +22,8 @@ const LEDGER = { auto: [
   { id: "m4", date: "2026-12-20", type: "buy", kind: "digital", num: null, finish: null, qty: 1, price: 30, cur: "USD", usd: 30, fees: 0, goal: null, sets: 0, item: "Mudwater Pack", market: "OpenSea", note: "" }],
   assign: {}, updated: "2027-01-04T10:00:00.000Z" };   // Stephen's wallet: the only one with the Goals tab
 const PHYSICAL = (() => { const cards = {}, urls = {}; for (let n = 1; n <= 120; n++) { cards[n + "|Base"] = { v: 4 + (n % 7), low: 4 + (n % 7), venue: "grimys", basis: "lowest_listing" }; cards[n + "|Foil"] = n % 3 ? { v: 18 + (n % 11), low: 18 + (n % 11), venue: "ebay", basis: "few_sales" } : null; urls[n] = "https://mudwatercards.com/swamp-origins/" + n; }
-  return { updated: "2026-12-25T20:30:00Z", cards, urls, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } }; })();
+  const promos = { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: "https://mudwatercards.com/apefest-2026/prm-01-away-game", thumb: null }, "prm-05": { name: "Hall of Mirrors", v: 12000, low: 12000, venue: "ebay", url: null, thumb: null }, "prm-07": { name: "Fear & Loathing", v: 255.9, low: 280, venue: "ebay", url: null, thumb: null } };
+  return { updated: "2026-12-25T20:30:00Z", cards, urls, promos, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } }; })();
 const MOVES = [   // one redemption waiting for an answer, one on the way
   { id: "r2", to: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", time: 1798390000, status: "new", redeemed: null, arrived: null, items: [{ id: "Xa", name: "Dead Calm", num: 5, finish: "Foil" }, { id: "Xb", name: "The Swamp", num: 108, finish: "Foil" }] },
   { id: "r1", to: "J2dAPPMJuGu1HSvyMTi2AC6eZzHNV8pgnsqFu7MKHXDF", time: 1798217982, status: "redeemed", redeemed: "2026-12-25", arrived: null, items: [
@@ -132,6 +133,9 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click('[data-pstep="82|b|1"]'); await pg.click('[data-pstep="90|f|1"]'); await pg.waitForTimeout(1200);
     const t90 = pg.locator("#cbinder .tile", { hasText: "#90" }).first(); await t90.scrollIntoViewIfNeeded(); await t90.screenshot({ path: `${OUT}/${name}-9a-tile-counters.png` });
     await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9c-marking-instructions.png` });
+    await pg.click('[data-promostep="prm-01|1"]'); await pg.click('[data-promostep="prm-01|1"]'); await pg.click('[data-promostep="prm-07|1"]'); await pg.waitForTimeout(300);
+    await pg.locator("#cbinder .promos").screenshot({ path: `${OUT}/${name}-9e-promos.png` });
+    r.promos = await pg.evaluate(() => document.querySelector("#cbinder .promos h3").textContent);
     // Note: on the emulated phones, Chromium stops reporting a touch screen once a screenshot taller than the screen has
     // been taken (6c/7/8), so this shot shows the computer version there. The phone version is shot in 6c-edit-on-another-device.
     await pg.click("#physEdit");

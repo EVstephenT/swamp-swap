@@ -3,7 +3,8 @@
 // with attribution", 200 requests an hour per IP; data "for showing to people: not for training AI models, and not for
 // reselling as a feed") and writes physical.json next to index.html: each Swamp Origins card's physical value for Base
 // and Foil (their value: median of 3+ printed sales, else blends, never above the cheapest copy across eBay US, BAYC P2P
-// and Grimy's) plus sealed products. Two requests per run; a failure keeps the previously published file.
+// and Grimy's), the 8 ApeFest promos (with their pictures) and sealed products. About 10 requests per run, twice an hour;
+// a failure keeps the previously published file.
 
 import { writeFile } from "node:fs/promises";
 
@@ -29,6 +30,19 @@ for (const r of rows) {
 }
 const urls = Object.fromEntries(rows.filter(r => r.finish === "base" && typeof r.url === "string" && r.url.startsWith("https://mudwatercards.com/")).map(r => [r.number, r.url]));
 
+// ApeFest 2026 promos (physical only, handed out at ApeFest; Dec 25, 2026): value per promo ("any" finish) and the
+// small card picture MudwaterCards' API gives for it (there's no OpenSea art for these).
+const promos = {};
+for (const r of (p.data || []).filter(r => r.set === "apefest-2026")) {
+  const id = String(r.id || "").split(":").pop(); if (!/^prm-0[1-8]$/.test(id)) continue;
+  promos[id] = { name: String(r.name || "").slice(0, 60), rarity: r.rarity || null, v: money(r.physical_value), low: money(r.physical_low), venue: r.physical_venue || null, basis: r.physical_basis || null,
+    url: typeof r.url === "string" && r.url.startsWith("https://mudwatercards.com/") ? r.url : null, thumb: null };
+}
+for (const id of Object.keys(promos)) {
+  try { const c0 = await get(`/cards/${id}`), c = c0.data || c0, t = c.finishes && c.finishes.any && (c.finishes.any.thumb || c.finishes.any.image); if (typeof t === "string" && t.startsWith("https://mudwatercards.com/")) promos[id].thumb = t; }
+  catch (e) { console.error(`${id} picture:`, e.message); }
+}
+
 let sealed = {};
 try {
   const s = await get("/sealed");
@@ -41,5 +55,5 @@ try {
 
 const priced = Object.values(cards).filter(c => c && c.v != null).length;
 await writeFile(OUT, JSON.stringify({ updated: new Date().toISOString(), as_of: (p.as_of && p.as_of.physical) || null, currency: "USD",
-  source: "Prices by MudwaterCards.com", source_url: "https://mudwatercards.com/", cards, urls, sealed }, null, 1) + "\n");
-console.log(`Wrote ${OUT}: ${rows.length} card/finish rows, ${priced} with a physical value, ${Object.keys(sealed).length} sealed products.`);
+  source: "Prices by MudwaterCards.com", source_url: "https://mudwatercards.com/", cards, urls, promos, sealed }, null, 1) + "\n");
+console.log(`Wrote ${OUT}: ${rows.length} card/finish rows, ${priced} with a physical value, ${Object.keys(promos).length} promos, ${Object.keys(sealed).length} sealed products.`);
