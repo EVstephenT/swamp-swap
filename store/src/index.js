@@ -10,7 +10,9 @@
 //   /moves                   -> cards that left the owner's wallet (redemptions; see moves.js)
 //
 // marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies },
-//           "prm-01".."prm-08": { "a": copies } (ApeFest 2026 promo cards, physical only; Dec 25, 2026) }, counts 0-99.
+//           "prm-01".."prm-08": { "a": copies } (ApeFest 2026 promo cards, physical only; Dec 25, 2026),
+//           "sl-booster-pack" | "sl-booster-box" | "sl-sealed-case" | "sl-first-pull-pack": { "a": count } (sealed products) },
+//           counts 0-99.
 // Only a SHA-256 hash of each edit code is stored. Nobody can recover a lost code, including us.
 
 import { handleGoals } from "./goals.js";
@@ -19,7 +21,7 @@ import { handleMoves } from "./moves.js";
 
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // no 0/O/1/I, so codes are easy to read and type
-const MAX_BODY = 8192, MAX_COPIES = 99, CARDS = 120, PROMO = /^prm-0[1-8]$/;
+const MAX_BODY = 8192, MAX_COPIES = 99, CARDS = 120, PROMO = /^(prm-0[1-8]|sl-(booster-pack|booster-box|sealed-case|first-pull-pack))$/;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
@@ -89,7 +91,8 @@ export function cleanMarks(marks) {
     }
     if (Object.keys(e).length) out[promo ? k : n] = e;
   }
-  const key = k => PROMO.test(k) ? 1000 + Number(k.slice(4)) : Number(k);   // card numbers first, then promos
+  const SL = ["sl-booster-pack", "sl-booster-box", "sl-sealed-case", "sl-first-pull-pack"];
+  const key = k => k.startsWith("sl-") ? 2000 + SL.indexOf(k) : PROMO.test(k) ? 1000 + Number(k.slice(4)) : Number(k);   // cards, promos, sealed
   return Object.fromEntries(Object.entries(out).sort((a, b) => key(a[0]) - key(b[0])));
 }
 
