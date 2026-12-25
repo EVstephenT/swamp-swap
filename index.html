@@ -407,6 +407,9 @@ body:not(.mode-c) #collection { display: none !important; }
 .cform input, .cform select, .plcopy { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); width: 100%; box-sizing: border-box; }
 .plcopy { margin-bottom: 4px; }
 @media (max-width: 640px) { .gcopy { grid-template-columns: 32px minmax(0, 1fr); } .gcopy .gcc, .gcopy .gca { grid-column: 2; } .cform { padding-left: 0; } }
+.gbe { color: var(--you) !important; }
+.pltag.cost { color: #f5b46e; border-color: #7a5a3a; }
+.plrates .plgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .gsets { font-size: 12.5px; font-weight: 600; color: var(--you); }
 .gown { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .gsetsin { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
@@ -1998,6 +2001,28 @@ function gPrice(c) {   // { v (SOL | null = no listing | undefined = unknown), k
 // cards left the wallet, or came off the physical counts when marked sold). Costs: one floor copy per card the copy being
 // collected still needs; "all" = every copy still needed for the active copies, each at today's floor (an estimate).
 const WHERES = ["Whatnot", "eBay", "In person", "OpenSea", "Magic Eden", "Social / direct"];
+// Fee presets (checked Dec 25, 2026 on each marketplace's own pages; the % is adjustable under P/L → Fee rates):
+// Whatnot 8% commission on the sale price (drops to 3% with volume) + 2.9% + $0.30 processing on the whole order (incl.
+// buyer's shipping and tax); eBay trading cards / CCG 13.25% of the whole order + $0.40 per order ($0.30 up to $10);
+// OpenSea 1% (Solana; creator earnings are paid by the buyer); Magic Eden 2%; PayPal Goods & Services 2.99%; in person 0.
+const FEE_DEFAULTS = { Whatnot: 8, eBay: 13.25, OpenSea: 1, "Magic Eden": 2, "Social / direct": 2.99, "In person": 0 };
+const feeRate = w => { const r = state.g.ledger && state.g.ledger.rates; return r && w in r ? r[w] : w in FEE_DEFAULTS ? FEE_DEFAULTS[w] : 0; };
+function feeModel(w) {   // fee = a × price + c × (buyer's shipping + tax) + b
+  const r = feeRate(w), p = r / 100;
+  if (w === "Whatnot") return { a: p + 0.029, c: 0.029, b: 0.30, note: `${r}% commission + 2.9% + $0.30 processing on the whole order` };
+  if (w === "eBay") return { a: p, c: p, b: 0.40, small: 0.30, note: `${r}% of the whole order + $0.40 per order ($0.30 up to $10)` };
+  return { a: p, c: 0, b: 0, note: r ? `${r}% of the sale price` : "no fees" };
+}
+function feeFor(w, price, extra = 0) {
+  const m = feeModel(w); if (!(price > 0)) return 0;
+  const b = w === "eBay" && price + extra <= 10 ? m.small : m.b;
+  return Math.round((m.a * price + m.c * extra + b) * 100) / 100;
+}
+function breakEven(w, cost) {   // the sale price that just covers the cost after this marketplace's fees (before shipping you pay)
+  const m = feeModel(w); let P = (cost + m.b) / (1 - m.a);
+  if (w === "eBay" && P <= 10) P = (cost + m.small) / (1 - m.a);
+  return Math.ceil(P * 100) / 100;
+}
 const gNewCopy = () => ({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), status: "active", created: today(), listed: null, sale: null });
 function gCopiesOf(g) {   // older custom sets had a Sets target (or none): turn it into that many copies
   if (!Array.isArray(g.copies)) g.copies = Array.from({ length: g.sets || 1 }, (_, i) => Object.assign(gNewCopy(), { id: "c" + Date.now().toString(36) + i }));
@@ -2050,19 +2075,29 @@ function gSyncMissing() {
   if (changed) gSave();
 }
 const gSetLabel = (st, g) => !st.target ? "No copies in progress" : st.done ? (st.target > 1 ? `All ${st.target} copies complete ✓` : `Copy ${copyLabel(g, st.active[0])} complete ✓`) : `Collecting copy ${copyLabel(g, st.curCopy)}${st.target > 1 ? ` · ${st.cur - 1} of ${st.target} complete` : ""}`;
+// "You keep $X" (and profit, for a copy) under a sale form; fees follow the marketplace preset until edited by hand
+function saleKeepLine(pre, F, k) {
+  const price = Number(F.price) || 0, mf = Number(F.mfees) || 0, yours = Number(F.yours) || 0, keep = price - mf - yours;
+  return price ? `You keep <b>${money(keep)}</b>${k && k.cards ? ` · profit <b class="${keep - k.cost >= 0 ? "plup" : "pldown"}">${money(keep - k.cost)}</b> (cost ${money(k.cost)})` : ""}. Fees: ${feeModel(F.where).note}.` : `Fees: ${feeModel(F.where).note}.`;
+}
 function copiesHtml(g, st) {
   const costs = gCopyCosts(g), F = state.g.copyForm, ent = id => state.g.ledger && state.g.ledger.manual.find(m => m.id === id);
   const prog = new Map(st.progress.map(p => [p.copy.id, p]));
   const form = c => {
     if (!F || F.copy !== c.id) return "";
     const whereSel = `<select id="cfWhere">${WHERES.map(w => `<option${F.where === w ? " selected" : ""}>${w}</option>`).join("")}</select>`;
+    const k = costs && costs[c.id], beLine = w => k && k.cards ? `Break-even on ${esc(w)}: <b>${money(breakEven(w, k.cost))}</b> (cost ${money(k.cost)}; ${feeModel(w).note}; before shipping you pay).` : "Log this copy's buys in P/L to see its break-even price.";
     if (F.mode === "list") return `<div class="cform"><label>Listed on <input type="date" id="cfDate" value="${esc(F.date)}"></label><label>Where ${whereSel}</label>
       <label>Starting / list price (USD, optional) <input type="number" id="cfPrice" min="0" step="0.01" inputmode="decimal" value="${esc(F.price)}"></label>
+      <p class="pnote wide" id="cfBE">${beLine(F.where)} For an auction, a starting bid at or above break-even means a sale can't lose money.</p>
       <div class="row"><button type="button" class="btn small" id="cfSave">Save</button><button type="button" class="btn small" id="cfCancel">Cancel</button></div></div>`;
     return `<div class="cform"><label>Sold on <input type="date" id="cfDate" value="${esc(F.date)}"></label><label>Where ${whereSel}</label>
       <label>Kind <select id="cfKind"><option value="physical"${F.kind === "physical" ? " selected" : ""}>Physical</option><option value="digital"${F.kind === "digital" ? " selected" : ""}>Digital</option></select></label>
       <label>Sold for (USD) <input type="number" id="cfPrice" min="0" step="0.01" inputmode="decimal" value="${esc(F.price)}"></label>
-      <label>Fees + shipping (USD) <input type="number" id="cfFees" min="0" step="0.01" inputmode="decimal" value="${esc(F.fees)}"></label>
+      <label>Buyer paid shipping + tax <input type="number" id="cfExtra" min="0" step="0.01" inputmode="decimal" value="${esc(F.extra)}" placeholder="0.00"></label>
+      <label>Marketplace fees (auto) <input type="number" id="cfMFees" min="0" step="0.01" inputmode="decimal" value="${esc(F.mfees)}" placeholder="0.00"></label>
+      <label>Your shipping + supplies <input type="number" id="cfYours" min="0" step="0.01" inputmode="decimal" value="${esc(F.yours)}" placeholder="0.00"></label>
+      <p class="pnote wide" id="cfKeep">${saleKeepLine("cf", F, k)}</p>
       <label class="wide">Note <input id="cfNote" maxlength="200" value="${esc(F.note)}"></label>
       <p class="pnote wide">${F.kind === "physical" ? `Saving takes this copy's ${g.cards.filter(c => c.finish === "any").length} foil cards off your physical counts${g.cards.some(c => c.finish !== "any") ? " (Serialized and Cracked Ice cards aren't in physical counts)" : ""}.` : "Digital: the cards leave your wallet when the sale goes through, so counts update by themselves."}</p>
       ${state.g.cfErr ? `<p class="psync err wide" role="alert">${esc(state.g.cfErr)}</p>` : ""}
@@ -2073,7 +2108,9 @@ function copiesHtml(g, st) {
     const status = c.status === "sold" ? `<span class="cst sold">Sold</span> ${e ? `${esc(e.date)}${e.market ? " · " + esc(e.market) : ""}` : ""}`
       : c.status === "listed" ? `<span class="cst listed">Listed</span> ${esc(c.listed.date)}${c.listed.where ? " · " + esc(c.listed.where) : ""}${c.listed.price != null ? ` · ${money(c.listed.price)}` : ""}${p && !p.complete ? ` <span class="cwarn">missing ${g.cards.length - p.have} card${g.cards.length - p.have === 1 ? "" : "s"}</span>` : ""}`
       : p && p.complete ? `<span class="cst done">Complete</span>` : `<span class="cst">Collecting</span> ${p ? `${p.have}/${g.cards.length}` : ""}`;
-    const costTxt = !costs ? "" : k && k.cards ? `cost ${money(k.cost)}${k.cards < g.cards.length ? ` <small>${k.cards}/${g.cards.length} cards with a logged cost</small>` : ""}` : `<small>no logged buys yet</small>`;
+    const beWhere = (c.listed && c.listed.where) || "Whatnot";
+    const be = k && k.cards && c.status !== "sold" && p && p.complete ? `<small class="gbe">break-even ${money(breakEven(beWhere, k.cost))} on ${esc(beWhere)}</small>` : "";
+    const costTxt = !costs ? "" : k && k.cards ? `cost ${money(k.cost)}${k.cards < g.cards.length ? ` <small>${k.cards}/${g.cards.length} cards with a logged cost</small>` : ""}${be}` : `<small>no logged buys yet</small>`;
     const profit = c.status === "sold" && e ? `<span class="gcsold">sold ${money(e.usd)}${e.fees ? ` − ${money(e.fees)} fees` : ""}${k ? ` · <b class="${e.usd - (e.fees || 0) - k.cost >= 0 ? "plup" : "pldown"}">profit ${money(e.usd - (e.fees || 0) - k.cost)}</b>` : ""}</span>` : "";
     const btn = (id, label) => `<button type="button" class="linkish" data-${id}="${c.id}">${label}</button>`;
     const acts = c.status === "sold" ? btn("cundo", "Undo sale") : c.status === "listed" ? `${btn("csell", "Mark sold")} · ${btn("cunlist", "Unlist")}` : p && p.complete ? `${btn("clist", "Mark listed")} · ${btn("csell", "Mark sold")}` : btn("cremove", "Remove");
@@ -2111,7 +2148,7 @@ function renderGoals() {
   if (G.edit) return renderGoalEditor(box);
   const pl = G.view === "pl";
   const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets or P/L"><button type="button" data-gview="goals" aria-pressed="${!pl}">Custom sets</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button></span>
-    ${pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
+    ${pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
@@ -2175,12 +2212,12 @@ async function plLoad() {
   ensureUsd();
   const r = await gApi("/ledger");
   if (!r.ok) { if (state.g.status !== "out") { G.plStatus = "error"; renderGoals(); } return; }
-  G.ledger = { auto: r.j.auto || [], manual: r.j.manual || [], assign: r.j.assign || {} }; G.plStatus = "in"; renderGoals();
+  G.ledger = { auto: r.j.auto || [], manual: r.j.manual || [], assign: r.j.assign || {}, rates: r.j.rates || {} }; G.plStatus = "in"; renderGoals();
 }
 let plSaveTimer = null, plSaving = null, plDirty = false;
 function plSave(now) {
   clearTimeout(plSaveTimer); plDirty = true;
-  const go = () => (plSaving = (async () => { plDirty = false; const L = state.g.ledger; const r = await gApi("/ledger", "PUT", { manual: L.manual, assign: L.assign }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save the P/L just now. Your last change may not be kept."; renderGoals(); } })());
+  const go = () => (plSaving = (async () => { plDirty = false; const L = state.g.ledger; const r = await gApi("/ledger", "PUT", { manual: L.manual, assign: L.assign, rates: L.rates || {} }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save the P/L just now. Your last change may not be kept."; renderGoals(); } })());
   if (now) return go(); plSaveTimer = setTimeout(go, 600);
 }
 async function plFlush() { if (plDirty) { clearTimeout(plSaveTimer); await plSave(true); } else if (plSaving) await plSaving; }
@@ -2196,12 +2233,14 @@ function plEntries() {
   return auto.concat(man).sort((a, b) => (b.time > a.time ? 1 : b.time < a.time ? -1 : 0));
 }
 function plTotals(list) {
-  const t = { spent: 0, sold: 0, saleFees: 0, copies: 0, sets: 0, est: false };
+  const t = { spent: 0, sold: 0, saleFees: 0, copies: 0, sets: 0, other: 0, est: false };
   for (const e of list) {
     if (e.hidden) continue;
     if (e.usd == null) { t.est = true; continue; }
     if (e.est) t.est = true;
-    if (e.type === "buy") { t.spent += e.usd + (e.fees || 0); t.copies += e.qty; } else { t.sold += e.usd; t.saleFees += e.fees || 0; t.sets += e.sets || 0; }
+    if (e.type === "buy") { t.spent += e.usd + (e.fees || 0); if (e.num) t.copies += e.qty; }
+    else if (e.type === "cost") { t.spent += e.usd + (e.fees || 0); t.other += e.usd + (e.fees || 0); }
+    else { t.sold += e.usd; t.saleFees += e.fees || 0; t.sets += e.sets || 0; }
   }
   t.profit = t.sold - t.saleFees - t.spent;
   return t;
@@ -2215,34 +2254,48 @@ function renderPL() {
   const per = goalIds.map(id => ({ id, t: plTotals(all.filter(e => e.goal === id)) })).filter(x => x.t.copies || x.t.sold || x.t.spent || G.list.some(g => g.id === x.id));
   const opt = (sel, ids, extra = "") => `<option value=""${!sel ? " selected" : ""}>${extra || "Not in a custom set"}</option>` + ids.map(id => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(plGoalName(id))}</option>`).join("");
   const F = G.plForm;
-  const form = F ? `<article class="set plform"><h4>${F.type === "sell" ? "Add a sale" : "Add a buy"}</h4>
+  const whereOpts = sel => [...WHERES, "Other"].map(w => `<option${sel === w ? " selected" : ""}>${w}</option>`).join("");
+  const isCard = F && F.what === "card", itemish = F && ["pack", "box", "item"].includes(F.what);
+  const form = !F ? "" : `<article class="set plform"><h4>${F.type === "sell" ? "Add a sale" : F.type === "cost" ? "Add a cost" : "Add a buy"}</h4>
       <div class="plgrid">
         <label>Date <input type="date" id="plDate" value="${esc(F.date)}"></label>
-        <label>Custom set <select id="plGoal">${opt(F.goal, G.list.map(g => g.id))}</select></label>
-        ${F.type === "sell" ? `<label>Sets sold <input type="number" id="plSets" min="0" max="99" step="1" value="${F.sets}"></label>` : ""}
-        <label>Card ${F.type === "sell" ? "(optional)" : ""} <select id="plNum"><option value="">${F.type === "sell" ? "Whole set(s)" : "Pick a card…"}</option>${DATA.cards.map(c => `<option value="${c.number}"${+F.num === c.number ? " selected" : ""}>#${c.number} ${esc(c.name)}</option>`).join("")}</select></label>
-        <label>Finish <select id="plFin">${["", "Base", "Foil", "Serialized", "Cracked Ice 1/1"].map(f => `<option value="${f}"${F.finish === f ? " selected" : ""}>${f || "—"}</option>`).join("")}</select></label>
-        <label>Kind <select id="plKind"><option value="physical"${F.kind === "physical" ? " selected" : ""}>Physical</option><option value="digital"${F.kind === "digital" ? " selected" : ""}>Digital</option></select></label>
-        <label>Qty <input type="number" id="plQty" min="1" max="999" step="1" value="${F.qty}"></label>
-        <label>${F.type === "sell" ? "Sold for" : "Paid"} <span class="plprice"><input type="number" id="plPrice" min="0" step="0.01" inputmode="decimal" value="${F.price}" placeholder="0.00"><select id="plCur"><option${F.cur === "USD" ? " selected" : ""}>USD</option><option${F.cur === "SOL" ? " selected" : ""}>SOL</option></select></span></label>
-        <label>${F.type === "sell" ? "Fees + shipping (USD)" : "Fees + shipping (USD)"} <input type="number" id="plFees" min="0" step="0.01" inputmode="decimal" value="${F.fees}" placeholder="0.00"></label>
-        <label>Where <input id="plMarket" maxlength="40" value="${esc(F.market)}" placeholder="${F.type === "sell" ? "eBay, card show…" : "eBay, Magic Eden…"}"></label>
+        ${F.type === "cost" ? `<label>What <input id="plItem" maxlength="40" value="${esc(F.item)}" placeholder="Redemption fee, supplies…"></label>` :
+          `<label>What <select id="plWhat">${(F.type === "sell" ? [["card", "A card"], ["set", "Whole set(s)"], ["pack", "Pack"], ["box", "Box"], ["item", "Other item"]] : [["card", "A card"], ["pack", "Pack"], ["box", "Box"], ["item", "Other item"]]).map(([k, l]) => `<option value="${k}"${F.what === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>`}
+        ${isCard ? `<label>Card <select id="plNum"><option value="">Pick a card…</option>${DATA.cards.map(c => `<option value="${c.number}"${+F.num === c.number ? " selected" : ""}>#${c.number} ${esc(c.name)}</option>`).join("")}</select></label>
+          <label>Finish <select id="plFin">${["Base", "Foil", "Serialized", "Cracked Ice 1/1"].map(f => `<option value="${f}"${F.finish === f ? " selected" : ""}>${f}</option>`).join("")}</select></label>` : ""}
+        ${itemish ? `<label>Item <input id="plItem" maxlength="40" value="${esc(F.item)}"></label>` : ""}
+        ${F.type !== "cost" && F.what !== "set" ? `<label>Qty <input type="number" id="plQty" min="1" max="999" step="1" value="${F.qty}"></label>` : ""}
+        ${F.what === "set" ? `<label>Sets sold <input type="number" id="plSets" min="1" max="99" step="1" value="${F.sets}"></label>` : ""}
+        ${isCard || F.what === "set" || F.type === "cost" ? `<label>Custom set <select id="plGoal">${opt(F.goal, G.list.map(g => g.id))}</select></label>` : ""}
+        ${F.type !== "cost" ? `<label>Kind <select id="plKind"><option value="physical"${F.kind === "physical" ? " selected" : ""}>Physical</option><option value="digital"${F.kind === "digital" ? " selected" : ""}>Digital</option></select></label>
+          <label>Where <select id="plWhere">${whereOpts(F.where)}</select></label>` : ""}
+        <label>${F.type === "sell" ? "Sold for" : F.type === "cost" ? "Amount" : "Paid"} <span class="plprice"><input type="number" id="plPrice" min="0" step="0.01" inputmode="decimal" value="${esc(F.price)}" placeholder="0.00"><select id="plCur"><option${F.cur === "USD" ? " selected" : ""}>USD</option><option${F.cur === "SOL" ? " selected" : ""}>SOL</option></select></span></label>
+        ${F.type === "sell" ? `<label>Buyer paid shipping + tax <input type="number" id="plExtra" min="0" step="0.01" inputmode="decimal" value="${esc(F.extra)}" placeholder="0.00"></label>
+          <label>Marketplace fees (auto) <input type="number" id="plMFees" min="0" step="0.01" inputmode="decimal" value="${esc(F.mfees)}" placeholder="0.00"></label>
+          <label>Your shipping + supplies <input type="number" id="plYours" min="0" step="0.01" inputmode="decimal" value="${esc(F.yours)}" placeholder="0.00"></label>` :
+          F.type === "buy" ? `<label>Fees + shipping (USD) <input type="number" id="plFees" min="0" step="0.01" inputmode="decimal" value="${esc(F.fees)}" placeholder="0.00"></label>` : ""}
         <label class="wide">Note <input id="plNote" maxlength="200" value="${esc(F.note)}"></label>
+        ${F.type === "sell" ? `<p class="pnote wide" id="plKeep">${saleKeepLine("pl", F, null)}</p>` : F.type === "cost" ? `<p class="pnote wide">USDC counts as USD. Costs add to Spent (and to a custom set's spending when you pick one).</p>` : ""}
       </div>
       ${G.plErr ? `<p class="psync err" role="alert">${esc(G.plErr)}</p>` : ""}
-      <div class="row"><button type="button" class="btn" id="plSaveEntry">Save</button><button type="button" class="btn small" id="plCancel">Cancel</button></div></article>` : "";
+      <div class="row"><button type="button" class="btn" id="plSaveEntry">Save</button><button type="button" class="btn small" id="plCancel">Cancel</button></div></article>`;
+  // Inventory: packs, boxes and other items bought vs sold
+  const inv = {};
+  for (const e of all) if (!e.hidden && e.item && e.type !== "cost" && !e.num) { const x = inv[e.item] = inv[e.item] || { bought: 0, sold: 0, cost: 0, net: 0 }; if (e.type === "buy") { x.bought += e.qty; x.cost += (e.usd || 0) + (e.fees || 0); } else { x.sold += e.qty; x.net += (e.usd || 0) - (e.fees || 0); } }
+  const invHtml = Object.keys(inv).length ? `<article class="set"><div class="set-head"><h4>Packs &amp; items</h4></div><table class="pltable"><thead><tr><th>Item</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
+      ${Object.entries(inv).map(([k, x]) => `<tr><td>${esc(k)}<small>${x.bought - x.sold} in stock · ${x.bought} bought · ${x.sold} sold</small></td><td>${money(x.cost)}</td><td>${money(x.net)}</td><td class="${x.net - x.cost >= 0 ? "plup" : "pldown"}">${money(x.net - x.cost)}</td></tr>`).join("")}</tbody></table></article>` : "";
   const rows = shown.map(e => `<div class="plrow${e.hidden ? " plhidden" : ""}${e.type === "sell" ? " plsell" : ""}">
       <span class="pld">${esc(e.date)}</span>
-      <span class="plwhat"><span class="pltag ${e.type}">${e.type === "sell" ? "Sell" : "Buy"}</span> ${e.num ? `#${e.num} ${esc(CARD[e.num].name)}` : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
-        <small>${e.auto ? "OpenSea (automatic)" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
+      <span class="plwhat"><span class="pltag ${e.type}">${e.type === "sell" ? "Sell" : e.type === "cost" ? "Cost" : "Buy"}</span> ${e.num ? `#${e.num} ${esc(CARD[e.num].name)}` : e.item ? esc(e.item) : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}${e.copy && e.goal ? (() => { const g = state.g.list.find(x => x.id === e.goal), c = g && gCopiesOf(g).find(x => x.id === e.copy); return c ? " · copy " + copyLabel(g, c) : ""; })() : ""}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
+        <small>${e.auto ? "OpenSea (automatic)" : e.type === "cost" ? "Cost" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
       <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>fees ${money(e.fees)}</small>` : ""}</span>
-      <span class="plgoal">${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []))}</select></span>
+      <span class="plgoal">${e.item && e.type !== "cost" ? "" : `${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []))}</select>`}</span>
       <span class="plact">${e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
     </div>`).join("");
   return `${form}
     <article class="set plsum">
       <div class="plcards">
-        <div><small>Spent</small><b>${money(t.spent)}</b><small>${t.copies} card${t.copies === 1 ? "" : "s"} bought</small></div>
+        <div><small>Spent</small><b>${money(t.spent)}</b><small>${t.copies} card${t.copies === 1 ? "" : "s"} bought${t.other ? ` · ${money(t.other)} other costs` : ""}</small></div>
         <div><small>Sold</small><b>${money(t.sold)}</b><small>${t.sets} set${t.sets === 1 ? "" : "s"} sold</small></div>
         <div><small>Sale fees</small><b>${money(t.saleFees)}</b></div>
         <div class="${t.profit >= 0 ? "plup" : "pldown"}"><small>Profit</small><b>${money(t.profit)}</b></div>
@@ -2251,6 +2304,11 @@ function renderPL() {
         ${per.map(x => `<tr><td>${esc(plGoalName(x.id))}<small>${x.t.copies} bought · ${x.t.sets} set${x.t.sets === 1 ? "" : "s"} sold</small></td><td>${money(x.t.spent)}</td><td>${money(x.t.sold - x.t.saleFees)}</td><td class="${x.t.profit >= 0 ? "plup" : "pldown"}">${money(x.t.profit)}</td></tr>`).join("")}
       </tbody></table>
       <p class="pnote">Profit = sales minus sale fees minus everything spent (fees and shipping included). "Sold, net" is after sale fees. Buys waiting for you to pick a custom set count as not in one until you do. OpenSea buys are logged by Swamp Watch from now on, valued in USD at the time.${t.est ? " Entries marked \"today's rate\" had no USD value saved and use today's SOL price." : ""}</p>
+    </article>
+    ${invHtml}
+    <article class="set plrates"><div class="set-head"><h4>Fee rates</h4><div class="ctools"><button type="button" class="linkish" id="plRatesToggle">${G.plRatesOpen ? "Done" : "Adjust"}</button></div></div>
+      ${G.plRatesOpen ? `<div class="plgrid">${WHERES.map(w => `<label>${w} % <input type="number" min="0" max="30" step="0.01" data-plrate="${w}" value="${feeRate(w)}"></label>`).join("")}</div>
+        <p class="pnote">Whatnot's commission drops from 8% toward 3% as your 4-week sales grow; change it here and new sales use it. Whatnot's 2.9% + $0.30 processing and eBay's per-order fee are added automatically.</p>` : `<p class="pnote">${WHERES.map(w => `${w} ${feeRate(w)}%`).join(" · ")}</p>`}
     </article>
     <article class="set">
       <div class="set-head"><h4>Entries <span class="rng">${all.length}</span></h4>
@@ -2265,32 +2323,59 @@ function plCopySel(e) {
 }
 function plCsv() {
   const q = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const head = ["Date", "Type", "Source", "Where", "Kind", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Custom set", "Sets sold", "Note", "Transaction", "Hidden"];
-  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.kind, e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(e.goal), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
+  const head = ["Date", "Type", "Source", "Where", "Kind", "Item", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Custom set", "Sets sold", "Note", "Transaction", "Hidden"];
+  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.type === "cost" ? "" : e.kind, e.item || "", e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(e.goal), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
   const blob = new Blob([[head.join(",")].concat(lines).join("\n")], { type: "text/csv" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `swamp-swap-pl-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove();
   return lines.length;
 }
 function plReadForm() {
-  const v = id => ($("#" + id) || {}).value, F = state.g.plForm;
-  Object.assign(F, { date: v("plDate"), goal: v("plGoal") || null, num: v("plNum") || "", finish: v("plFin") || "", kind: v("plKind"), qty: v("plQty"), price: v("plPrice"), cur: v("plCur"), fees: v("plFees"), market: v("plMarket"), note: v("plNote") });
-  if (F.type === "sell") F.sets = v("plSets");
+  const v = id => { const el = $("#" + id); return el ? el.value : undefined; }, F = state.g.plForm;
+  for (const [k, id] of [["date", "plDate"], ["what", "plWhat"], ["item", "plItem"], ["num", "plNum"], ["finish", "plFin"], ["qty", "plQty"], ["sets", "plSets"], ["goal", "plGoal"], ["kind", "plKind"], ["where", "plWhere"], ["price", "plPrice"], ["cur", "plCur"], ["extra", "plExtra"], ["mfees", "plMFees"], ["yours", "plYours"], ["fees", "plFees"], ["note", "plNote"]]) { const x = v(id); if (x !== undefined) F[k] = x; }
 }
+const ITEM_NAMES = { pack: "Mudwater Pack", box: "Mudwater Box", item: "" };
+// Live fees: marketplace fees follow the preset (price, buyer's shipping + tax, where) until typed over by hand
+function liveFees(pre) {
+  const F = pre === "pl" ? state.g.plForm : state.g.copyForm; if (!F) return;
+  const v = id => { const el = $("#" + pre + id); return el ? el.value : undefined; };
+  if (v("Price") !== undefined) F.price = v("Price"); if (v("Extra") !== undefined) F.extra = v("Extra"); if (v("Yours") !== undefined) F.yours = v("Yours"); if (v("Where") !== undefined) F.where = v("Where");
+  if (!F.mEdited) { F.mfees = F.price === "" ? "" : String(feeFor(F.where, Number(F.price) || 0, Number(F.extra) || 0)); const m = $("#" + pre + "MFees"); if (m) m.value = F.mfees; }
+  else if (v("MFees") !== undefined) F.mfees = v("MFees");
+  let k = null;
+  if (pre === "cf") { const g = state.g.list.find(x => x.id === state.g.open); const cs = g && gCopyCosts(g); k = cs && cs[F.copy]; }
+  const keep = $("#" + pre + (pre === "cf" && F.mode === "list" ? "BE" : "Keep"));
+  if (keep && !(pre === "cf" && F.mode === "list")) keep.innerHTML = saleKeepLine(pre, F, k);
+  if (pre === "cf" && F.mode === "list" && keep) keep.innerHTML = k && k.cards ? `Break-even on ${esc(F.where)}: <b>${money(breakEven(F.where, k.cost))}</b> (cost ${money(k.cost)}; ${feeModel(F.where).note}; before shipping you pay). For an auction, a starting bid at or above break-even means a sale can't lose money.` : "Log this copy's buys in P/L to see its break-even price.";
+}
+document.addEventListener("input", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals") || !t.id) return;
+  const m = t.id.match(/^(pl|cf)(Price|Extra|Yours|MFees)$/); if (!m) return;
+  const F = m[1] === "pl" ? state.g.plForm : state.g.copyForm; if (!F) return;
+  if (m[2] === "MFees") F.mEdited = t.value !== "";
+  liveFees(m[1]);
+});
 document.addEventListener("click", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   const G = state.g, at = sel => t.closest(sel);
   if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plForm = null; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
   if (at("#plRetry")) return plLoad();
-  if (at("#plAddBuy") || at("#plAddSell")) { G.plErr = ""; G.plForm = { type: at("#plAddSell") ? "sell" : "buy", date: today(), goal: null, num: "", finish: at("#plAddSell") ? "" : "Foil", kind: "physical", qty: 1, price: "", cur: "USD", fees: "", sets: at("#plAddSell") ? 1 : 0, market: "", note: "" }; return renderGoals(); }
+  if (at("#plAddBuy") || at("#plAddSell") || at("#plAddCost")) {
+    const type = at("#plAddSell") ? "sell" : at("#plAddCost") ? "cost" : "buy";
+    G.plErr = ""; G.plForm = { type, what: type === "cost" ? "cost" : "card", item: type === "cost" ? "Redemption fee" : "", date: today(), goal: "", num: "", finish: "Foil", kind: "physical", where: type === "sell" ? "Whatnot" : "OpenSea", qty: 1, sets: 1, price: "", cur: "USD", extra: "", mfees: "", mEdited: false, yours: "", fees: "", note: "" };
+    return renderGoals();
+  }
   if (at("#plCancel")) { G.plForm = null; G.plErr = ""; return renderGoals(); }
   if (at("#plSaveEntry")) {
-    plReadForm(); const F = G.plForm, price = Number(F.price), qty = parseInt(F.qty, 10), fees = F.fees === "" ? 0 : Number(F.fees);
-    G.plErr = !/^\d{4}-\d{2}-\d{2}$/.test(F.date || "") ? "Pick a date." : F.type === "buy" && !F.num ? "Pick the card you bought." : !(price >= 0) || F.price === "" ? "Enter the price." : !(qty >= 1) ? "Quantity must be at least 1." : !(fees >= 0) ? "Fees can't be negative." : F.cur === "SOL" && !state.usd ? "Couldn't get today's SOL price to convert. Enter it in USD, or try again in a moment." : "";
+    plReadForm(); const F = G.plForm, card = F.what === "card", item = ["pack", "box", "item", "cost"].includes(F.what);
+    const price = Number(F.price), qty = F.type === "cost" || F.what === "set" ? 1 : parseInt(F.qty, 10);
+    const fees = F.type === "sell" ? (Number(F.mfees) || 0) + (Number(F.yours) || 0) : F.type === "buy" ? (F.fees === "" ? 0 : Number(F.fees)) : 0;
+    G.plErr = !/^\d{4}-\d{2}-\d{2}$/.test(F.date || "") ? "Pick a date." : card && !F.num ? "Pick the card." : item && !(F.item || "").trim() ? "Say what it is (e.g. Mudwater Pack)." : F.price === "" || !(price >= 0) ? "Enter the amount." : !(qty >= 1) ? "Quantity must be at least 1." : !(fees >= 0) ? "Fees can't be negative." : F.cur === "SOL" && !state.usd ? "Couldn't get today's SOL price to convert. Enter it in USD, or try again in a moment." : "";
     if (G.plErr) return renderGoals();
     const usdV = F.cur === "SOL" ? Math.round(price * state.usd.rate * 100) / 100 : price;
-    G.ledger.manual.push({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: F.date, type: F.type, kind: F.kind, num: F.num ? +F.num : null, finish: F.finish || null, qty, price, cur: F.cur, usd: usdV, fees, goal: F.goal || null, sets: F.type === "sell" ? Math.max(0, parseInt(F.sets, 10) || 0) : 0, market: (F.market || "").trim(), note: (F.note || "").trim() });
+    G.ledger.manual.push({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: F.date, type: F.type, kind: F.type === "cost" ? "physical" : F.kind, num: card ? +F.num : null, finish: card ? F.finish : null, qty, price, cur: F.cur, usd: usdV, fees, goal: card || F.what === "set" || F.type === "cost" ? (F.goal || null) : null, copy: null, sets: F.what === "set" ? Math.max(1, parseInt(F.sets, 10) || 1) : 0, item: item ? F.item.trim() : "", market: F.type === "cost" ? "" : F.where === "Other" ? "" : F.where, note: (F.note || "").trim() });
     G.plForm = null; plSave(true); return renderGoals();
   }
+  if (at("#plRatesToggle")) { G.plRatesOpen = !G.plRatesOpen; return renderGoals(); }
   const del = at("[data-pldel]");
   if (del) {
     if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Delete? Tap again"; return; }
@@ -2308,6 +2393,9 @@ document.addEventListener("change", e => {
     if (m) m.copy = copy; else { const a = G.ledger.assign[id] || {}, cur = plEntries().find(x => x.id === id); G.ledger.assign[id] = { goal: "goal" in a ? a.goal : cur ? cur.goal : null, hidden: !!a.hidden, copy }; }
     plSave(); return renderGoals();
   }
+  if (t.dataset.plrate) { const n = Number(t.value); if (n >= 0 && n <= 30) { state.g.ledger.rates = Object.assign({}, state.g.ledger.rates, { [t.dataset.plrate]: n }); plSave(); } return; }
+  if (t.id === "plWhat" || t.id === "plWhere" || t.id === "plKind") { plReadForm(); if (t.id === "plWhat") state.g.plForm.item = ITEM_NAMES[t.value] != null ? ITEM_NAMES[t.value] : state.g.plForm.item; liveFees("pl"); return renderGoals(); }
+  if (t.id === "cfWhere" && state.g.copyForm) { state.g.copyForm.where = t.value; liveFees("cf"); return; }
   if (!t.dataset.plgoal) return;
   const G = state.g, id = t.dataset.plgoal, goal = t.value === "" || t.value === "-" ? null : t.value;
   const m = G.ledger.manual.find(x => x.id === id);
@@ -2360,7 +2448,7 @@ document.addEventListener("click", e => {
   if (cAct) {
     const g = G.list.find(x => x.id === G.open), d = cAct.dataset, cid = d.clist || d.csell || d.cunlist || d.cremove || d.cundo, c = gCopiesOf(g).find(x => x.id === cid);
     if (d.clist) { G.copyForm = { copy: cid, mode: "list", date: today(), where: "Whatnot", price: "" }; G.cfErr = ""; return renderGoals(); }
-    if (d.csell) { G.copyForm = { copy: cid, mode: "sell", date: today(), where: (c.listed && c.listed.where) || "Whatnot", kind: "physical", price: "", fees: "", note: "" }; G.cfErr = ""; if (!G.ledger) plLoad(); return renderGoals(); }
+    if (d.csell) { G.copyForm = { copy: cid, mode: "sell", date: today(), where: (c.listed && c.listed.where) || "Whatnot", kind: "physical", price: "", extra: "", mfees: "", mEdited: false, yours: "", note: "" }; G.cfErr = ""; if (!G.ledger) plLoad(); return renderGoals(); }
     if (d.cunlist) { c.status = "active"; c.listed = null; gSave(true); return renderGoals(); }
     if (d.cremove) {
       if (!cAct.dataset.sure) { cAct.dataset.sure = "1"; cAct.textContent = "Remove? Tap again"; return; }
@@ -2383,8 +2471,8 @@ document.addEventListener("click", e => {
       c.status = "listed"; c.listed = { date: F.date, where: F.where, price: F.price === "" ? null : Math.max(0, Number(F.price)) };
       G.copyForm = null; gSave(true); return renderGoals();
     }
-    Object.assign(F, { kind: v("cfKind"), fees: v("cfFees") || "", note: v("cfNote") || "" });
-    const price = Number(F.price), fees = F.fees === "" ? 0 : Number(F.fees);
+    Object.assign(F, { kind: v("cfKind"), extra: v("cfExtra") || "", mfees: v("cfMFees") || "", yours: v("cfYours") || "", note: v("cfNote") || "" });
+    const price = Number(F.price), fees = (Number(F.mfees) || 0) + (Number(F.yours) || 0);
     G.cfErr = !/^\d{4}-\d{2}-\d{2}$/.test(F.date || "") ? "Pick a date." : F.price === "" || !(price >= 0) ? "Enter what it sold for." : !(fees >= 0) ? "Fees can't be negative." : !G.ledger ? "Still loading your P/L. Try again in a moment." : F.kind === "physical" && !canEditPhys() ? "This browser can't change your physical cards, so it can't take the sold cards off. Use a browser that can (Binder → Mark physical cards)." : "";
     if (G.cfErr) return renderGoals();
     const id = "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

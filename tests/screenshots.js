@@ -17,7 +17,9 @@ const LEDGER = { auto: [
   { id: "os-tx3", date: "2026-12-28T20:40:00.000Z", num: 50, finish: "Base", sol: 0.035, usd: 4.3, tx: "tx3", goals: [] }],
   manual: [
   { id: "m1", date: "2026-12-29", type: "buy", kind: "physical", num: 106, finish: "Foil", qty: 1, price: 85, cur: "USD", usd: 85, fees: 6.5, goal: "arcana", sets: 0, market: "Card show", note: "" },
-  { id: "m2", date: "2027-01-04", type: "sell", kind: "physical", num: null, finish: null, qty: 1, price: 420, cur: "USD", usd: 420, fees: 61.4, goal: "arcana", copy: "ca1", sets: 1, market: "eBay", note: "Sleeved + top loaders" }],
+  { id: "m2", date: "2027-01-04", type: "sell", kind: "physical", num: null, finish: null, qty: 1, price: 420, cur: "USD", usd: 420, fees: 61.4, goal: "arcana", copy: "ca1", sets: 1, market: "eBay", note: "Sleeved + top loaders" },
+  { id: "m3", date: "2026-12-25", type: "cost", kind: "physical", num: null, finish: null, qty: 1, price: 22.14, cur: "USD", usd: 22.14, fees: 0, goal: null, sets: 0, item: "Redemption fee", market: "", note: "55 cards + 1 pack" },
+  { id: "m4", date: "2026-12-20", type: "buy", kind: "digital", num: null, finish: null, qty: 1, price: 30, cur: "USD", usd: 30, fees: 0, goal: null, sets: 0, item: "Mudwater Pack", market: "OpenSea", note: "" }],
   assign: {}, updated: "2027-01-04T10:00:00.000Z" };   // Stephen's wallet: the only one with the Goals tab
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
@@ -155,6 +157,8 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     r.noSidewaysPL = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     r.plProfit = await pg.evaluate(() => [...document.querySelectorAll("#goals .plcards b")].map(b => b.textContent).join(" | "));
     await pg.click("#plAddSell"); await pg.waitForTimeout(200);
+    await pg.fill("#plPrice", "120"); await pg.fill("#plYours", "4.5"); await pg.waitForTimeout(100);
+    r.saleFees = await pg.evaluate(() => document.querySelector("#plMFees").value + " | " + document.querySelector("#plKeep").textContent);
     await pg.locator("#goals .plform").screenshot({ path: `${OUT}/${name}-11b-pl-add-sale.png` });
     await pg.click("#plCancel"); await pg.click('[data-gview="goals"]'); await pg.click('[data-gopen="arcana"]'); await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.selectOption("#gSet", "1"); await pg.waitForTimeout(200);
