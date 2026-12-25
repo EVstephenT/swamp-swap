@@ -60,6 +60,8 @@ check(r.status === 404, "unknown path: 404");
 for (const [bad, why] of [[{ "0": { b: 1 } }, "card 0"], [{ "121": { b: 1 } }, "card 121"], [{ "5": { b: 100 } }, "100 copies"], [{ "5": { b: -1 } }, "negative"], [{ "5": { b: 1.5 } }, "fraction"], [{ "05": { b: 1 } }, "\"05\""], [{ "5": "b" }, "old string format"], [[1, 2], "a list"]])
   check(cleanMarks(bad) === null, `marks refused: ${why}`);
 check(JSON.stringify(cleanMarks({ "9": { b: 0, f: 2 }, "3": { b: 1, f: 0 }, "7": { b: 0 } })) === JSON.stringify({ "3": { b: 1 }, "9": { f: 2 } }), "zero counts dropped, sorted by card number");
+check(JSON.stringify(cleanMarks({ "prm-03": { a: 2 }, "9": { f: 1 }, "prm-01": { a: 1 }, "prm-02": { a: 0 } })) === JSON.stringify({ "9": { f: 1 }, "prm-01": { a: 1 }, "prm-03": { a: 2 } }), "ApeFest promos (prm-01..08, count a): kept after the cards, zero dropped");
+check(cleanMarks({ "prm-09": { a: 1 } }) === null && cleanMarks({ "prm-01": { a: 100 } }) === null && JSON.stringify(cleanMarks({ "prm-01": { b: 3 } })) === "{}", "bad promos refused (prm-09, over 99); promo b/f ignored");
 r = await call("PUT", `/p/${W}`, "{not json", { "X-Edit-Code": code });
 check(r.status === 400, "broken JSON refused");
 r = await call("PUT", `/p/${W}`, JSON.stringify({ marks: {}, pad: "x".repeat(9000) }), { "X-Edit-Code": code });
