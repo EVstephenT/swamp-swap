@@ -421,6 +421,8 @@ body:not(.mode-c) #collection { display: none !important; }
 a.phv:hover { text-decoration: underline; }
 .phv.na { color: var(--muted); }
 .phcredit { font-size: 11.5px; color: var(--muted); }
+.crefresh { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.crefresh small { color: var(--muted); font-size: 12px; }
 .gest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 8px; }
 .gest .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .epick { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
@@ -639,7 +641,8 @@ a.phv:hover { text-decoration: underline; }
     <div class="copts">
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
         <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked">Physical only</button></span>
-        <span class="pcount" id="physCount"></span></div>
+        <span class="pcount" id="physCount"></span>
+        <span class="crefresh"><button type="button" class="btn small" id="cRefresh" title="Re-read your wallet, prices, physical cards, P/L and custom sets now">↻ Refresh</button><small id="cRefreshNote" aria-live="polite"></small></span></div>
       <div id="physSync"></div>
       <p class="pnote" id="cNote"></p>
     </div>
@@ -2899,6 +2902,28 @@ async function showCollection(fromLink) {
   } catch (e) { setStatus(e.message || "Something went wrong reading the wallet.", true); }
   finally { go.disabled = false; }
 }
+// Refresh now (Stephen, Dec 25): re-read the wallet from OpenSea, the price snapshots, physical cards, and (signed in) the
+// custom sets, P/L and redemptions, without reloading the page. Buys show up in P/L once Swamp Watch logs them (within
+// about a minute of buying).
+async function refreshCollection() {
+  if (!state.C) return;
+  const btn = $("#cRefresh"), note = $("#cRefreshNote"), a = state.C.addr;
+  btn.disabled = true; btn.textContent = "↻ Refreshing…"; note.textContent = "";
+  try {
+    const inv = await loadWallet(a, state.nameC === "You" ? "your" : state.nameC);
+    if (!state.C || state.C.addr !== a) return;
+    const before = state.C.total;
+    state.C = inv;
+    prices.clear(); items.clear(); physP.clear();
+    await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
+    const G = state.g;
+    if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.open) await plLoad(); }
+    renderCollection(); setStatus("");
+    const d = inv.total - before;
+    note.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d ? ` · ${d > 0 ? "+" : ""}${d} card${Math.abs(d) === 1 ? "" : "s"} in your wallet` : ""}`;
+  } catch (e) { note.textContent = "Couldn't refresh just now. Try again in a moment."; }
+  finally { btn.disabled = false; btn.textContent = "↻ Refresh"; }
+}
 function collectionUrl() {
   const u = new URL(location.href.split("?")[0].split("#")[0]);
   if (state.C) { u.searchParams.set("c", state.C.addr); if (state.nameC !== "You") u.searchParams.set("cn", state.nameC); }
@@ -2996,6 +3021,7 @@ document.addEventListener("click", e => {
     return;
   }
   if (e.target.closest("#physUnlockBtn")) { unlockPhys($("#physCodeIn").value); return; }
+  if (e.target.closest("#cRefresh")) { refreshCollection(); return; }
   if (e.target.closest("#openShare")) { state.sync.newCode = ""; state.sync.share = true; if (state.qrAfter) { state.qrAfter = false; renderCBinder(); } renderPhysStatus(); const b = $("#physSync"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
   if (e.target.closest("#shareEditLink")) { navigator.share({ title: "Swamp Swap: my physical cards", text: "Open this to edit my Mudwater physical cards on Swamp Swap (private link).", url: editLink(state.C.addr) }).catch(() => {}); return; }
   if (e.target.closest("#copyEditLink")) { copyText(editLink(state.C.addr), "#copyEditLink", "Copied"); return; }

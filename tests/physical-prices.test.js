@@ -1,6 +1,6 @@
 // Physical prices from MudwaterCards.com (physical.json, made by the price workflow): shown under card prices, the worth
 // of the marked physical cards, and missing gracefully when the file isn't there.
-const { A, sleep, nftsFrom, loadFixture, fakeFetch, open, check, done } = require("./lib");
+const { A, sleep, nft, nftsFrom, loadFixture, fakeFetch, open, check, done } = require("./lib");
 
 const [inv] = loadFixture();
 const wa = nftsFrom(inv);
@@ -59,6 +59,14 @@ const physical = { updated: new Date().toISOString(), currency: "USD", source: "
   [...d.querySelectorAll("#cbinder [data-cfilter]")].find(b => b.dataset.cfilter === "have").click(); await sleep(100);
   check(promoTiles().length === 1, "Show Collected: only the marked promo");
   check(!p.errs.length, "no script errors (promos)", p.errs);
+
+  console.log("Refresh");
+  const wallet = { [A]: wa.slice() }, rf = await open(`https://x.test/swap/?c=${A}`, { fetch: fakeFetch({ wallets: wallet, prices, physical }) }).ready(1500);
+  const before = rf.w.eval("state.C.total");
+  wallet[A].push(nft(50, "Foil"), nft(51, "Foil"), nft(52, "Foil"));   // bought 3 cards while the page was open
+  rf.d.querySelector("#cRefresh").click(); await sleep(1500);
+  check(rf.w.eval("state.C.total") === before + 3 && /Updated .* · \+3 cards in your wallet/.test(rf.d.querySelector("#cRefreshNote").textContent) && !rf.d.querySelector("#cRefresh").disabled, "Refresh re-reads the wallet: +3 cards, page not reloaded", rf.d.querySelector("#cRefreshNote").textContent);
+  check(rf.w.eval("prices.size") > 0 && rf.w.eval("physP.size") === 240 && !rf.errs.length, "prices and physical prices reloaded, no script errors", rf.errs);
 
   const q = await open(`https://x.test/swap/?c=${A}`, { fetch: fakeFetch({ wallets: { [A]: wa }, prices }), storage: { "swampswap.physical": JSON.stringify({ [A]: phys }) } }).ready(1500);
   check(!q.d.querySelector("#cost .phv") && !/worth/.test(q.d.querySelector("#physCount").textContent) && q.d.querySelectorAll("#cost .crow").length > 0, "no physical.json: no physical prices, everything else works");

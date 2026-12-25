@@ -270,6 +270,16 @@ const SAVE_WAIT = 900;
   click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TAR}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
   check(st.goals().length === 1, "cleaned up the test goal");
 
+  console.log("Refresh picks up new buys");
+  {
+    p.w.eval(`state.g.view = "pl"; state.g.open = null; state.g.ledger = null; state.g.plStatus = ""; renderGoals();`); await sleep(600);
+    const n0 = p.d.querySelectorAll("#goals .plrow").length;
+    await st.logBuy({ tx: "txRefresh1", num: 52, finish: "Foil", sol: 0.3, usd: 19.63, time: Math.floor(Date.now() / 1000) });
+    click(p, "#cRefresh"); await sleep(2000);
+    check(p.d.querySelectorAll("#goals .plrow").length === n0 + 1 && /#52 /.test(p.d.querySelector("#goals").textContent), "Refresh: a buy Swamp Watch just logged shows up in P/L without reloading", [n0, p.d.querySelectorAll("#goals .plrow").length]);
+    p.w.eval(`state.g.view = "goals"; renderGoals();`);
+  }
+
   console.log("estimates: digital / physical / cheapest");
   {
     const nums = p.w.eval(`DATA.cards.map(c => c.number).filter(n => gOwned({ num: n, finish: "any" }) === 0).slice(0, 3)`);
