@@ -287,6 +287,14 @@ const SAVE_WAIT = 900;
     click(p, '[data-gest="cheapest"]'); await sleep(200);
     const cheap = dig.reduce((a, d) => a + Math.min(d, 10), 0);
     check(tot().includes(fmt(cheap)), "Cheapest: each card at the lower of digital and physical", [tot(), cheap]);
+    const allBtn = () => p.d.querySelector("#gPickAll"), boxes = () => [...p.d.querySelectorAll("#goals input[data-gpick]")];
+    check(allBtn() && allBtn().textContent === "Select all" && boxes().length === 3, "Select all shown for the 3 cards to price");
+    click(p, "#gPickAll");
+    check(boxes().every(b => b.checked) && /3 cards selected/.test(p.d.querySelector("#gPickBar").textContent) && allBtn().textContent === "Select none", "Select all ticks every card; button becomes Select none", p.d.querySelector("#gPickBar").textContent);
+    boxes()[0].click(); 
+    check(allBtn().textContent === "Select all" && /2 cards selected/.test(p.d.querySelector("#gPickBar").textContent), "unticking one: back to Select all, 2 selected");
+    click(p, "#gPickAll"); click(p, "#gPickAll");
+    check(boxes().every(b => !b.checked) && p.d.querySelector("#gPickBar").hidden, "Select none clears them all");
     p.w.eval(`state.g.list = state.g.list.filter(g => g.id !== "estx"); state.g.open = null; gSave(true); renderGoals();`); await sleep(SAVE_WAIT);
   }
 

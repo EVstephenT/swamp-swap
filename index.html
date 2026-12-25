@@ -2373,7 +2373,7 @@ function goalDetail(g) {
   const order = st.rows.slice().sort((a, b) => (a.have - b.have) || (by === "num" ? a.num - b.num : by === "rarity" ? byRarity(a, b) : (a.v == null) - (b.v == null) || (by === "desc" ? (b.v || 0) - (a.v || 0) : (a.v || 0) - (b.v || 0)) || a.num - b.num));
   const rows = order.map(x => {
     const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
-    return `<div class="crow pick${x.have ? " ghave" : ""}">${!x.have && x.v != null ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(x.num) ? " checked" : ""} aria-label="Select #${x.num} ${esc(c.name)}">` : `<span></span>`}
+    return `<div class="crow pick${x.have ? " ghave" : ""}">${gPickable(x) ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(x.num) ? " checked" : ""} aria-label="Select #${x.num} ${esc(c.name)}">` : `<span></span>`}
       <img class="thumb" src="${esc(artFor(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${GFIN[x.finish]}</span><span class="rar ${c.rarity}">${c.rarity}</span>
@@ -2382,7 +2382,8 @@ function goalDetail(g) {
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
-      <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span></div></div>
+      <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span>
+        <button type="button" class="linkish" id="gPickAll"${st.miss.some(gPickable) ? "" : " hidden"}>${st.miss.some(gPickable) && st.miss.filter(gPickable).every(x => state.g.picks.has(x.num)) ? "Select none" : "Select all"}</button></div></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
       <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while your ${st.target} cop${st.target === 1 ? "y" : "ies"} in progress need it, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
@@ -2404,12 +2405,14 @@ function estPick(x) {
   return `<span class="epick" role="group" aria-label="Price #${x.num} as">${btn("digital", "D", E.d, "Digital: OpenSea floor in USD")}${btn("physical", "P", E.p, `Physical: cheapest printed copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""}, incl. stated shipping`)}</span>${x.src ? `<small class="epnote">your pick</small>` : E.fell ? `<small class="epnote">no ${E.want} price</small>` : ""}`;
 }
 const estTotal = t => `<b>${money(t.usd)}</b>${t.dUsd && t.pUsd ? `<small class="esplit">${money(t.dUsd)} digital (${sol(t.dSol)}) + ${money(t.pUsd)} physical</small>` : t.pUsd ? `<small class="esplit">all physical</small>` : t.dUsd ? `<small class="esplit">all digital (${sol(t.dSol)})</small>` : ""}${t.none ? ` + ${t.none} with no price` : ""}`;
+const gPickable = x => !x.have && (x.v != null || (x.est && x.est.e != null));
 function renderGoalPick() {
   const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
-  const st = gStats(g), pk = st.miss.filter(x => state.g.picks.has(x.num) && x.v != null), s = pk.reduce((t, x) => t + x.v, 0);
+  const st = gStats(g), can = st.miss.filter(gPickable), pk = can.filter(x => state.g.picks.has(x.num)), s = pk.reduce((t, x) => t + (x.v || 0), 0);
+  const all = $("#gPickAll"); if (all) { all.textContent = can.length && pk.length === can.length ? "Select none" : "Select all"; all.hidden = !can.length; }
   bar.hidden = !pk.length;
   const eu = pk.reduce((t, x) => t + (x.est.e || 0), 0), phys = pk.some(x => x.est.use === "physical");
-  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${state.usd && phys ? `<b>${money(eu)}</b> <span class="usd">as picked</span>` : `<b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}`}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${state.usd && (phys || pk.some(x => x.v == null)) ? `<b>${money(eu)}</b> <span class="usd">as picked</span>` : `<b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}`}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
 }
 // ---------- P/L: profit and loss for goal sets (Stephen, Dec 24, 2026) ----------
 // OpenSea buys arrive by themselves (Swamp Watch logs every buy by his wallet, with SOL and the USD value at the time);
@@ -2762,6 +2765,13 @@ document.addEventListener("click", e => {
     const g = G.list.find(x => x.id === G.open);
     if (!t.closest("#gDel").dataset.sure) { const b = t.closest("#gDel"); b.dataset.sure = "1"; b.textContent = `Delete "${g.name}"? Tap again`; return; }
     G.list = G.list.filter(x => x.id !== G.open); G.open = null; gSave(true); return renderGoals();
+  }
+  if (at("#gPickAll")) {
+    const g = G.list.find(x => x.id === G.open); if (!g) return;
+    const can = gStats(g).miss.filter(gPickable).map(x => x.num), on = can.length && can.every(n => G.picks.has(n));
+    can.forEach(n => on ? G.picks.delete(n) : G.picks.add(n));
+    document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = G.picks.has(+i.dataset.gpick); });
+    return renderGoalPick();
   }
   if (at("#gPickClear")) { G.picks.clear(); document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = false; }); return renderGoalPick(); }
   // editor
