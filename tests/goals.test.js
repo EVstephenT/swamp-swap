@@ -267,6 +267,37 @@ const SAVE_WAIT = 900;
   click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TAR}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
   check(st.goals().length === 1, "cleaned up the test goal");
 
+  console.log("redemptions");
+  {
+    const OA = "J2dAPPMJuGu1HSvyMTi2AC6eZzHNV8pgnsqFu7MKHXDF", OB = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin";
+    const id = k => ("Xtm" + k).padEnd(43, "a");
+    await st.logMove({ to: OA, time: 1798217982, items: [{ id: id(1), name: "The Skipper", num: 9, finish: "Base" }, { id: id(2), name: "The Skipper", num: 9, finish: "Base" }, { id: id(3), name: "Lion Dance", num: 42, finish: "Foil" }, { id: id(4), name: "Mudwater Pack", num: null, finish: null, pack: true }, { id: id(5), name: "Mystery", num: null, finish: null }] });
+    await st.logMove({ to: OB, time: 1798300000, items: [{ id: id(6), name: "Dead Calm", num: 5, finish: "Foil" }] });
+    p.w.eval(`setPhys(9, "b", 1); setPhys(42, "f", 0); state.g.view = "goals"; state.g.open = null; renderGoals(); movesLoad()`); await sleep(1200);
+    const mvRows = () => [...p.d.querySelectorAll("#goals .gmoves .mvrow")].map(r => r.textContent.replace(/\s+/g, " ").trim());
+    check(mvRows().length === 2 && /1 item left your wallet on .* to 9xQe…VFin/.test(mvRows()[0]) && /5 items left your wallet .* to J2dA…HXDF/.test(mvRows()[1]) && /3 cards \(2 Base, 1 Foil\) \+ 1 pack \+ 1 not identified/.test(mvRows()[1]), "Redemptions card lists both batches, newest first, with what's in them", mvRows());
+    const rid = st.moves().find(b => b.to === OA).id, oid = st.moves().find(b => b.to === OB).id;
+    click(p, `[data-mvshow="${rid}"]`);
+    check(/#9 The Skipper · Base ×2/.test(G(p).textContent) && /Mudwater Pack/.test(G(p).textContent), "Show items lists the cards");
+    click(p, `[data-mvign="${oid}"]`); await sleep(400);
+    check(st.moves().find(b => b.id === oid).status === "ignored" && mvRows().length === 1 && /Show history \(1\)/.test(G(p).textContent), "Not a redemption: hidden under history");
+    click(p, `[data-mvred="${rid}"]`); await sleep(600);
+    check(p.d.querySelector("#mvFee") && /Add 1 Mudwater Pack to Packs/.test(G(p).textContent) && /1 item couldn't be identified/.test(G(p).textContent), "Redeemed form: fee, the pack, a note about the unidentified item");
+    p.d.querySelector("#mvFee").value = "22.14"; p.d.querySelector("#mvPackCost0").value = "30"; click(p, "#mvSave"); await sleep(1500);
+    const L = st.ledger().manual, fe = L.find(m => m.item === "Redemption fee"), pk = L.find(m => m.item === "Mudwater Pack");
+    check(st.moves().find(b => b.id === rid).status === "redeemed" && fe && fe.usd === 22.14 && fe.type === "cost" && pk && pk.type === "buy" && pk.qty === 1 && pk.usd === 30, "saved: on the way, $22.14 redemption fee cost and the pack ($30) in P/L", L);
+    check(/On the way/.test(mvRows()[0]) && p.w.eval("physOf(9).b") === 1, "shows On the way; physical counts not changed yet", mvRows()[0]);
+    click(p, `[data-mvarr="${rid}"]`); await sleep(1500);
+    check(st.moves().find(b => b.id === rid).status === "arrived" && p.w.eval("physOf(9).b") === 3 && p.w.eval("physOf(42).f") === 1 && st.marks(ME)[9].b === 3 && st.marks(ME)[42].f === 1, "Arrived: 2 Base #9 and 1 foil #42 added to physical cards (saved online)", st.marks(ME));
+    check(/Nothing on the way/.test(G(p).textContent), "nothing left on the way");
+    click(p, "#mvHist"); const u = () => p.d.querySelector(`[data-mvundo="${rid}"]`); u().click(); u().click(); await sleep(1500);
+    check(st.moves().find(b => b.id === rid).status === "redeemed" && p.w.eval("physOf(9).b") === 1 && !p.w.eval("physOf(42).f"), "Undo arrived: back to on the way, physical cards taken back off");
+    u().click(); u().click(); await sleep(1500);
+    check(st.moves().find(b => b.id === rid).status === "new" && !st.ledger().manual.some(m => m.note && m.note.startsWith("Redemption ")), "Undo redeemed: back to a question, fee and pack removed from P/L");
+    p.w.eval(`setPhys(9, "b", 0)`); st.kv.delete("owner:moves"); p.w.eval("movesLoad()"); await sleep(600);
+    check(!p.d.querySelector("#goals .gmoves"), "no moves: no Redemptions card");
+  }
+
   console.log("another browser on the same computer signs in with the passkey");
   const p2 = await page({ passkey: pk });
   p2.d.querySelector("#ctab-goals").click();

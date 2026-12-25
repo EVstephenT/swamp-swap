@@ -21,6 +21,10 @@ const LEDGER = { auto: [
   { id: "m3", date: "2026-12-25", type: "cost", kind: "physical", num: null, finish: null, qty: 1, price: 22.14, cur: "USD", usd: 22.14, fees: 0, goal: null, sets: 0, item: "Redemption fee", market: "", note: "55 cards + 1 pack" },
   { id: "m4", date: "2026-12-20", type: "buy", kind: "digital", num: null, finish: null, qty: 1, price: 30, cur: "USD", usd: 30, fees: 0, goal: null, sets: 0, item: "Mudwater Pack", market: "OpenSea", note: "" }],
   assign: {}, updated: "2027-01-04T10:00:00.000Z" };   // Stephen's wallet: the only one with the Goals tab
+const MOVES = [   // one redemption waiting for an answer, one on the way
+  { id: "r2", to: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", time: 1798390000, status: "new", redeemed: null, arrived: null, items: [{ id: "Xa", name: "Dead Calm", num: 5, finish: "Foil" }, { id: "Xb", name: "The Swamp", num: 108, finish: "Foil" }] },
+  { id: "r1", to: "J2dAPPMJuGu1HSvyMTi2AC6eZzHNV8pgnsqFu7MKHXDF", time: 1798217982, status: "redeemed", redeemed: "2026-12-25", arrived: null, items: [
+    ...Array.from({ length: 38 }, (_, i) => ({ id: "B" + i, name: "The Skipper", num: 9, finish: "Base" })), ...Array.from({ length: 17 }, (_, i) => ({ id: "F" + i, name: "The Swamp", num: 108, finish: "Foil" })), { id: "P", name: "Mudwater Pack", num: null, finish: null, pack: true }] }];
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
@@ -51,6 +55,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.route("https://store.test/**", r => { const req = r.request(), h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
       if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
       if (/\/ledger$/.test(req.url())) return r.fulfill({ headers: h, json: LEDGER });   // P/L, signed in
+      if (/\/moves$/.test(req.url())) return r.fulfill({ headers: h, json: { list: MOVES } });   // redemptions, signed in
       if (/\/goals$/.test(req.url())) { if (req.method() === "PUT") goals = JSON.parse(req.postData()).goals; return r.fulfill({ headers: h, json: { goals, updated: new Date().toISOString() } }); }   // Goals, signed in
       if (req.url().endsWith("/verify")) return r.fulfill({ status: 403, headers: h, json: { error: "wrong code" } });
       if (req.method() === "PUT") { const first = !saved; saved = JSON.parse(req.postData()).marks; return r.fulfill({ status: first ? 201 : 200, headers: h, json: first ? { code: "TEST-CODE-1234", updated: new Date().toISOString() } : { updated: new Date().toISOString() } }); }

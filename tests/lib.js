@@ -109,6 +109,7 @@ async function fakeStore(url = "https://store.test", extra = {}) {
   const { handle } = await import("../store/src/index.js");
   const goalsApi = await import("../store/src/goals.js");
   const ledgerApi = await import("../store/src/ledger.js");
+  const movesApi = await import("../store/src/moves.js");
   const m = new Map(), calls = [];
   const env = { RP_ID: "x.test", ORIGIN: "https://x.test", ...extra, PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
   const st = { url, kv: m, calls, down: false,
@@ -129,6 +130,8 @@ async function fakeStore(url = "https://store.test", extra = {}) {
     watch: async () => ({ cards: await goalsApi.watchCards(env) }),
     logBuy: b => ledgerApi.logBuy(env, b),            // what Swamp Watch sends for each of Stephen's OpenSea buys
     ledger() { const v = m.get("owner:ledger"); return v ? JSON.parse(v) : null; },
+    logMove: mv => movesApi.logMove(env, mv),         // what Swamp Watch sends when cards leave Stephen's wallet
+    moves() { const v = m.get("owner:moves"); return v ? JSON.parse(v).list : []; },
     env
   };
   return st;

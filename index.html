@@ -386,6 +386,15 @@ body:not(.mode-c) #collection { display: none !important; }
   .pltable th:nth-child(2), .pltable td:nth-child(2) { display: none; }
 }
 .gbase .gbrows { display: grid; gap: 6px; }
+.gmoves .mvrow { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
+.gmoves .mvrow:first-of-type { border-top: 0; }
+.nw { white-space: nowrap; }
+.mvtxt small { display: block; color: var(--muted); margin-top: 2px; }
+.mvact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mv-redeemed .mvtxt b { color: var(--you); }
+.mv-arrived, .mv-ignored { opacity: .75; }
+.mvlist { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.gcheck { flex-direction: row !important; align-items: center; gap: 8px; }
 .gbrow { display: grid; grid-template-columns: 120px minmax(60px, 1fr) 64px minmax(90px, auto); gap: 10px; align-items: center; font-size: 13px; }
 .gbrow .bar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; } .gbrow .bar i { display: block; height: 100%; background: var(--holo); }
 .gbrow .num, .gbcost { font-family: var(--mono); font-size: 12.5px; } .gbcost { text-align: right; }
@@ -1915,7 +1924,7 @@ async function gApi(path, method = "GET", body) {
   if (r.status === 401) { gSignedOut(); }
   return { ok: r.ok, status: r.status, j };
 }
-function gSignedOut(msg = "") { state.g.ledger = null; state.g.plForm = null; state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
+function gSignedOut(msg = "") { state.g.moves = null; state.g.ledger = null; state.g.plForm = null; state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
 function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
 const passkeysOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
 const gErr = e => e && e.name === "NotAllowedError" ? "Cancelled, or that passkey isn't saved on this device." : "Something went wrong. Try again.";
@@ -1957,6 +1966,77 @@ async function gLoad() {
   if (migrate.length) gSave();   // older custom sets: their Sets target becomes copies
   renderGoals();
   gSyncMissing();
+  movesLoad();
+}
+
+// ---------- Redemptions (Dec 25, 2026) ----------
+// Cards and packs that left Stephen's wallet other than by a sale, logged by Swamp Watch (Swamp Store /moves). A BAYC
+// redemption looks the same as a move to another wallet, so he marks each batch: Redeemed ("on the way", with the fee and
+// any packs added to P/L) → Arrived (adds the cards to his physical counts: Base → base, other finishes → foil), or
+// Not a redemption. Undo is there at each step.
+async function movesLoad() {
+  const r = await gApi("/moves");
+  if (r.ok) { state.g.moves = r.j.list || []; renderGoals(); }
+}
+const shortAddr = a => `${a.slice(0, 4)}…${a.slice(-4)}`, addrTag = a => `<span class="nw">${shortAddr(a)}</span>`;
+const mvDate = t => new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const niceDay = d => d ? new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+function mvSummary(b) {
+  const cards = b.items.filter(i => !i.pack && i.num), packs = b.items.filter(i => i.pack), unknown = b.items.filter(i => !i.pack && !i.num);
+  const byFin = {}; for (const i of cards) byFin[i.finish || "finish unknown"] = (byFin[i.finish || "finish unknown"] || 0) + 1;
+  const packNames = {}; for (const i of packs) packNames[i.name || "Pack"] = (packNames[i.name || "Pack"] || 0) + 1;
+  return { cards, packs, unknown, packNames, text: `${cards.length} card${cards.length === 1 ? "" : "s"}${cards.length ? ` (${Object.entries(byFin).map(([f, n]) => `${n} ${f}`).join(", ")})` : ""}${packs.length ? ` + ${packs.length} pack${packs.length === 1 ? "" : "s"}` : ""}${unknown.length ? ` + ${unknown.length} not identified` : ""}` };
+}
+function mvCardList(b) {
+  const m = new Map();
+  for (const i of b.items) { const k = i.pack ? "p|" + i.name : i.num ? i.num + "|" + i.finish : "u|" + i.name; m.set(k, (m.get(k) || 0) + 1); }
+  return `<div class="mvlist">${[...m].sort((a, c) => (parseInt(a[0]) || 999) - (parseInt(c[0]) || 999)).map(([k, n]) => { const [a, f] = k.split("|"); return `<span>${a === "p" ? esc(f) : a === "u" ? esc(f) + " (card not identified)" : `#${a} ${esc(CARD[a].name)} · ${esc(f === "null" ? "finish unknown" : f)}`}${n > 1 ? ` ×${n}` : ""}</span>`; }).join("")}</div>`;
+}
+function movesCard() {
+  const G = state.g, list = G.moves || []; if (!list.length) return "";
+  const live = list.filter(b => b.status === "new" || b.status === "redeemed"), past = list.filter(b => b.status === "arrived" || b.status === "ignored");
+  const F = G.mvForm;
+  const row = b => {
+    const sm = mvSummary(b), open = G.mvOpen === b.id;
+    let body = "", acts = "";
+    if (b.status === "new") {
+      body = `<b>${b.items.length} item${b.items.length === 1 ? "" : "s"} left your wallet</b> on ${mvDate(b.time)} to ${addrTag(b.to)}<small>${sm.text}. Is this a BAYC redemption?</small>`;
+      acts = F && F.id === b.id ? "" : `<button type="button" class="btn small" data-mvred="${b.id}">Redeemed</button><button type="button" class="btn small" data-mvign="${b.id}">Not a redemption</button>`;
+    } else if (b.status === "redeemed") {
+      body = `<b>🚚 On the way</b> · redeemed ${niceDay(b.redeemed)}<small>${sm.text}. Tap Arrived when they're in your hands; they're added to your physical cards then.</small>`;
+      acts = `<button type="button" class="btn small" data-mvarr="${b.id}">Arrived</button><button type="button" class="linkish" data-mvundo="${b.id}">Undo</button>`;
+    } else if (b.status === "arrived") {
+      body = `<b>✓ Arrived ${niceDay(b.arrived)}</b> · redeemed ${niceDay(b.redeemed)}<small>${sm.text}</small>`;
+      acts = `<button type="button" class="linkish" data-mvundo="${b.id}">Undo arrived</button>`;
+    } else {
+      body = `<b>Not a redemption</b> · ${b.items.length} item${b.items.length === 1 ? "" : "s"} to ${addrTag(b.to)} on ${mvDate(b.time)}`;
+      acts = `<button type="button" class="linkish" data-mvundo="${b.id}">Undo</button>`;
+    }
+    const form = F && F.id === b.id ? `<div class="cform mvform">
+        <label>Redeemed on <input type="date" id="mvDate" value="${esc(F.date)}"></label>
+        <label>Fee + shipping you paid (USD / USDC) <input type="number" id="mvFee" min="0" step="0.01" inputmode="decimal" value="${esc(F.fee)}" placeholder="0.00"></label>
+        ${Object.entries(sm.packNames).map(([name, n], k) => `<label class="wide gcheck"><input type="checkbox" data-mvpack="${k}"${F.packs[k] !== false ? " checked" : ""}> Add ${n} ${esc(name)} to Packs &amp; items</label>
+          <label>What you paid for ${n === 1 ? "it" : "them"} (USD, optional) <input type="number" id="mvPackCost${k}" min="0" step="0.01" inputmode="decimal" value="${esc(F.packCost[k] || "")}" placeholder="0.00"></label>`).join("")}
+        <p class="pnote wide">The fee goes into P/L as a Redemption fee cost. The cards show as on the way until you tap Arrived.${sm.unknown.length ? ` ${sm.unknown.length} item${sm.unknown.length === 1 ? "" : "s"} couldn't be identified; add ${sm.unknown.length === 1 ? "it" : "them"} to your physical cards by hand when they arrive.` : ""}</p>
+        ${G.mvErr ? `<p class="psync err wide" role="alert">${esc(G.mvErr)}</p>` : ""}
+        <div class="row wide"><button type="button" class="btn small" id="mvSave">Save redemption</button><button type="button" class="btn small" id="mvCancel">Cancel</button></div></div>` : "";
+    return `<div class="mvrow mv-${b.status}"><div class="mvtxt">${body}</div><div class="mvact">${acts}<button type="button" class="linkish" data-mvshow="${b.id}">${open ? "Hide" : "Show"} items</button></div>${form}${open ? mvCardList(b) : ""}</div>`;
+  };
+  return `<article class="set gmoves"><div class="set-head"><h4>Redemptions</h4>${past.length ? `<div class="ctools"><button type="button" class="linkish" id="mvHist">${G.mvHist ? "Hide" : "Show"} history (${past.length})</button></div>` : ""}</div>
+    ${live.map(row).join("") || `<p class="pnote">Nothing on the way. Swamp Watch tells you on Telegram when cards leave your wallet.</p>`}
+    ${G.mvHist ? past.map(row).join("") : ""}
+    ${G.mvErr && !F ? `<p class="psync err" role="alert">${esc(G.mvErr)}</p>` : ""}</article>`;
+}
+async function mvSet(b, status, date) {
+  const r = await gApi("/moves", "PUT", { id: b.id, status, date });
+  if (!r.ok) { state.g.mvErr = "Couldn't save that just now. Try again."; renderGoals(); return false; }
+  Object.assign(b, r.j.batch); state.g.mvErr = ""; return true;
+}
+// Physical counts for a batch's identified cards: +1 (arrived) or −1 (undo); Base → base, every other finish → foil
+function mvPhys(b, dir) {
+  const add = {};
+  for (const i of b.items) if (!i.pack && i.num) { const k = i.finish === "Base" ? "b" : "f"; add[i.num] = add[i.num] || { b: 0, f: 0 }; add[i.num][k] += dir; }
+  for (const [num, d] of Object.entries(add)) { const p = physOf(+num); if (d.b) setPhys(+num, "b", p.b + d.b); if (d.f) setPhys(+num, "f", p.f + d.f); }
 }
 
 // What a goal card needs, whether it's collected, and what it costs
@@ -2167,7 +2247,7 @@ function renderGoals() {
       ${st.next ? `<span class="gnext">Next: #${st.next.num} ${esc(CARD[st.next.num].name)} · ${sol(st.next.v)}</span>` : ""}
     </button>`;
   }).join("");
-  box.innerHTML = top + baseSetCard() + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
+  box.innerHTML = top + movesCard() + baseSetCard() + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
 }
 function goalDetail(g) {
   const st = gStats(g), by = state.g.sort;
@@ -2482,6 +2562,51 @@ document.addEventListener("click", e => {
     plSave(true); Object.assign(g, gMissing(g)); gSave(true); return renderGoals();
   }
   if (at("#gBaseToggle")) { G.baseOpen = !G.baseOpen; return renderGoals(); }
+  if (at("#mvHist")) { G.mvHist = !G.mvHist; return renderGoals(); }
+  const mvB = sel => { const el = at(sel); return el && (G.moves || []).find(b => b.id === el.dataset[Object.keys(el.dataset)[0]]); };
+  if (at("[data-mvshow]")) { const id = at("[data-mvshow]").dataset.mvshow; G.mvOpen = G.mvOpen === id ? null : id; return renderGoals(); }
+  if (at("[data-mvred]")) { const b = mvB("[data-mvred]"); G.mvErr = ""; G.mvForm = { id: b.id, date: new Date(b.time * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), fee: "", packs: {}, packCost: {} }; if (!G.ledger) plLoad(); return renderGoals(); }
+  if (at("#mvCancel")) { G.mvForm = null; G.mvErr = ""; return renderGoals(); }
+  if (at("#mvSave")) {
+    const F = G.mvForm, b = G.moves.find(x => x.id === F.id), sm = mvSummary(b);
+    F.date = $("#mvDate").value; F.fee = $("#mvFee").value;
+    Object.keys(sm.packNames).forEach((_, k) => { F.packs[k] = $(`[data-mvpack="${k}"]`).checked; F.packCost[k] = $("#mvPackCost" + k).value; });
+    const fee = F.fee === "" ? 0 : Number(F.fee);
+    G.mvErr = !/^\d{4}-\d{2}-\d{2}$/.test(F.date || "") ? "Pick the date." : !(fee >= 0) ? "The fee can't be negative." : Object.keys(sm.packNames).some((_, k) => F.packCost[k] !== "" && !(Number(F.packCost[k]) >= 0)) ? "A pack's cost can't be negative." : !G.ledger ? "Still loading your P/L. Try again in a moment." : "";
+    if (G.mvErr) return renderGoals();
+    (async () => {
+      if (!(await mvSet(b, "redeemed", F.date))) return;
+      const mid = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), note = `Redemption ${niceDay(F.date)} · ${shortAddr(b.to)}`;
+      if (fee > 0) G.ledger.manual.push({ id: mid(), date: F.date, type: "cost", kind: "physical", num: null, finish: null, qty: 1, price: fee, cur: "USD", usd: fee, fees: 0, goal: null, copy: null, sets: 0, item: "Redemption fee", market: "", note });
+      Object.entries(sm.packNames).forEach(([name, n], k) => { if (F.packs[k] === false) return; const c = Number(F.packCost[k]) || 0; G.ledger.manual.push({ id: mid(), date: F.date, type: "buy", kind: "physical", num: null, finish: null, qty: n, price: c, cur: "USD", usd: c, fees: 0, goal: null, copy: null, sets: 0, item: name.slice(0, 40), market: "", note: note + (F.packCost[k] === "" ? " · cost not entered" : "") }); });
+      if (fee > 0 || Object.keys(sm.packNames).length) plSave(true);
+      G.mvForm = null; renderGoals();
+    })();
+    return;
+  }
+  if (at("[data-mvign]")) { const b = mvB("[data-mvign]"); mvSet(b, "ignored").then(ok => ok && renderGoals()); return; }
+  if (at("[data-mvarr]")) {
+    const b = mvB("[data-mvarr]");
+    if (!canEditPhys()) { G.mvErr = "This browser can't change your physical cards yet (see Physical cards on My Collection). Arrived needs that to add them."; return renderGoals(); }
+    mvSet(b, "arrived", today()).then(ok => { if (ok) { mvPhys(b, 1); renderGoals(); } }); return;
+  }
+  if (at("[data-mvundo]")) {
+    const el = at("[data-mvundo]"), b = mvB("[data-mvundo]");
+    if (!el.dataset.sure) { el.dataset.sure = "1"; el.textContent = "Undo? Tap again"; return; }
+    if (b.status === "arrived" && !canEditPhys()) { G.mvErr = "This browser can't change your physical cards, so it can't take these back off."; return renderGoals(); }
+    const back = b.status === "arrived" ? "redeemed" : "new", wasArrived = b.status === "arrived";
+    mvSet(b, back, back === "redeemed" ? b.redeemed : undefined).then(async ok => {
+      if (!ok) return;
+      if (back === "new" && !G.ledger) await plLoad();
+      if (wasArrived) mvPhys(b, -1);
+      if (back === "new" && G.ledger) {   // un-redeemed: take its fee and packs back out of P/L
+        const n0 = G.ledger.manual.length; G.ledger.manual = G.ledger.manual.filter(m => !(m.note && m.note.startsWith("Redemption ") && m.note.includes(shortAddr(b.to))));
+        if (G.ledger.manual.length !== n0) plSave(true);
+      }
+      renderGoals();
+    });
+    return;
+  }
   if (at("#gNew")) { G.edit = { id: null, name: "", cards: [], tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }
   const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.picks = new Set(); return renderGoals(); }
   if (at("#gBack")) { G.open = null; return renderGoals(); }
