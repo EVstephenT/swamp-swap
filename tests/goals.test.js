@@ -91,7 +91,7 @@ const SAVE_WAIT = 900;
   check(sc(118).finish === "Serialized" && sc(120).finish === "Ice" && sc(90).finish === "any" && !sc(101), "finishes saved per card");
 
   console.log("goal detail");
-  check(/Arcana foils/.test(G(p).textContent) && /Set 1 · \d+\/20/.test(G(p).textContent), "opens the new goal (working on Set 1)");
+  check(/Arcana foils/.test(G(p).textContent) && /Collecting copy #1 · \d+\/20/.test(G(p).textContent), "opens the new custom set (collecting copy #1)");
   const rows = [...p.d.querySelectorAll("#goals .crow")];
   check(rows.length === 20, "one row per card", rows.length);
   const r118 = rows.find(r => /#118 /.test(r.textContent)), r120 = rows.find(r => /#120 /.test(r.textContent));
@@ -127,36 +127,68 @@ const SAVE_WAIT = 900;
   const card = p.d.querySelector("#goals .gcard");
   check(card && /Arcana foils/.test(card.textContent) && /🔔/.test(card.textContent) && /\d+\/20/.test(card.textContent), "goal card: name, alerts bell, progress", card && card.textContent);
 
-  console.log("several sets of a goal");
+  console.log("copies of a custom set");
   click(p, "#gNew");
   for (const n of [103, 107, 108, 114]) { p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, `[data-gtoggle="${n}"]`); }
-  p.d.querySelector("#gName").value = "Tarot run"; click(p, "#gSaveGoal"); await sleep(300);
+  p.d.querySelector("#gName").value = "Tarot run"; click(p, "#gSaveGoal"); await sleep(400);
   // Stitches owns 2 foils each of #103, #107, #108 and 1 of #114. His base set keeps 1 of each, so custom sets can use
-  // 1 spare of #103, #107, #108 and none of #114: Set 1 needs #114
+  // 1 spare of #103, #107, #108 and none of #114
   const head = () => p.d.querySelector("#goals .set-head h4").textContent;
-  check(/Set 1 · 3\/4/.test(head()), "base set kept: 1 spare each of #103/#107/#108, none of #114 → working on Set 1, 3/4", head());
-  check(/To finish Set 1 \(1\)/.test(G(p).textContent) && /1\.14 SOL/.test(p.d.querySelector("#goals .ctotal").textContent), "cost to finish Set 1 = #114's floor", p.d.querySelector("#goals .ctotal").textContent);
+  const copyRows = () => [...p.d.querySelectorAll("#goals .gcopy")].map(r => [...r.children].map(c => c.textContent).join(" ").replace(/\s+/g, " ").trim());
+  const TR = () => st.goals().find(g => g.name === "Tarot run");
+  check(/Collecting copy #1 · 3\/4/.test(head()) && TR().copies.length === 1 && TR().copies[0].status === "active", "new custom set starts with copy #1 (base set kept: #114 has no spare → 3/4)", head());
+  check(/To finish copy #1 \(1\)/.test(G(p).textContent) && /1\.14 SOL/.test(p.d.querySelector("#goals .ctotal").textContent), "cost to finish copy #1 = #114's floor");
   const r103 = () => [...p.d.querySelectorAll("#goals .crow")].find(r => /#103 /.test(r.textContent)).textContent;
-  check(/×1/.test(r103()) && /✓ Set 1/.test(r103()), "rows show spare copies (×1, not ×2: one stays in the base set) and ✓ Set 1", r103());
-  check(!/All \d+ sets/.test(G(p).textContent) && /Open-ended/.test(G(p).textContent), "no all-sets cost without a target");
-  const setT = v => { const i = p.d.querySelector("[data-gsets]"); i.value = v; i.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
-  setT("3"); await sleep(SAVE_WAIT);
-  check(/Set 1 of 3/.test(head()) && /All 3 sets \(9 more copies\)/.test(G(p).textContent) && /9\.78 SOL/.test(G(p).textContent), "target 3: Set 1 of 3, all 3 sets = 9 more copies, 9.78 SOL at floor", G(p).querySelector(".ctotal + .ctotal") && G(p).querySelector(".ctotal + .ctotal").textContent);
-  const tr = st.goals().find(g => g.name === "Tarot run");
-  check(tr.sets === 3 && JSON.stringify(tr.left) === JSON.stringify({ 103: 2, 107: 2, 108: 2, 114: 3 }), "saved: target 3, copies left per card for Swamp Watch (beyond the base set)", tr);
-  click(p, "#goals [data-galerts]"); await sleep(SAVE_WAIT);
-  const tw = (await st.watch()).cards.filter(c => c.goal === "Tarot run");
-  check(tw.length === 4 && tw.find(c => c.num === 114).left === 3, "alerts: all 4 cards until each has 3 spare copies (#114 needs 3)", tw);
-  setT(""); await sleep(SAVE_WAIT);
-  check(JSON.stringify(st.goals().find(g => g.name === "Tarot run").left) === JSON.stringify({ 114: 1 }) && /Set 1 · 3\/4/.test(head()), "back to open-ended: alerts only for what Set 1 needs (#114)");
+  check(/×1/.test(r103()) && /✓ #1/.test(r103()), "rows show spare copies (×1) and ✓ #1", r103());
+  check(copyRows().length === 1 && /#1 Collecting 3\/4/.test(copyRows()[0]) && /Remove/.test(copyRows()[0]), "Copies: #1 Collecting 3/4", copyRows());
+  click(p, "#gAddCopy"); await sleep(300);
+  check(TR().copies.length === 2 && copyRows().length === 2 && /#2 Collecting 0\/4/.test(copyRows()[1]), "+ Start another copy adds #2 (0/4: no card has 2 spares)", copyRows());
+  check(/All 2 copies in progress \(5 more cards\)/.test(G(p).textContent) && /5\.46 SOL/.test(G(p).textContent) && JSON.stringify(TR().left) === JSON.stringify({ 103: 1, 107: 1, 108: 1, 114: 2 }), "all 2 copies: 5 more cards, 5.46 SOL; Swamp Watch told what each card still needs", TR().left);
+  const act = (attr, n) => p.d.querySelector(`#goals [data-${attr}="${TR().copies[n].id}"]`);
+  act("cremove", 1).click(); act("cremove", 1).click(); await sleep(300);
+  check(TR().copies.length === 1 && JSON.stringify(TR().left) === JSON.stringify({ 114: 1 }), "Remove (tap twice) drops copy #2");
   click(p, "#gEdit"); p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, '[data-gtoggle="114"]'); click(p, "#gSaveGoal"); await sleep(300);
-  setT("1");
-  check(/Complete ✓/.test(head()) && !/To finish/.test(G(p).textContent), "without #114 and a target of 1: complete");
+  check(/Copy #1 complete ✓/.test(head()) && /#1 Complete/.test(copyRows()[0]) && /Mark listed/.test(copyRows()[0]) && /no logged buys yet/.test(copyRows()[0]), "without #114: copy #1 Complete, with Mark listed / Mark sold", copyRows());
+
+  // cost per copy, from logged buys (oldest first)
+  const C1 = TR().copies[0].id;
+  p.w.eval(`state.g.ledger.manual.push(
+    { id: "tb1", date: "2026-12-20", type: "buy", kind: "digital", num: 103, finish: "Foil", qty: 1, price: 5, cur: "USD", usd: 5, fees: 0, goal: "${TR().id}", copy: null, sets: 0, market: "", note: "" },
+    { id: "tb2", date: "2026-12-21", type: "buy", kind: "digital", num: 107, finish: "Foil", qty: 1, price: 12, cur: "USD", usd: 12, fees: 0, goal: "${TR().id}", copy: null, sets: 0, market: "", note: "" },
+    { id: "tb3", date: "2026-12-22", type: "buy", kind: "physical", num: 108, finish: "Foil", qty: 1, price: 12, cur: "USD", usd: 12, fees: 2, goal: "${TR().id}", copy: null, sets: 0, market: "", note: "" },
+    { id: "tb4", date: "2026-12-23", type: "buy", kind: "digital", num: 103, finish: "Foil", qty: 1, price: 10, cur: "USD", usd: 10, fees: 0, goal: "${TR().id}", copy: null, sets: 0, market: "", note: "" }); plSave(true); renderGoals();`);
+  await sleep(300);
+  check(/cost \$31\.00/.test(copyRows()[0]) && !/cards with a logged cost/.test(copyRows()[0]), "copy #1 cost = oldest #103 ($5) + #107 ($12) + #108 ($12 + $2 fees) = $31", copyRows()[0]);
+  click(p, "#gAddCopy"); await sleep(300);
+  check(/cost \$10\.00/.test(copyRows()[1]) && /1\/3 cards with a logged cost/.test(copyRows()[1]), "copy #2 gets the later #103 buy ($10)", copyRows()[1]);
+  click(p, '[data-gview="pl"]'); await sleep(200);
+  const tb1 = p.d.querySelector('[data-plcopy="tb1"]');
+  check(tb1 && tb1.options.length === 3, "P/L: buys in a custom set with 2 copies get a copy picker (auto, #1, #2)");
+  tb1.value = TR().copies[1].id; tb1.dispatchEvent(new p.w.Event("change", { bubbles: true })); await sleep(300);
+  click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TR().id}"]`); await sleep(200);
+  check(/cost \$36\.00/.test(copyRows()[0]) && /cost \$5\.00/.test(copyRows()[1]), "moving the $5 buy to #2: #1 = $36, #2 = $5", copyRows());
+  act("cremove", 1).click(); act("cremove", 1).click(); await sleep(300);
+
+  // listed and sold
+  act("clist", 0).click();
+  p.d.querySelector("#cfPrice").value = "50"; click(p, "#cfSave"); await sleep(300);
+  check(TR().copies[0].status === "listed" && TR().copies[0].listed.where === "Whatnot" && TR().copies[0].listed.price === 50 && /#1 Listed .* Whatnot · \$50\.00/.test(copyRows()[0]), "Mark listed: Whatnot, $50 start", copyRows()[0]);
+  p.w.eval(`setPhys(103, "f", 2); setPhys(107, "f", 1)`); await sleep(1200);
+  act("csell", 0).click(); await sleep(100);
+  check(/takes this copy's 3 foil cards off your physical counts/.test(G(p).textContent), "sell form says the 3 foil cards come off physical counts");
+  p.d.querySelector("#cfPrice").value = "120"; p.d.querySelector("#cfFees").value = "15"; click(p, "#cfSave"); await sleep(1200);
+  const saleE = st.ledger().manual.find(m => m.type === "sell");
+  check(TR().copies[0].status === "sold" && saleE && saleE.copy === C1 && saleE.goal === TR().id && saleE.usd === 120 && saleE.fees === 15 && saleE.market === "Whatnot" && saleE.kind === "physical", "Mark sold: P/L sale tied to copy #1 (Whatnot, $120, $15 fees, physical)", saleE);
+  check(p.w.eval("physOf(103).f") === 1 && p.w.eval("physOf(107).f") === 0 && p.w.eval("physOf(108).f") === 0 && st.marks(ME)[103].f === 1, "physical counts: one of each card taken off (and saved online)", st.marks(ME));
+  check(/#1 Sold/.test(copyRows()[0]) && /profit \$74\.00/.test(copyRows()[0]) && /No copies in progress/.test(head()), "sold copy shows profit $74 (120 − 15 − $31; with copy #2 removed, the $5 buy is back in #1)", copyRows()[0]);
+  act("cundo", 0).click(); act("cundo", 0).click(); await sleep(1200);
+  check(TR().copies[0].status === "listed" && !st.ledger().manual.some(m => m.type === "sell") && p.w.eval("physOf(103).f") === 2, "Undo sale: back to Listed, sale removed, physical counts restored");
+  p.w.eval(`setPhys(103, "f", 0); setPhys(107, "f", 0); setPhys(108, "f", 0); state.g.ledger.manual = []; plSave(true)`); await sleep(1200);
   click(p, "#gBack");
   const tc = [...p.d.querySelectorAll("#goals .gcard")].find(c => /Tarot run/.test(c.textContent));
-  check(tc && /Complete ✓/.test(tc.textContent) && /Done ✓/.test(tc.textContent), "goal card shows Complete / Done", tc && tc.textContent);
-  click(p, '[data-gopen]:not([data-gopen="' + st.goals().find(g => g.name === "Arcana foils").id + '"])'); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
-  check(st.goals().length === 1 && st.goals()[0].name === "Arcana foils", "cleaned up the test goal");
+  check(tc && /Copy #1 complete ✓/.test(tc.textContent) && /Done ✓/.test(tc.textContent), "custom set card shows Copy #1 complete / Done", tc && tc.textContent);
+  click(p, `[data-gopen="${TR().id}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
+  check(st.goals().length === 1 && st.goals()[0].name === "Arcana foils", "cleaned up the test custom set");
 
   console.log("P/L");
   click(p, "#gNew"); p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, '[data-gtoggle="103"]');

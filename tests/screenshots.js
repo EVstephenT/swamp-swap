@@ -17,10 +17,10 @@ const LEDGER = { auto: [
   { id: "os-tx3", date: "2026-12-28T20:40:00.000Z", num: 50, finish: "Base", sol: 0.035, usd: 4.3, tx: "tx3", goals: [] }],
   manual: [
   { id: "m1", date: "2026-12-29", type: "buy", kind: "physical", num: 106, finish: "Foil", qty: 1, price: 85, cur: "USD", usd: 85, fees: 6.5, goal: "arcana", sets: 0, market: "Card show", note: "" },
-  { id: "m2", date: "2027-01-04", type: "sell", kind: "physical", num: null, finish: null, qty: 1, price: 420, cur: "USD", usd: 420, fees: 61.4, goal: "arcana", sets: 1, market: "eBay", note: "Sleeved + top loaders" }],
+  { id: "m2", date: "2027-01-04", type: "sell", kind: "physical", num: null, finish: null, qty: 1, price: 420, cur: "USD", usd: 420, fees: 61.4, goal: "arcana", copy: "ca1", sets: 1, market: "eBay", note: "Sleeved + top loaders" }],
   assign: {}, updated: "2027-01-04T10:00:00.000Z" };   // Stephen's wallet: the only one with the Goals tab
 const GOALS = [
-  { id: "arcana", name: "Arcana foils", alerts: true, sets: 3, missing: [], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
+  { id: "arcana", name: "Arcana foils", alerts: true, sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
 const snap = { updated: new Date(Date.now() - 6e5).toISOString(), finishes: ["Base", "Foil", "Serialized"], prices: {} };
 for (let n = 1; n <= 120; n++) { snap.prices[n + "|Base"] = +(0.01 + n / 2000).toFixed(4); snap.prices[n + "|Foil"] = n === 84 || n === 106 ? null : +(0.08 + n / 400).toFixed(4); snap.prices[n + "|Serialized"] = null; }
