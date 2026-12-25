@@ -133,7 +133,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click('[data-pstep="82|b|1"]'); await pg.click('[data-pstep="90|f|1"]'); await pg.waitForTimeout(1200);
     const t90 = pg.locator("#cbinder .tile", { hasText: "#90" }).first(); await t90.scrollIntoViewIfNeeded(); await t90.screenshot({ path: `${OUT}/${name}-9a-tile-counters.png` });
     await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9c-marking-instructions.png` });
-    await pg.click('[data-promostep="prm-01|1"]'); await pg.click('[data-promostep="prm-01|1"]'); await pg.click('[data-promostep="prm-07|1"]'); await pg.waitForTimeout(300);
+    await pg.click('[data-promostep="prm-01|1|b"]'); await pg.click('[data-promostep="prm-01|1|f"]'); await pg.click('[data-promostep="prm-07|1|b"]'); await pg.waitForTimeout(300);
     await pg.locator("#cbinder .promos").first().screenshot({ path: `${OUT}/${name}-9e-promos.png` });
     r.promos = await pg.evaluate(() => document.querySelector("#cbinder .promos h3").textContent);
     await pg.locator("#cbinder .sealedsec").screenshot({ path: `${OUT}/${name}-9f-sealed.png` });

@@ -433,6 +433,8 @@ a.phv:hover { text-decoration: underline; }
 .promos h3 { color: #b7a8ff; }
 .tile.promo .art .ph { display: grid; place-items: center; height: 100%; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .tile.promo .tcp a { color: #b7a8ff; text-decoration: none; margin-left: 4px; }
+.cnt.phys.foil { border-color: #b7a8ff; color: #b7a8ff; }
+.ponly { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .gmk { color: #b7a8ff !important; }
 .pltag.cost { color: #f5b46e; border-color: #7a5a3a; }
 .plrates .plgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
@@ -733,7 +735,10 @@ const PROMOS = [["prm-01", "Away Game", "Uncommon", "Club"], ["prm-02", "The Joy
 const SEALED = [["booster-pack", "Booster Pack"], ["booster-box", "Booster Box"], ["sealed-case", "Sealed Case"], ["first-pull-pack", "ApeFest First Pull Pack"]].map(([id, name]) => ({ id, key: "sl-" + id, name }));
 const isSealedKey = k => /^sl-(booster-pack|booster-box|sealed-case|first-pull-pack)$/.test(k);
 const isPromo = k => /^prm-0[1-8]$/.test(k) || isSealedKey(k);   // marks that aren't one of the 120 cards (promos, sealed)
-const promoCount = id => (state.phys[id] && state.phys[id].a) || 0;
+// Promos have Base and Foil versions, except PRM-08 (Foil only) (Stephen, Dec 25). Sealed products have one count "a".
+const PROMO_FOIL_ONLY = new Set(["prm-08"]);
+const promoFins = id => PROMO_FOIL_ONLY.has(id) ? ["f"] : ["b", "f"];
+const promoCount = (id, kind) => { const e = state.phys[id] || {}; return kind ? e[kind] || 0 : isSealedKey(id) ? e.a || 0 : (e.b || 0) + (e.f || 0); };
 const promoInfo = id => (physSnap && physSnap.promos && physSnap.promos[id]) || null;
 const PHYS_FIN = f => f === "Base" ? "Base" : f === "Foil" || f === "any" ? "Foil" : null;   // a custom set's "any" foil → Foil
 function physVal(num, fin) { const f = PHYS_FIN(fin), e = f && physP.get(num + "|" + f); return e && e.v != null ? e.v : null; }
@@ -750,10 +755,11 @@ function physWorth() {
   if (!physSnap) return null;
   let total = 0, priced = 0, unpriced = 0;
   let sealed = 0;
-  for (const [id, e] of Object.entries(state.phys || {})) if (isPromo(id) && e.a) {
+  for (const [id, e] of Object.entries(state.phys || {})) if (isPromo(id) && (e.a || e.b || e.f)) {
     const v = isSealedKey(id) ? ((physSnap.sealed || {})[id.slice(3)] || {}).v : (promoInfo(id) || {}).v;
     if (isSealedKey(id)) { if (v != null) { total += e.a * v; sealed += e.a * v; } continue; }
-    if (v == null) unpriced += e.a; else { total += e.a * v; priced += e.a; }
+    const n = (e.b || 0) + (e.f || 0) + (e.a || 0);
+    if (v == null) unpriced += n; else { total += n * v; priced += n; }
   }
   for (const [num, e] of Object.entries(state.phys || {})) if (!isPromo(num)) for (const [k, fin] of [["b", "Base"], ["f", "Foil"]]) {
     const n = e[k] || 0; if (!n) continue; const v = physVal(+num, fin);
@@ -1515,7 +1521,17 @@ function qrSvg(text) {   // dark squares on white with a quiet zone, so phone ca
 function normPhys(m) {   // saves from before Dec 12, 2026 were "b" | "f" | "bf" per card
   const out = {};
   for (const [k, v] of Object.entries(m || {})) {
-    if (isPromo(k)) { const a = Math.max(0, Math.min(MAX_PHYS, Math.floor(Number(v && v.a) || 0))); if (a) out[k] = { a }; continue; }
+    if (isPromo(k)) {
+      const n = x => Math.max(0, Math.min(MAX_PHYS, Math.floor(Number(x) || 0)));
+      if (isSealedKey(k)) { const a = n(v && v.a); if (a) out[k] = { a }; continue; }
+      // promos: Base / Foil; the first saves had one count "a" (Stephen had no foil promos then; PRM-08 only comes in Foil)
+      let b = n(v && v.b), f = n(v && v.f); const a = n(v && v.a);
+      if (a) { if (PROMO_FOIL_ONLY.has(k)) f += a; else b += a; }
+      if (PROMO_FOIL_ONLY.has(k)) { f += b; b = 0; }
+      b = Math.min(MAX_PHYS, b); f = Math.min(MAX_PHYS, f);
+      if (b || f) out[k] = Object.assign(b ? { b } : {}, f ? { f } : {});
+      continue;
+    }
     const e = typeof v === "string" ? { b: v.includes("b") ? 1 : 0, f: v.includes("f") ? 1 : 0 } : { b: Number(v && v.b) || 0, f: Number(v && v.f) || 0 };
     const b = Math.max(0, Math.min(MAX_PHYS, Math.floor(e.b))), f = Math.max(0, Math.min(MAX_PHYS, Math.floor(e.f)));
     if (b || f) out[k] = Object.assign(b ? { b } : {}, f ? { f } : {});
@@ -1532,9 +1548,11 @@ const physCode = addr => store.get("physcodes", {})[addr] || "";
 function setPhysCode(addr, code) { const all = store.get("physcodes", {}); if (code) all[addr] = code; else delete all[addr]; store.set("physcodes", all); }
 function physOf(num) { const e = state.phys[num] || {}; return { b: e.b || 0, f: e.f || 0 }; }
 function physMarked() { return Object.entries(state.phys).reduce((t, [k, e]) => t + (isSealedKey(k) ? 0 : (e.b || 0) + (e.f || 0) + (e.a || 0)), 0); }   // cards and promos (not sealed)
-function setPromo(id, n) {
-  const a = Math.max(0, Math.min(MAX_PHYS, n)), next = { ...state.phys };
-  if (a) next[id] = { a }; else delete next[id];
+function setPromo(id, n, kind = "a") {
+  const v = Math.max(0, Math.min(MAX_PHYS, n)), next = { ...state.phys };
+  const e = kind === "a" ? { a: v } : Object.assign({}, state.phys[id], { [kind]: v });
+  for (const k of Object.keys(e)) if (!e[k]) delete e[k];
+  if (Object.keys(e).length) next[id] = e; else delete next[id];
   state.phys = next; physKeep(state.C.addr, next);
   if (STORE) queueSave();
 }
@@ -1932,16 +1950,16 @@ function promoSection() {
   if (!list.length) return "";
   const have = PROMOS.filter(p => promoCount(p.id)).length;
   const tiles = list.map(p => {
-    const n = promoCount(p.id), info = promoInfo(p.id) || {}, img = info.thumb;
+    const n = promoCount(p.id), nb = promoCount(p.id, "b"), nf = promoCount(p.id, "f"), info = promoInfo(p.id) || {}, img = info.thumb;
     return `<div class="tile promo${n ? "" : " unowned"}">
       <div class="art">${img ? `<img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy">` : `<span class="ph">ApeFest promo</span>`}<span class="no">${esc(p.label)}</span></div>
       <div class="tn" title="${esc(p.name)}">${esc(p.name)}</div>
-      <div class="own"><div>${n ? `<span class="cnt phys" title="Physical promo: ${n} (marked by hand)">P${n > 1 ? "×" + n : ""}</span>` : `<span class="miss">not marked</span>`}</div></div>
-      ${info.v != null ? `<div class="tcp" title="Physical value from MudwaterCards.com${info.low != null ? ` · cheapest copy $${info.low.toFixed(2)}${info.venue ? " on " + (VENUE[info.venue] || info.venue) : ""}` : ""}"><span>${money(info.v)}</span>${info.url ? `<a href="${esc(info.url)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} promo on MudwaterCards.com">↗</a>` : ""}</div>` : physSnap ? `<div class="tcp na"><span>not priced</span></div>` : ""}
-      ${state.physEdit ? `<div class="physrow"><div class="pstep"><span>Qty</span><button type="button" data-promostep="${p.id}|-1" aria-label="One less ${esc(p.name)} promo"${n ? "" : " disabled"}>−</button><b>${n}</b><button type="button" data-promostep="${p.id}|1" aria-label="One more ${esc(p.name)} promo"${n >= MAX_PHYS ? " disabled" : ""}>+</button></div></div>` : ""}
+      <div class="own"><div>${n ? [nb && `<span class="cnt phys" title="Physical Base promo (marked by hand)">B×${nb}</span>`, nf && `<span class="cnt phys foil" title="Physical Foil promo (marked by hand)">F×${nf}</span>`].filter(Boolean).join("") : `<span class="miss">not marked</span>`}${PROMO_FOIL_ONLY.has(p.id) ? `<small class="ponly">Foil only</small>` : ""}</div></div>
+      ${info.v != null ? `<div class="tcp" title="Physical value from MudwaterCards.com${info.low != null ? ` · cheapest copy $${info.low.toFixed(2)}${info.venue ? " on " + (VENUE[info.venue] || info.venue) : ""}` : ""} · one price per promo (not split by Base or Foil)"><span>${money(info.v)}</span>${info.url ? `<a href="${esc(info.url)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} promo on MudwaterCards.com">↗</a>` : ""}</div>` : physSnap ? `<div class="tcp na"><span>not priced</span></div>` : ""}
+      ${state.physEdit ? `<div class="physrow">${promoFins(p.id).map(k => { const c = k === "b" ? nb : nf, lb = k === "b" ? "Base" : "Foil"; return `<div class="pstep"><span>${lb}</span><button type="button" data-promostep="${p.id}|-1|${k}" aria-label="One less ${lb} ${esc(p.name)} promo"${c ? "" : " disabled"}>−</button><b>${c}</b><button type="button" data-promostep="${p.id}|1|${k}" aria-label="One more ${lb} ${esc(p.name)} promo"${c >= MAX_PHYS ? " disabled" : ""}>+</button></div>`; }).join("")}</div>` : ""}
     </div>`;
   }).join("");
-  return `<section class="tribe promos"><h3>ApeFest promos <small>8 physical-only cards · ${have}/8 marked${physSnap ? " · " + physCredit().trim() : ""}</small></h3>
+  return `<section class="tribe promos"><h3>ApeFest promos <small>8 physical-only cards (Base and Foil; PRM-08 Foil only) · ${have}/8 marked${physSnap ? " · " + physCredit().trim() : ""}</small></h3>
     <article class="set">${state.physEdit ? "" : `<p class="pnote">Greyed until you mark them: tap <b>Mark physical cards</b> and set how many of each you have.</p>`}<div class="grid">${tiles}</div></article></section>`;
 }
 // Duplicates (Stephen, Dec 21, 2026): copies beyond the Primary collection of a track, following Count (digital,
@@ -2978,8 +2996,8 @@ document.addEventListener("click", e => {
   if (e.target.closest("#physRetry")) { state.sync.retry = false; savePhys(state.C.addr); return; }
   const pp = e.target.closest("[data-promostep]");
   if (pp && state.C && state.physEdit) {
-    const [id, d] = pp.dataset.promostep.split("|");
-    setPromo(id, promoCount(id) + Number(d));
+    const [id, d, kind = "a"] = pp.dataset.promostep.split("|");
+    setPromo(id, (kind === "a" ? promoCount(id) : promoCount(id, kind)) + Number(d), kind);
     if (+d > 0 && state.src === "digital") state.src = "both";
     renderCollection();
     const again = document.querySelector(`[data-promostep="${pp.dataset.promostep}"]`); if (again && !again.disabled) again.focus();
