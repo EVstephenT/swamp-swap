@@ -41,10 +41,11 @@ function loadFixture() { return fs.readFileSync(path.join(__dirname, "fixtures",
 
 // Fake fetch. wallets: {addr: [nft...]}. prices: {"num|Finish": SOL or null} used for both prices.json and live lookups.
 // snapshot: false makes prices.json return 404. items: {"num|Finish": OpenSea item ID} for those listings (optional;
-// older snapshots have none).
-function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["Base", "Foil", "Serialized"], calls = {} }) {
+// older snapshots have none). physical: the physical.json to serve (MudwaterCards prices), or null for 404.
+function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["Base", "Foil", "Serialized"], calls = {}, physical = null }) {
   const json = b => ({ ok: true, status: 200, json: async () => b });
   return async url => {
+    if (url === "physical.json") { calls.physical = (calls.physical || 0) + 1; return physical ? json(physical) : { ok: false, status: 404, json: async () => ({}) }; }
     if (url === "prices.json") {
       calls.snapshot = (calls.snapshot || 0) + 1;
       return snapshot ? json({ updated: new Date(Date.now() - 6e5).toISOString(), finishes, prices, ...(items ? { items } : {}) }) : { ok: false, status: 404, json: async () => ({}) };

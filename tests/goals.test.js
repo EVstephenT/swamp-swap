@@ -12,7 +12,9 @@ const SAVE_WAIT = 900;
 
 (async () => {
   const st = await fakeStore("https://store.test");
-  const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa, [A]: wa }, prices, items })));
+  const physCards = {}; for (let n = 1; n <= 120; n++) { physCards[n + "|Base"] = { v: 1, low: 1, venue: "grimys", basis: "lowest_listing" }; physCards[n + "|Foil"] = { v: 10, low: 10, venue: "ebay", basis: "lowest_listing" }; }
+  const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } };
+  const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa, [A]: wa }, prices, items, physical })));
   const page = (opts = {}, addr = ME) => open(`https://x.test/swap/?c=${addr}`, { fetch, store: st.url, ...opts }).ready(1300);
   const G = p => p.d.querySelector("#goals");
   const click = (p, sel) => { const e = p.d.querySelector(sel); if (!e) throw new Error("missing " + sel); e.click(); };
@@ -178,6 +180,7 @@ const SAVE_WAIT = 900;
   p.d.querySelector("#cfPrice").value = "50"; click(p, "#cfSave"); await sleep(300);
   check(TR().copies[0].status === "listed" && TR().copies[0].listed.where === "Whatnot" && TR().copies[0].listed.price === 50 && /#1 Listed .* Whatnot · \$50\.00/.test(copyRows()[0]), "Mark listed: Whatnot, $50 start", copyRows()[0]);
   check(/break-even \$35\.13 on Whatnot/.test(copyRows()[0]), "listed copy shows its break-even on Whatnot", copyRows()[0]);
+  check(/market ≈ \$30\.00/.test(copyRows()[0]), "listed copy shows its physical market value: 3 foils × $10 = $30", copyRows()[0]);
   p.w.eval(`setPhys(103, "f", 2); setPhys(107, "f", 1)`); await sleep(1200);
   act("csell", 0).click(); await sleep(100);
   check(/takes this copy's 3 foil cards off your physical counts/.test(G(p).textContent), "sell form says the 3 foil cards come off physical counts");
@@ -254,7 +257,7 @@ const SAVE_WAIT = 900;
   check(p.d.querySelector("#plMFees").value === "3.03", "Whatnot fees on a $25 pack: $3.03", p.d.querySelector("#plMFees").value);
   click(p, "#plSaveEntry"); await sleep(300);
   const packRow = [...p.d.querySelectorAll("#goals .pltable tbody tr")].find(r => r.textContent.startsWith("Mudwater Pack"));
-  check(packRow && /^Mudwater Pack2 in stock · 3 bought · 1 sold\$30\.00\$21\.97−\$8\.03$/.test(packRow.textContent), "Packs & items: 2 in stock, spent $30, sold net $21.97", packRow && packRow.textContent);
+  check(packRow && /^Mudwater Pack2 in stock · 3 bought · 1 sold · market \$55\.99 each \(\$111\.98 in stock\)\$30\.00\$21\.97−\$8\.03$/.test(packRow.textContent), "Packs & items: 2 in stock, spent $30, sold net $21.97", packRow && packRow.textContent);
   check(/4 cards bought/.test(G(p).textContent), "packs don't count as cards bought");
   click(p, "#plRatesToggle");
   const wr = p.d.querySelector('[data-plrate="Whatnot"]'); wr.value = "6"; wr.dispatchEvent(new p.w.Event("change", { bubbles: true })); await sleep(SAVE_WAIT);

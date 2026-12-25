@@ -37,12 +37,17 @@ jobs:
           cp index.html qrcode.js *.png *.jpg _site/
           # Start from the currently published prices so a failed lookup never blanks them.
           curl -fsSL "https://swamp.onehundred8.com/prices.json" -o _site/prices.json || echo "No published prices.json yet."
+          curl -fsSL "https://swamp.onehundred8.com/physical.json" -o _site/physical.json || echo "No published physical.json yet."
 
       - name: Fetch floor prices from OpenSea
         continue-on-error: true
         env:
           OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
         run: node snapshot-prices.mjs _site/prices.json
+
+      - name: Fetch physical prices from MudwaterCards.com
+        continue-on-error: true
+        run: node snapshot-physical.mjs _site/physical.json
 
       - uses: actions/configure-pages@v5
 

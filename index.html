@@ -417,6 +417,11 @@ body:not(.mode-c) #collection { display: none !important; }
 .plcopy { margin-bottom: 4px; }
 @media (max-width: 640px) { .gcopy { grid-template-columns: 32px minmax(0, 1fr); } .gcopy .gcc, .gcopy .gca { grid-column: 2; } .cform { padding-left: 0; } }
 .gbe { color: var(--you) !important; }
+.phv { display: block; font-size: 11.5px; color: #b7a8ff; text-decoration: none; white-space: nowrap; }
+a.phv:hover { text-decoration: underline; }
+.phv.na { color: var(--muted); }
+.phcredit { font-size: 11.5px; color: var(--muted); }
+.gmk { color: #b7a8ff !important; }
 .pltag.cost { color: #f5b46e; border-color: #7a5a3a; }
 .plrates .plgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .gsets { font-size: 12.5px; font-weight: 600; color: var(--you); }
@@ -619,7 +624,7 @@ body:not(.mode-c) #collection { display: none !important; }
     </div>
     <div class="copts">
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
-        <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked (prices coming soon)">Physical only</button></span>
+        <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked">Physical only</button></span>
         <span class="pcount" id="physCount"></span></div>
       <div id="physSync"></div>
       <p class="pnote" id="cNote"></p>
@@ -693,6 +698,41 @@ async function loadSnapshot() {
   } catch (e) { /* no snapshot: live lookups */ }
   finally { updateAsOf(); }
 }
+// Physical prices (Dec 25, 2026): physical.json, made by the same workflow from MudwaterCards.com's free price API
+// (their value per card and finish: median of 3+ printed sales, else blends, never above the cheapest copy across eBay US,
+// BAYC P2P and Grimy's). Base and Foil only; Serialized and Cracked Ice have no physical prices. USD.
+const physP = new Map();     // "num|Base" / "num|Foil" -> { v, low, venue, basis, sold } | null
+let physSnap = null;         // { updated, urls, sealed }
+async function loadPhysical() {
+  try {
+    const r = await fetch("physical.json", { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json(); if (!j.cards) return;
+    for (const [k, v] of Object.entries(j.cards)) physP.set(k, v);
+    physSnap = { updated: new Date(j.updated), urls: j.urls || {}, sealed: j.sealed || {} };
+  } catch (e) { /* no physical prices: they just don't show */ }
+}
+const PHYS_FIN = f => f === "Base" ? "Base" : f === "Foil" || f === "any" ? "Foil" : null;   // a custom set's "any" foil → Foil
+function physVal(num, fin) { const f = PHYS_FIN(fin), e = f && physP.get(num + "|" + f); return e && e.v != null ? e.v : null; }
+const VENUE = { ebay: "eBay", grimys: "Grimy's", p2p: "BAYC P2P" };
+function physSmall(num, fin) {
+  const f = PHYS_FIN(fin); if (!f || !physSnap) return "";
+  const e = physP.get(num + "|" + f), url = physSnap.urls[num];
+  if (!e || e.v == null) return `<small class="phv na" title="No physical ${f} copy priced on MudwaterCards.com">physical: —</small>`;
+  const tip = `Physical ${f} value from MudwaterCards.com${e.low != null ? ` · cheapest copy $${e.low.toFixed(2)}${e.venue ? " on " + (VENUE[e.venue] || e.venue) : ""}` : ""}${e.basis === "lowest_listing" ? " (no recent sales: value = cheapest copy)" : ""}`;
+  return url ? `<a class="phv" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(tip)}">physical ${money(e.v)} ↗</a>` : `<small class="phv" title="${esc(tip)}">physical ${money(e.v)}</small>`;
+}
+// What the marked physical cards are worth: Base copies at the Base value, foil copies at the Foil value.
+function physWorth() {
+  if (!physSnap) return null;
+  let total = 0, priced = 0, unpriced = 0;
+  for (const [num, e] of Object.entries(state.phys || {})) for (const [k, fin] of [["b", "Base"], ["f", "Foil"]]) {
+    const n = e[k] || 0; if (!n) continue; const v = physVal(+num, fin);
+    if (v == null) unpriced += n; else { total += n * v; priced += n; }
+  }
+  return { total, priced, unpriced };
+}
+const physCredit = () => physSnap ? ` <a class="phcredit" href="https://mudwatercards.com/" target="_blank" rel="noopener">Physical prices by MudwaterCards.com</a>` : "";
 function updateAsOf() {
   const el = $("#asOf"); if (!el) return;
   const sn = state.snap;
@@ -793,7 +833,8 @@ function paintPrice(k) {
 function priceHtml(k, est) {
   if (!prices.has(k)) return "…";
   const v = prices.get(k);
-  return v == null ? "no listing" : `${sol(v)}${state.usd ? `<small>≈ ${usd(v)}</small>` : ""}${est ? `<small title="Physical card: valued at the digital floor">est. (digital floor)</small>` : ""}`;
+  const [num, fin] = k.split("|"), ph = physSmall(+num, fin);
+  return (v == null ? "no listing" : `${sol(v)}${state.usd ? `<small>≈ ${usd(v)}</small>` : ""}${est ? `<small title="Physical card: valued at the digital floor">est. (digital floor)</small>` : ""}`) + ph;
 }
 const repaintTradePrices = () => document.querySelectorAll("#laneGet [data-usd], #laneGive [data-usd]").forEach(el => { el.innerHTML = priceHtml(el.dataset.price, el.hasAttribute("data-est")); });
 
@@ -1574,6 +1615,8 @@ function renderPhysStatus() {
   const n = physMarked(), st = sy.status;
   const where = sy.saving ? "saving…" : st === "online" ? "saved online" : st === "loading" ? "loading…" : st === "offline" ? "showing this browser's copy (couldn't reach the online save)" : st === "idle" ? "saved in this browser" : "";
   $("#physCount").textContent = (n ? `${n} physical card${n === 1 ? "" : "s"} marked` : "No physical cards marked yet (mark them in the Binder)") + (where && (n || sy.saving || st === "loading") ? " · " + where : "");
+  const w = n && physWorth();
+  if (w && w.priced) $("#physCount").insertAdjacentHTML("beforeend", ` · <span class="phworth" title="Base and Foil physical values from MudwaterCards.com">worth ≈ <b>${money(w.total)}</b>${w.unpriced ? ` (+ ${w.unpriced} not priced)` : ""}</span>${physCredit()}`);
 }
 
 // How many copies of a card count toward a track, depending on Count (digital, digital + physical, or physical only).
@@ -1714,7 +1757,7 @@ function renderCost() {
     return `<div class="crow${pickable ? " pick" : ""}">${pickable ? `<input type="checkbox" class="cpick" data-cpick="${x.num}"${state.cpick[state.goal].has(x.num) && can ? " checked" : ""}${can ? "" : " disabled"} aria-label="Select #${x.num} ${esc(c.name)} to add up its cost">` : ""}<img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub">${soon && state.goal === "any" ? "" : finishChip(rowFin(x))}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span></span>
-      <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.id ? `<a class="oslink" href="${esc(osItemUrl(x.id))}" target="_blank" rel="noopener" aria-label="Open the ${sol(x.v)} listing of #${x.num} ${esc(c.name)} on OpenSea">OpenSea ↗</a>` : ""}`}</span></div>`;
+      <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.id ? `<a class="oslink" href="${esc(osItemUrl(x.id))}" target="_blank" rel="noopener" aria-label="Open the ${sol(x.v)} listing of #${x.num} ${esc(c.name)} on OpenSea">OpenSea ↗</a>` : ""}`}${soon ? "" : physSmall(x.num, rowFin(x))}</span></div>`;
   }).join("");
   const title = state.goal === "any" ? "Primary collection, any finish" : `${TRACKS[state.goal]}, Primary collection`;
   box.innerHTML = `<div class="goals">${goals}</div>
@@ -1874,7 +1917,7 @@ function renderDupes() {
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub"><span class="dcount" title="${x.n} duplicate${x.n === 1 ? "" : "s"}">+${x.n}</span>${Object.keys(x.extra).sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b)).map(finishChip).join("")}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span>
         <span class="sub dline">Extra: ${esc(extraText(x))} · owns ${x.total} (${esc(finishList(x.fins))}${x.nPhys ? `, incl. ${x.nPhys} physical` : ""}) · keeps 1 ${esc(x.keep)} for Primary</span></span>
-      <span class="cprice${soon || (!x.v && x.unlisted) ? " na" : ""}">${price}</span></div>`;
+      <span class="cprice${soon || (!x.v && x.unlisted) ? " na" : ""}">${price}${soon ? "" : physSmall(x.num, show)}</span></div>`;
   }).join("");
   const title = t === "any" ? "any finish" : TRACKS[t];
   box.innerHTML = `<article class="set clist">
@@ -2160,6 +2203,14 @@ function saleKeepLine(pre, F, k) {
   const price = Number(F.price) || 0, mf = Number(F.mfees) || 0, yours = Number(F.yours) || 0, keep = price - mf - yours;
   return price ? `You keep <b>${money(keep)}</b>${k && k.cards ? ` · profit <b class="${keep - k.cost >= 0 ? "plup" : "pldown"}">${money(keep - k.cost)}</b> (cost ${money(k.cost)})` : ""}. Fees: ${feeModel(F.where).note}.` : `Fees: ${feeModel(F.where).note}.`;
 }
+// Physical market value of one complete copy of a custom set (sum of its cards' MudwaterCards values)
+function gMarket(g) {
+  if (!physSnap) return null;
+  let total = 0, unpriced = 0;
+  for (const c of g.cards) { const v = physVal(c.num, c.finish); if (v == null) unpriced++; else total += v; }
+  return { total, unpriced, n: g.cards.length };
+}
+const marketTxt = m => m && m.n > m.unpriced ? `market ≈ ${money(m.total)}${m.unpriced ? ` + ${m.unpriced} not priced` : ""}` : "";
 function copiesHtml(g, st) {
   const costs = gCopyCosts(g), F = state.g.copyForm, ent = id => state.g.ledger && state.g.ledger.manual.find(m => m.id === id);
   const prog = new Map(st.progress.map(p => [p.copy.id, p]));
@@ -2170,6 +2221,7 @@ function copiesHtml(g, st) {
     if (F.mode === "list") return `<div class="cform"><label>Listed on <input type="date" id="cfDate" value="${esc(F.date)}"></label><label>Where ${whereSel}</label>
       <label>Starting / list price (USD, optional) <input type="number" id="cfPrice" min="0" step="0.01" inputmode="decimal" value="${esc(F.price)}"></label>
       <p class="pnote wide" id="cfBE">${beLine(F.where)} For an auction, a starting bid at or above break-even means a sale can't lose money.</p>
+      ${marketTxt(gMarket(g)) ? `<p class="pnote wide">Physical ${marketTxt(gMarket(g))} for the ${g.cards.length} cards (MudwaterCards.com values; few sales so far, so mostly the cheapest copy listed).</p>` : ""}
       <div class="row"><button type="button" class="btn small" id="cfSave">Save</button><button type="button" class="btn small" id="cfCancel">Cancel</button></div></div>`;
     return `<div class="cform"><label>Sold on <input type="date" id="cfDate" value="${esc(F.date)}"></label><label>Where ${whereSel}</label>
       <label>Kind <select id="cfKind"><option value="physical"${F.kind === "physical" ? " selected" : ""}>Physical</option><option value="digital"${F.kind === "digital" ? " selected" : ""}>Digital</option></select></label>
@@ -2190,7 +2242,8 @@ function copiesHtml(g, st) {
       : p && p.complete ? `<span class="cst done">Complete</span>` : `<span class="cst">Collecting</span> ${p ? `${p.have}/${g.cards.length}` : ""}`;
     const beWhere = (c.listed && c.listed.where) || "Whatnot";
     const be = k && k.cards && c.status !== "sold" && p && p.complete ? `<small class="gbe">break-even ${money(breakEven(beWhere, k.cost))} on ${esc(beWhere)}</small>` : "";
-    const costTxt = !costs ? "" : k && k.cards ? `cost ${money(k.cost)}${k.cards < g.cards.length ? ` <small>${k.cards}/${g.cards.length} cards with a logged cost</small>` : ""}${be}` : `<small>no logged buys yet</small>`;
+    const mk = c.status !== "sold" && p && p.complete ? marketTxt(gMarket(g)) : "";
+    const costTxt = !costs ? "" : k && k.cards ? `cost ${money(k.cost)}${k.cards < g.cards.length ? ` <small>${k.cards}/${g.cards.length} cards with a logged cost</small>` : ""}${be}${mk ? `<small class="gmk">${mk}</small>` : ""}` : `<small>no logged buys yet</small>${mk ? `<small class="gmk">${mk}</small>` : ""}`;
     const profit = c.status === "sold" && e ? `<span class="gcsold">sold ${money(e.usd)}${e.fees ? ` − ${money(e.fees)} fees` : ""}${k ? ` · <b class="${e.usd - (e.fees || 0) - k.cost >= 0 ? "plup" : "pldown"}">profit ${money(e.usd - (e.fees || 0) - k.cost)}</b>` : ""}</span>` : "";
     const btn = (id, label) => `<button type="button" class="linkish" data-${id}="${c.id}">${label}</button>`;
     const acts = c.status === "sold" ? btn("cundo", "Undo sale") : c.status === "listed" ? `${btn("csell", "Mark sold")} · ${btn("cunlist", "Unlist")}` : p && p.complete ? `${btn("clist", "Mark listed")} · ${btn("csell", "Mark sold")}` : btn("cremove", "Remove");
@@ -2259,7 +2312,7 @@ function goalDetail(g) {
       <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${GFIN[x.finish]}</span><span class="rar ${c.rarity}">${c.rarity}</span>
           ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
-      <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}</span></div>`;
+      <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${x.finish === "any" ? physSmall(x.num, "any") : ""}</span></div>`;
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
@@ -2362,8 +2415,8 @@ function renderPL() {
   // Inventory: packs, boxes and other items bought vs sold
   const inv = {};
   for (const e of all) if (!e.hidden && e.item && e.type !== "cost" && !e.num) { const x = inv[e.item] = inv[e.item] || { bought: 0, sold: 0, cost: 0, net: 0 }; if (e.type === "buy") { x.bought += e.qty; x.cost += (e.usd || 0) + (e.fees || 0); } else { x.sold += e.qty; x.net += (e.usd || 0) - (e.fees || 0); } }
-  const invHtml = Object.keys(inv).length ? `<article class="set"><div class="set-head"><h4>Packs &amp; items</h4></div><table class="pltable"><thead><tr><th>Item</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
-      ${Object.entries(inv).map(([k, x]) => `<tr><td>${esc(k)}<small>${x.bought - x.sold} in stock · ${x.bought} bought · ${x.sold} sold</small></td><td>${money(x.cost)}</td><td>${money(x.net)}</td><td class="${x.net - x.cost >= 0 ? "plup" : "pldown"}">${money(x.net - x.cost)}</td></tr>`).join("")}</tbody></table></article>` : "";
+  const invHtml = Object.keys(inv).length ? `<article class="set"><div class="set-head"><h4>Packs &amp; items</h4>${physSnap ? `<div class="ctools">${physCredit()}</div>` : ""}</div><table class="pltable"><thead><tr><th>Item</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
+      ${Object.entries(inv).map(([k, x]) => `<tr><td>${esc(k)}<small>${x.bought - x.sold} in stock · ${x.bought} bought · ${x.sold} sold${(() => { const m = sealedFor(k); return m && m.v != null ? ` · market ${money(m.v)} each${x.bought - x.sold > 1 ? ` (${money(m.v * (x.bought - x.sold))} in stock)` : ""}` : ""; })()}</small></td><td>${money(x.cost)}</td><td>${money(x.net)}</td><td class="${x.net - x.cost >= 0 ? "plup" : "pldown"}">${money(x.net - x.cost)}</td></tr>`).join("")}</tbody></table></article>` : "";
   const rows = shown.map(e => `<div class="plrow${e.hidden ? " plhidden" : ""}${e.type === "sell" ? " plsell" : ""}">
       <span class="pld">${esc(e.date)}</span>
       <span class="plwhat"><span class="pltag ${e.type}">${e.type === "sell" ? "Sell" : e.type === "cost" ? "Cost" : "Buy"}</span> ${e.num ? `#${e.num} ${esc(CARD[e.num].name)}` : e.item ? esc(e.item) : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}${e.copy && e.goal ? (() => { const g = state.g.list.find(x => x.id === e.goal), c = g && gCopiesOf(g).find(x => x.id === e.copy); return c ? " · copy " + copyLabel(g, c) : ""; })() : ""}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
@@ -2412,6 +2465,14 @@ function plCsv() {
 function plReadForm() {
   const v = id => { const el = $("#" + id); return el ? el.value : undefined; }, F = state.g.plForm;
   for (const [k, id] of [["date", "plDate"], ["what", "plWhat"], ["item", "plItem"], ["num", "plNum"], ["finish", "plFin"], ["qty", "plQty"], ["sets", "plSets"], ["goal", "plGoal"], ["kind", "plKind"], ["where", "plWhere"], ["price", "plPrice"], ["cur", "plCur"], ["extra", "plExtra"], ["mfees", "plMFees"], ["yours", "plYours"], ["fees", "plFees"], ["note", "plNote"]]) { const x = v(id); if (x !== undefined) F[k] = x; }
+}
+// Sealed product market price for a P/L item name (MudwaterCards.com): "Mudwater Pack" → booster pack, etc.
+function sealedFor(name) {
+  if (!physSnap) return null;
+  const n = String(name || "").toLowerCase(), S = physSnap.sealed;
+  const alias = { "mudwater pack": "booster-pack", "mudwater box": "booster-box", "mudwater case": "sealed-case" };
+  if (alias[n] && S[alias[n]]) return S[alias[n]];
+  return Object.values(S).find(x => x.name.toLowerCase() === n || "mudwater " + x.name.toLowerCase() === n) || null;
 }
 const ITEM_NAMES = { pack: "Mudwater Pack", box: "Mudwater Box", item: "" };
 // Live fees: marketplace fees follow the preset (price, buyer's shipping + tax, where) until typed over by hand
@@ -2825,7 +2886,7 @@ document.addEventListener("change", e => {
   const me = store.get("me", null);
   if (me && !q.get("a") && !q.get("b")) { $("#nameA").value = me.name || ""; $("#addrA").value = me.addr; }
   renderRecent();
-  snapReady = loadSnapshot();
+  snapReady = Promise.all([loadSnapshot(), loadPhysical().then(() => { try { if (state.C) renderPhysStatus(); } catch (e) {} })]);
   setValues(false);   // each person chooses whether to show prices; always starts off
   renderBinder();
   $("#binder").hidden = false;
