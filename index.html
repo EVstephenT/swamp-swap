@@ -385,6 +385,13 @@ body:not(.mode-c) #collection { display: none !important; }
   .plrow .plwhat { grid-area: what; } .plrow .plamt { grid-area: amt; } .plrow .pld { grid-area: date; } .plrow .plact { grid-area: act; text-align: right; } .plrow .plgoal { grid-area: goal; }
   .pltable th:nth-child(2), .pltable td:nth-child(2) { display: none; }
 }
+.gbase .gbrows { display: grid; gap: 6px; }
+.gbrow { display: grid; grid-template-columns: 120px minmax(60px, 1fr) 64px minmax(90px, auto); gap: 10px; align-items: center; font-size: 13px; }
+.gbrow .bar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; } .gbrow .bar i { display: block; height: 100%; background: var(--holo); }
+.gbrow .num, .gbcost { font-family: var(--mono); font-size: 12.5px; } .gbcost { text-align: right; }
+.gbmiss { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0 6px 130px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.gbmiss span { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+@media (max-width: 480px) { .gbrow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; } .gbrow .bar { display: none; } .gbrow .gbcost { grid-column: 1 / -1; text-align: left; color: var(--muted); font-size: 12px; } .gbmiss { padding-left: 0; } }
 .gsets { font-size: 12.5px; font-weight: 600; color: var(--you); }
 .gown { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .gsetsin { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
@@ -581,7 +588,7 @@ body:not(.mode-c) #collection { display: none !important; }
       <button role="tab" id="ctab-runs" aria-selected="false" aria-controls="runs">Collections</button>
       <button role="tab" id="ctab-cbinder" aria-selected="false" aria-controls="cbinder">Binder</button>
       <button role="tab" id="ctab-dupes" aria-selected="false" aria-controls="dupes"><span class="tl">Duplicates</span><span class="ts">Dupes</span></button>
-      <button role="tab" id="ctab-goals" aria-selected="false" aria-controls="goals" hidden><span class="tl">Goals 🔒</span><span class="ts">Goals</span></button>
+      <button role="tab" id="ctab-goals" aria-selected="false" aria-controls="goals" hidden><span class="tl">Custom sets 🔒</span><span class="ts">Sets</span></button>
     </div>
     <div class="copts">
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
@@ -1926,7 +1933,7 @@ async function gUseKey(key) {
 async function gLoad() {
   renderGoals();
   const r = await gApi("/goals");
-  if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your goals. Try again in a moment."; } return renderGoals(); }
+  if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your custom sets. Try again in a moment."; } return renderGoals(); }
   state.g.list = r.j.goals || []; state.g.status = "in";
   renderGoals();
   gSyncMissing();
@@ -1934,17 +1941,35 @@ async function gLoad() {
 
 // What a goal card needs, whether it's collected, and what it costs
 // Copies of a goal card's finish (Stephen, Dec 24: several sets of each goal; open-ended, optional target).
-function gOwned(c) {   // follows Count (physical foils count with Both)
-  const f = (state.C && state.C.cards.get(c.num)) || {};
-  if (c.finish === "Ice") return f[ICE] || 0;
-  if (c.finish === "Serialized") return f.Serialized || 0;
-  return trackCount(c.num, "foil");
+// Base set (Stephen, Dec 25): he keeps 1 digital copy of every card in every finish (Base, Foil, Serialized, and the
+// Cracked Ice 1/1 for the 8 Legendaries) in his wallet. Only copies beyond that count toward custom sets: digital extras
+// of a finish, plus every physical copy (the base set is digital).
+const BASE_FINS = ["Base", "Foil", "Serialized", ICE];
+const spareDigital = (num, fin) => Math.max(0, (((state.C && state.C.cards.get(num)) || {})[fin] || 0) - 1);
+function gAvail(c, digital, physical) {
+  const d = !digital ? 0 : c.finish === "Ice" ? spareDigital(c.num, ICE) : c.finish === "Serialized" ? spareDigital(c.num, "Serialized") : spareDigital(c.num, "Foil") + spareDigital(c.num, "Serialized") + spareDigital(c.num, ICE);
+  return d + (physical && c.finish === "any" ? physOf(c.num).f : 0);   // physical cards are tracked as Base / Foil only
 }
-function gOwnedForAlerts(c) {   // for Swamp Watch: digital and physical copies count, whatever Count says
-  const f = (state.C && state.C.cards.get(c.num)) || {};
-  if (c.finish === "Ice") return f[ICE] || 0;
-  if (c.finish === "Serialized") return f.Serialized || 0;
-  return Object.entries(f).reduce((t, [k, n]) => t + (isPremium(k) ? n : 0), 0) + physOf(c.num).f;
+const gOwned = c => gAvail(c, state.src !== "physical", state.src !== "digital");   // follows Count
+const gOwnedForAlerts = c => gAvail(c, true, true);   // for Swamp Watch: digital extras and physical copies, whatever Count says
+// The base set itself: per finish, how many of the cards that exist in it are in the wallet, and the cost of the rest
+function baseSetStats() {
+  return BASE_FINS.map(fin => {
+    const cards = fin === ICE ? DATA.cards.filter(c => c.rarity === "Legendary") : DATA.cards;
+    const missing = cards.filter(c => !((((state.C && state.C.cards.get(c.number)) || {})[fin]) > 0));
+    let cost = 0, unl = 0;
+    for (const c of missing) { const k = c.number + "|" + fin; if (prices.has(k) && prices.get(k) != null) cost += prices.get(k); else unl++; }
+    return { fin, total: cards.length, have: cards.length - missing.length, missing: missing.map(c => c.number), cost, unl };
+  });
+}
+function baseSetCard() {
+  const st = baseSetStats(), have = st.reduce((t, x) => t + x.have, 0), total = st.reduce((t, x) => t + x.total, 0), open = state.g.baseOpen;
+  return `<article class="set gbase">
+    <div class="set-head"><h4>Base set <span class="rng">${have}/${total} kept in your wallet</span></h4><div class="ctools"><button type="button" class="linkish" id="gBaseToggle">${open ? "Hide missing" : "Show missing"}</button></div></div>
+    <div class="gbrows">${st.map(x => `<div class="gbrow"><span class="gbfin">${x.fin === ICE ? "Cracked Ice 1/1" : x.fin}</span><span class="bar"><i style="width:${x.have / x.total * 100}%"></i></span><span class="num">${x.have}/${x.total}</span><span class="gbcost">${x.have === x.total ? "✓ complete" : x.unl === x.missing.length ? "no listings" : `${sol(x.cost)}${x.unl ? ` + ${x.unl} unlisted` : ""}`}</span></div>
+      ${open && x.missing.length ? `<div class="gbmiss">${x.missing.map(n => `<span title="${esc(CARD[n].name)}">#${n}</span>`).join("")}</div>` : ""}`).join("")}</div>
+    <p class="pnote">One digital copy of every card in every finish stays in your wallet. Custom sets only count copies beyond these, plus your physical cards. Costs are OpenSea floors.</p>
+  </article>`;
 }
 function gPrice(c) {   // { v (SOL | null = no listing | undefined = unknown), key }
   if (c.finish === "any") { const fl = floorFor(c.num, "foil"); return { v: fl.v, key: fl.finish ? c.num + "|" + fl.finish : null }; }
@@ -1995,8 +2020,8 @@ function renderGoals() {
   if (G.token && G.status === "idle") { G.status = "loading"; gLoad(); return; }
   if (G.status === "out" || !G.token) {
     box.innerHTML = `<article class="set gsign">
-      <h4>🔒 Your goals are private</h4>
-      <p>Sign in to see and build your mini collections. Nothing here shows to anyone else who opens your wallet.</p>
+      <h4>🔒 Your custom sets are private</h4>
+      <p>Sign in to see and build your custom sets and P/L. Nothing here shows to anyone else who opens your wallet.</p>
       ${passkeysOk() ? `<button type="button" class="btn" id="gSignIn">Sign in with Face ID / Touch ID</button>` : `<p class="pnote">This browser can't use passkeys. Use your backup key below.</p>`}
       ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}
       <div class="gside">
@@ -2005,11 +2030,11 @@ function renderGoals() {
       </div></article>`;
     return;
   }
-  if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your goals…</p>`; return; }
+  if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your custom sets…</p>`; return; }
   if (G.edit) return renderGoalEditor(box);
   const pl = G.view === "pl";
-  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Goals or P/L"><button type="button" data-gview="goals" aria-pressed="${!pl}">Goals</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button></span>
-    ${pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button></span>` : `<button type="button" class="btn" id="gNew">+ New goal</button>`}
+  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets or P/L"><button type="button" data-gview="goals" aria-pressed="${!pl}">Custom sets</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button></span>
+    ${pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
@@ -2028,7 +2053,7 @@ function renderGoals() {
       ${st.next ? `<span class="gnext">Next: #${st.next.num} ${esc(CARD[st.next.num].name)} · ${sol(st.next.v)}</span>` : ""}
     </button>`;
   }).join("");
-  box.innerHTML = top + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No goals yet. Tap <b>+ New goal</b> to build your first mini collection.</p>`);
+  box.innerHTML = top + baseSetCard() + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
 }
 function goalDetail(g) {
   const st = gStats(g), by = state.g.sort;
@@ -2043,10 +2068,10 @@ function goalDetail(g) {
       <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}</span></div>`;
   }).join("");
   return `<article class="set clist">
-    <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Goals</button> ${esc(g.name)} <span class="rng">${gSetLabel(st)} · ${st.have}/${g.cards.length}</span></h4>
+    <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st)} · ${st.have}/${g.cards.length}</span></h4>
       <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span></div></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
-      <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while ${g.sets ? `you have fewer than ${g.sets} copies` : `Set ${st.cur} needs it`}, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this goal."}</span>
+      <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while ${g.sets ? `you have fewer than ${g.sets} copies` : `Set ${st.cur} needs it`}, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <label class="gsetsin">Sets target <input type="number" min="1" max="20" step="1" inputmode="numeric" data-gsets value="${g.sets || ""}" placeholder="open"></label>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
     ${rows}
@@ -2102,19 +2127,19 @@ function plTotals(list) {
   t.profit = t.sold - t.saleFees - t.spent;
   return t;
 }
-const plGoalName = id => { const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted goal)" : "Not in a goal"; };
+const plGoalName = id => { const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted custom set)" : "Not in a custom set"; };
 function renderPL() {
   const G = state.g;
   if (G.plStatus !== "in") return G.plStatus === "error" ? `<p class="psync err">Couldn't load your P/L. <button type="button" class="linkish" id="plRetry">Try again</button></p>` : `<p class="pnote">Loading your P/L…</p>`;
   const all = plEntries(), shown = all.filter(e => G.plShowHidden || !e.hidden), t = plTotals(all), hiddenN = all.filter(e => e.hidden).length;
   const goalIds = [...new Set([...G.list.map(g => g.id), ...all.map(e => e.goal)])];
   const per = goalIds.map(id => ({ id, t: plTotals(all.filter(e => e.goal === id)) })).filter(x => x.t.copies || x.t.sold || x.t.spent || G.list.some(g => g.id === x.id));
-  const opt = (sel, ids, extra = "") => `<option value=""${!sel ? " selected" : ""}>${extra || "Not in a goal"}</option>` + ids.map(id => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(plGoalName(id))}</option>`).join("");
+  const opt = (sel, ids, extra = "") => `<option value=""${!sel ? " selected" : ""}>${extra || "Not in a custom set"}</option>` + ids.map(id => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(plGoalName(id))}</option>`).join("");
   const F = G.plForm;
   const form = F ? `<article class="set plform"><h4>${F.type === "sell" ? "Add a sale" : "Add a buy"}</h4>
       <div class="plgrid">
         <label>Date <input type="date" id="plDate" value="${esc(F.date)}"></label>
-        <label>Goal <select id="plGoal">${opt(F.goal, G.list.map(g => g.id))}</select></label>
+        <label>Custom set <select id="plGoal">${opt(F.goal, G.list.map(g => g.id))}</select></label>
         ${F.type === "sell" ? `<label>Sets sold <input type="number" id="plSets" min="0" max="99" step="1" value="${F.sets}"></label>` : ""}
         <label>Card ${F.type === "sell" ? "(optional)" : ""} <select id="plNum"><option value="">${F.type === "sell" ? "Whole set(s)" : "Pick a card…"}</option>${DATA.cards.map(c => `<option value="${c.number}"${+F.num === c.number ? " selected" : ""}>#${c.number} ${esc(c.name)}</option>`).join("")}</select></label>
         <label>Finish <select id="plFin">${["", "Base", "Foil", "Serialized", "Cracked Ice 1/1"].map(f => `<option value="${f}"${F.finish === f ? " selected" : ""}>${f || "—"}</option>`).join("")}</select></label>
@@ -2132,7 +2157,7 @@ function renderPL() {
       <span class="plwhat"><span class="pltag ${e.type}">${e.type === "sell" ? "Sell" : "Buy"}</span> ${e.num ? `#${e.num} ${esc(CARD[e.num].name)}` : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
         <small>${e.auto ? "OpenSea (automatic)" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
       <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>fees ${money(e.fees)}</small>` : ""}</span>
-      <span class="plgoal"><select data-plgoal="${esc(e.id)}" aria-label="Goal"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a goal…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a goal</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []))}</select></span>
+      <span class="plgoal"><select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []))}</select></span>
       <span class="plact">${e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
     </div>`).join("");
   return `${form}
@@ -2143,10 +2168,10 @@ function renderPL() {
         <div><small>Sale fees</small><b>${money(t.saleFees)}</b></div>
         <div class="${t.profit >= 0 ? "plup" : "pldown"}"><small>Profit</small><b>${money(t.profit)}</b></div>
       </div>
-      <table class="pltable"><thead><tr><th>Goal</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
+      <table class="pltable"><thead><tr><th>Custom set</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
         ${per.map(x => `<tr><td>${esc(plGoalName(x.id))}<small>${x.t.copies} bought · ${x.t.sets} set${x.t.sets === 1 ? "" : "s"} sold</small></td><td>${money(x.t.spent)}</td><td>${money(x.t.sold - x.t.saleFees)}</td><td class="${x.t.profit >= 0 ? "plup" : "pldown"}">${money(x.t.profit)}</td></tr>`).join("")}
       </tbody></table>
-      <p class="pnote">Profit = sales minus sale fees minus everything spent (fees and shipping included). "Sold, net" is after sale fees. Buys waiting for you to pick a goal count as not in a goal until you do. OpenSea buys are logged by Swamp Watch from now on, valued in USD at the time.${t.est ? " Entries marked \"today's rate\" had no USD value saved and use today's SOL price." : ""}</p>
+      <p class="pnote">Profit = sales minus sale fees minus everything spent (fees and shipping included). "Sold, net" is after sale fees. Buys waiting for you to pick a custom set count as not in one until you do. OpenSea buys are logged by Swamp Watch from now on, valued in USD at the time.${t.est ? " Entries marked \"today's rate\" had no USD value saved and use today's SOL price." : ""}</p>
     </article>
     <article class="set">
       <div class="set-head"><h4>Entries <span class="rng">${all.length}</span></h4>
@@ -2156,7 +2181,7 @@ function renderPL() {
 }
 function plCsv() {
   const q = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const head = ["Date", "Type", "Source", "Where", "Kind", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Goal", "Sets sold", "Note", "Transaction", "Hidden"];
+  const head = ["Date", "Type", "Source", "Where", "Kind", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Custom set", "Sets sold", "Note", "Transaction", "Hidden"];
   const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.kind, e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(e.goal), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
   const blob = new Blob([[head.join(",")].concat(lines).join("\n")], { type: "text/csv" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `swamp-swap-pl-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove();
@@ -2214,16 +2239,16 @@ function renderGoalEditor(box) {
     <select data-gfin="${c.num}" aria-label="Finish for #${c.num}">${Object.entries(GFIN).map(([k, l]) => `<option value="${k}"${c.finish === k ? " selected" : ""}>${l}</option>`).join("")}</select>
     <button type="button" class="linkish" data-gtoggle="${c.num}" aria-label="Remove #${c.num}">✕</button></div>`).join("");
   box.innerHTML = `<article class="set geditor">
-    <h4>${E.id ? "Edit goal" : "New goal"}</h4>
+    <h4>${E.id ? "Edit custom set" : "New custom set"}</h4>
     <label class="gnamel">Name <input id="gName" maxlength="60" value="${esc(E.name)}" placeholder="e.g. Arcana foils"></label>
     <div class="row"><span class="flbl">Show</span><select id="gSet" aria-label="Show an official set"><option value="">All sets</option>${DATA.sets.map((s, i) => `<option value="${i}"${E.set === i ? " selected" : ""}>${esc(s.set)} (${s.cards.length})</option>`).join("")}</select></div>
     <div class="row"><span class="flbl"></span>${chip("getribe", "all", "All tribes", E.tribe === "all" && !setCards)}${Object.keys(DATA.tribes).map(t => chip("getribe", t, esc(t), E.tribe === t && !setCards)).join("")}</div>
     <div class="row"><span class="flbl"></span>${chip("gerar", "all", "All rarities", E.rar === "all")}${Object.keys(RARITY_RANK).slice().reverse().map(r => chip("gerar", r, `<span class="rar ${r}">${r}</span>`, E.rar === r)).join("")}</div>
-    <p class="pnote">${narrowed ? `Showing <b>${esc(narrowed)}</b>: ${vis.length} card${vis.length === 1 ? "" : "s"}, ${shownIn} in this goal. ${shownIn < vis.length ? `<button type="button" class="linkish" id="gAddShown">Add all ${vis.length - shownIn}</button> · ` : ""}${shownIn ? `<button type="button" class="linkish" id="gRemoveShown">Remove these ${shownIn}</button> · ` : ""}<button type="button" class="linkish" id="gShowAll">Show all cards</button><br>` : ""}Tap cards to add or remove them. <b>${E.cards.length}</b> in this goal.</p>
+    <p class="pnote">${narrowed ? `Showing <b>${esc(narrowed)}</b>: ${vis.length} card${vis.length === 1 ? "" : "s"}, ${shownIn} in this custom set. ${shownIn < vis.length ? `<button type="button" class="linkish" id="gAddShown">Add all ${vis.length - shownIn}</button> · ` : ""}${shownIn ? `<button type="button" class="linkish" id="gRemoveShown">Remove these ${shownIn}</button> · ` : ""}<button type="button" class="linkish" id="gShowAll">Show all cards</button><br>` : ""}Tap cards to add or remove them. <b>${E.cards.length}</b> in this custom set.</p>
     <div class="gtiles">${tiles}</div>
     ${E.cards.length ? `<h4 class="glh">Finish for each card</h4><div class="glines">${list}</div>` : ""}
     ${state.g.err ? `<p class="psync err" role="alert">${esc(state.g.err)}</p>` : ""}
-    <div class="row"><button type="button" class="btn" id="gSaveGoal">Save goal</button><button type="button" class="btn small" id="gCancel">Cancel</button></div>
+    <div class="row"><button type="button" class="btn" id="gSaveGoal">Save custom set</button><button type="button" class="btn small" id="gCancel">Cancel</button></div>
   </article>`;
 }
 function gAddCards(nums) { const have = new Set(state.g.edit.cards.map(c => c.num)); for (const n of nums) if (!have.has(n)) state.g.edit.cards.push({ num: n, finish: "any", target: null }); }
@@ -2240,6 +2265,7 @@ document.addEventListener("click", e => {
   if (at("#gBackup")) { gApi("/auth/backup", "POST", {}).then(r => { if (r.ok) { G.newKey = r.j.key; renderGoals(); } }); return; }
   if (at("#gCopyKey")) return copyText(G.newKey, "#gCopyKey", "Copied");
   if (at("#gKeyDone")) { G.newKey = ""; return renderGoals(); }
+  if (at("#gBaseToggle")) { G.baseOpen = !G.baseOpen; return renderGoals(); }
   if (at("#gNew")) { G.edit = { id: null, name: "", cards: [], tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }
   const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.picks = new Set(); return renderGoals(); }
   if (at("#gBack")) { G.open = null; return renderGoals(); }
@@ -2267,7 +2293,7 @@ document.addEventListener("click", e => {
   if (at("#gCancel")) { G.edit = null; G.err = ""; return renderGoals(); }
   if (at("#gSaveGoal")) {
     const E = G.edit, name = $("#gName").value.trim();
-    if (!name) { G.err = "Give the goal a name."; E.name = ""; return renderGoals(); }
+    if (!name) { G.err = "Give the custom set a name."; E.name = ""; return renderGoals(); }
     if (!E.cards.length) { G.err = "Add at least one card."; E.name = name; return renderGoals(); }
     const g = E.id ? G.list.find(x => x.id === E.id) : { id: gNewId(), alerts: false };
     Object.assign(g, { name, cards: E.cards.map(c => ({ num: c.num, finish: c.finish, target: c.target == null ? null : c.target })) });
