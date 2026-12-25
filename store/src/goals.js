@@ -13,7 +13,8 @@
 //   PUT  /goals          (signed in) { goals }           -> { updated }
 // For Swamp Watch only (Cloudflare service binding, not reachable from the internet; see worker.js):
 //   makeSetupCode(env) -> one-time setup code for saving a passkey, good for 10 minutes (Stephen sends /setup to the bot)
-//   watchCards(env)    -> [{ num, finish, target, goal }] missing cards of goals with Telegram alerts on
+//   watchCards(env)    -> [{ num, finish, target, goal, left }] missing cards of goals with Telegram alerts on (left =
+//                         copies the goal still needs)
 //
 // Challenges and sessions are signed (HMAC) with a random key the store makes for itself the first time and keeps in KV
 // (owner:signkey), so they need no storage. Sessions last 30 days. No secrets to set by hand (Stephen, Dec 24, 2026).
@@ -76,7 +77,12 @@ export function cleanGoals(goals) {
       nums.add(num); cards.push({ num, finish: c.finish, target });
     }
     const missing = Array.isArray(g.missing) ? [...new Set(g.missing.map(Number))].filter(n => nums.has(n)) : [];
-    out.push({ id, name, alerts: !!g.alerts, cards, missing });
+    // sets: target number of sets (null = open-ended); left: copies each missing card still needs (default 1)
+    const sets = g.sets == null || g.sets === "" ? null : Number(g.sets);
+    if (sets !== null && !(Number.isInteger(sets) && sets >= 1 && sets <= 20)) return null;
+    const left = {};
+    for (const n of missing) { const v = Number(g.left && g.left[n]); left[n] = Number.isInteger(v) && v >= 1 && v <= 21 ? v : 1; }
+    out.push({ id, name, alerts: !!g.alerts, sets, cards, missing, left });
   }
   return out;
 }
@@ -97,7 +103,7 @@ async function setupValid(env, code) {
 }
 export async function watchCards(env) {
   const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
-  for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name });
+  for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name, left: (goal.left && goal.left[c.num]) || 1 });
   return cards;
 }
 
