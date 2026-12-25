@@ -7,12 +7,14 @@
 //   POST /p/<wallet>/verify  body { code } -> 200 { ok: true } | 403
 //   /auth/*, /goals          -> the owner's private goals and passkey sign-in (see goals.js)
 //   /ledger                  -> the owner's private profit & loss ledger (see ledger.js)
+//   /moves                   -> cards that left the owner's wallet (redemptions; see moves.js)
 //
 // marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies } }, counts 0-99.
 // Only a SHA-256 hash of each edit code is stored. Nobody can recover a lost code, including us.
 
 import { handleGoals } from "./goals.js";
 import { handleLedger } from "./ledger.js";
+import { handleMoves } from "./moves.js";
 
 const WALLET = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // no 0/O/1/I, so codes are easy to read and type
@@ -35,6 +37,7 @@ export async function handle(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   if (url.pathname === "/ledger") return handleLedger(req, env, json, readBody);
+  if (url.pathname === "/moves") return handleMoves(req, env, json, readBody);
   if (/^\/(auth\/|goals$)/.test(url.pathname)) { const r = await handleGoals(req, env, url, json, readBody); if (r) return r; return json({ error: "not found" }, 404); }
   const m = url.pathname.match(/^\/p\/([^/]+)(\/verify)?\/?$/);
   if (!m) return json({ error: "not found" }, 404);
