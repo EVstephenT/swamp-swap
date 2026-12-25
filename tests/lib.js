@@ -108,6 +108,7 @@ function done(name) { console.log(fails ? `${name}: ${fails} FAILED` : `${name}:
 async function fakeStore(url = "https://store.test", extra = {}) {
   const { handle } = await import("../store/src/index.js");
   const goalsApi = await import("../store/src/goals.js");
+  const ledgerApi = await import("../store/src/ledger.js");
   const m = new Map(), calls = [];
   const env = { RP_ID: "x.test", ORIGIN: "https://x.test", ...extra, PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
   const st = { url, kv: m, calls, down: false,
@@ -126,6 +127,8 @@ async function fakeStore(url = "https://store.test", extra = {}) {
     goals() { const v = m.get("owner:goals"); return v ? JSON.parse(v).goals : null; },
     setupCode: () => goalsApi.makeSetupCode(env),    // what Telegram /setup gets (over the service binding)
     watch: async () => ({ cards: await goalsApi.watchCards(env) }),
+    logBuy: b => ledgerApi.logBuy(env, b),            // what Swamp Watch sends for each of Stephen's OpenSea buys
+    ledger() { const v = m.get("owner:ledger"); return v ? JSON.parse(v) : null; },
     env
   };
   return st;

@@ -145,6 +145,44 @@ const SAVE_WAIT = 900;
   click(p, '[data-gopen]:not([data-gopen="' + st.goals().find(g => g.name === "Arcana foils").id + '"])'); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
   check(st.goals().length === 1 && st.goals()[0].name === "Arcana foils", "cleaned up the test goal");
 
+  console.log("P/L");
+  click(p, "#gNew"); p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, '[data-gtoggle="103"]');
+  p.d.querySelector("#gName").value = "Tarot again"; click(p, "#gSaveGoal"); await sleep(300); click(p, "#gBack");
+  const gid = name => st.goals().find(g => g.name === name).id, ARC = gid("Arcana foils"), TAR = gid("Tarot again");
+  await st.logBuy({ tx: "txA1", num: 103, finish: "Foil", sol: 1, usd: 120, time: 1798160000 });          // in both goals
+  await st.logBuy({ tx: "txB2", num: 118, finish: "Serialized", sol: 5, usd: 600, time: 1798160100 });    // only Arcana wants Serialized #118
+  await st.logBuy({ tx: "txC3", num: 50, finish: "Base", sol: 0.02, usd: 2.4, time: 1798160200 });       // in no goal
+  click(p, '[data-gview="pl"]'); await sleep(300);
+  const plRows = () => [...p.d.querySelectorAll("#goals .plrow")], rowOf = n => plRows().find(r => r.textContent.includes(`#${n} `));
+  const plCard = label => [...p.d.querySelectorAll("#goals .plcards > div")].find(d => d.querySelector("small").textContent === label).querySelector("b").textContent;
+  check(plRows().length === 3 && plRows().every(r => /OpenSea \(automatic\)/.test(r.textContent)), "P/L lists the 3 OpenSea buys Swamp Watch logged", plRows().map(r => r.textContent.trim().slice(0, 40)));
+  check(rowOf(103).querySelector("select.plpick") && rowOf(118).querySelector("select").value === ARC && rowOf(50).querySelector("select").value === "", "#103 (in 2 goals) asks you to pick; #118 → Arcana foils; #50 → not in a goal");
+  check(plCard("Spent") === "$722.40" && /3 cards bought/.test(G(p).textContent), "Spent = $722.40 for 3 cards", plCard("Spent"));
+  const pickSel = rowOf(103).querySelector("select"); pickSel.value = TAR; pickSel.dispatchEvent(new p.w.Event("change", { bubbles: true })); await sleep(SAVE_WAIT);
+  check(st.ledger().assign["os-txA1"].goal === TAR && !rowOf(103).querySelector("select.plpick"), "picking Tarot again for #103 is saved");
+  click(p, '[data-plhide="os-txC3"]');
+  check(!rowOf(50) && plCard("Spent") === "$720.00" && /Show 1 hidden/.test(G(p).textContent), "Hide #50: out of the totals and list (Show 1 hidden)");
+  click(p, "#plAddSell");
+  const fill = (id, v) => { p.d.querySelector("#" + id).value = v; };
+  fill("plGoal", ARC); fill("plSets", "1"); fill("plPrice", "1000"); fill("plFees", "130"); fill("plMarket", "eBay"); click(p, "#plSaveEntry"); await sleep(300);
+  const man = st.ledger().manual;
+  check(man.length === 1 && man[0].type === "sell" && man[0].usd === 1000 && man[0].fees === 130 && man[0].goal === ARC && man[0].sets === 1 && man[0].kind === "physical" && man[0].market === "eBay", "add a sale: saved (physical, eBay, $1,000, $130 fees, 1 set of Arcana foils)", man[0]);
+  check(plCard("Sold") === "$1,000.00" && plCard("Sale fees") === "$130.00" && plCard("Profit") === "$150.00" && p.d.querySelector("#goals .plcards .plup"), "totals: sold $1,000, fees $130, profit $150", [plCard("Sold"), plCard("Profit")]);
+  const goalRow = name => [...p.d.querySelectorAll("#goals .pltable tbody tr")].find(r => r.textContent.startsWith(name)).textContent;
+  check(/\$600\.00.*\$870\.00.*\$270\.00/.test(goalRow("Arcana foils")) && /\$120\.00.*−\$120\.00/.test(goalRow("Tarot again")), "per goal: Arcana foils +$270, Tarot again −$120", [goalRow("Arcana foils"), goalRow("Tarot again")]);
+  click(p, "#plAddBuy"); fill("plPrice", "40"); click(p, "#plSaveEntry");
+  check(/Pick the card you bought/.test(G(p).textContent), "add a buy without a card: asks for it");
+  fill("plNum", "106"); fill("plQty", "2"); fill("plPrice", "40"); fill("plFees", "5"); fill("plGoal", TAR); click(p, "#plSaveEntry"); await sleep(300);
+  check(st.ledger().manual.length === 2 && plCard("Spent") === "$765.00" && /4 cards bought/.test(G(p).textContent), "physical buy of 2 × #106 ($40 + $5 fees): Spent $765, 4 cards (hidden #50 not counted)", plCard("Spent"));
+  let csv = null; p.w.URL.createObjectURL = b => { csv = b; return "blob:x"; }; p.w.HTMLAnchorElement.prototype.click = function () {};   // jsdom can't download
+  click(p, "#plCsv"); const text = csv && await new Promise(r => { const fr = new p.w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(csv); });
+  check(text && text.split("\n")[0].startsWith("Date,Type,Source,Where") && text.split("\n").length === 6 && /OpenSea \(automatic\).*#?103|103,The Full Moon|103,/.test(text) && /,yes$/m.test(text), "Download spreadsheet: CSV with all 5 entries (hidden marked yes)", text);
+  const delBtn = () => p.d.querySelector(`[data-pldel="${st.ledger().manual.find(m => m.type === "buy").id}"]`);
+  delBtn().click(); delBtn().click(); await sleep(300);
+  check(st.ledger().manual.length === 1 && plCard("Spent") === "$720.00", "delete a manual entry (tap twice)");
+  click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TAR}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
+  check(st.goals().length === 1, "cleaned up the test goal");
+
   console.log("another browser on the same computer signs in with the passkey");
   const p2 = await page({ passkey: pk });
   p2.d.querySelector("#ctab-goals").click();

@@ -10,7 +10,15 @@ const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const [invA, invB] = loadFixture();
 const toNfts = inv => nftsFrom(inv);
 const wa = toNfts(invA), wb = toNfts(invB);
-const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";   // Stephen's wallet: the only one with the Goals tab
+const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
+const LEDGER = { auto: [
+  { id: "os-tx1", date: "2026-12-26T18:04:00.000Z", num: 104, finish: "Foil", sol: 0.34, usd: 41.6, tx: "tx1", goals: ["arcana"] },
+  { id: "os-tx2", date: "2026-12-27T02:11:00.000Z", num: 8, finish: "Foil", sol: 0.1, usd: 12.2, tx: "tx2", goals: ["arcana", "prest"] },
+  { id: "os-tx3", date: "2026-12-28T20:40:00.000Z", num: 50, finish: "Base", sol: 0.035, usd: 4.3, tx: "tx3", goals: [] }],
+  manual: [
+  { id: "m1", date: "2026-12-29", type: "buy", kind: "physical", num: 106, finish: "Foil", qty: 1, price: 85, cur: "USD", usd: 85, fees: 6.5, goal: "arcana", sets: 0, market: "Card show", note: "" },
+  { id: "m2", date: "2027-01-04", type: "sell", kind: "physical", num: null, finish: null, qty: 1, price: 420, cur: "USD", usd: 420, fees: 61.4, goal: "arcana", sets: 1, market: "eBay", note: "Sleeved + top loaders" }],
+  assign: {}, updated: "2027-01-04T10:00:00.000Z" };   // Stephen's wallet: the only one with the Goals tab
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, sets: 3, missing: [], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
@@ -40,6 +48,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.addInitScript(() => { window.SWAMP_STORE = "https://store.test"; const c = new URLSearchParams(location.search).get("c"); if (c && !localStorage.getItem("swampswap.seeded")) { localStorage.setItem("swampswap.seeded", "1"); localStorage.setItem("swampswap.physical", JSON.stringify({ [c]: { "82": { b: 1 }, "90": { b: 2, f: 1 } } })); } });
     await pg.route("https://store.test/**", r => { const req = r.request(), h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
       if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
+      if (/\/ledger$/.test(req.url())) return r.fulfill({ headers: h, json: LEDGER });   // P/L, signed in
       if (/\/goals$/.test(req.url())) { if (req.method() === "PUT") goals = JSON.parse(req.postData()).goals; return r.fulfill({ headers: h, json: { goals, updated: new Date().toISOString() } }); }   // Goals, signed in
       if (req.url().endsWith("/verify")) return r.fulfill({ status: 403, headers: h, json: { error: "wrong code" } });
       if (req.method() === "PUT") { const first = !saved; saved = JSON.parse(req.postData()).marks; return r.fulfill({ status: first ? 201 : 200, headers: h, json: first ? { code: "TEST-CODE-1234", updated: new Date().toISOString() } : { updated: new Date().toISOString() } }); }
@@ -141,6 +150,13 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10d-goal-editor.png` });
     r.noSidewaysE = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await pg.click("#gCancel"); await pg.click('[data-gview="pl"]'); await pg.waitForTimeout(400);
+    await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-11a-pl.png` });
+    r.noSidewaysPL = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.plProfit = await pg.evaluate(() => [...document.querySelectorAll("#goals .plcards b")].map(b => b.textContent).join(" | "));
+    await pg.click("#plAddSell"); await pg.waitForTimeout(200);
+    await pg.locator("#goals .plform").screenshot({ path: `${OUT}/${name}-11b-pl-add-sale.png` });
+    await pg.click("#plCancel"); await pg.click('[data-gview="goals"]'); await pg.click('[data-gopen="arcana"]'); await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.selectOption("#gSet", "1"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10e-editor-picked-set.png` });
     r.pickedSet = await pg.evaluate(() => document.querySelectorAll("#goals .gtile").length);

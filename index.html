@@ -353,6 +353,38 @@ body:not(.mode-c) #collection { display: none !important; }
 .gprog .bar i { display: block; height: 100%; background: var(--holo); }
 .gprog .num, .gcost b { font-family: var(--mono); }
 .gcost { font-size: 14px; }
+.gviews { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.gviews button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.gviews button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 -2px 0 var(--you); }
+.gplbtns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.plcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.plcards > div { display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+.plcards b { font-family: var(--mono); font-size: 18px; }
+.plcards small, .pltable small { color: var(--muted); font-size: 11.5px; display: block; }
+.plup b, td.plup { color: #7ee29b; } .pldown b, td.pldown { color: #ff8a8a; }
+.pltable { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13.5px; }
+.pltable th, .pltable td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
+.pltable th:first-child, .pltable td:first-child { text-align: left; font-family: inherit; }
+.pltable th { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.plrow { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto 150px auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.plrow small { display: block; color: var(--muted); font-size: 11.5px; }
+.pld { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.pltag { font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 1px 5px; text-transform: uppercase; background: var(--panel-2); border: 1px solid var(--line); }
+.pltag.sell { color: #7ee29b; border-color: #3c6b4a; }
+.plamt { text-align: right; font-family: var(--mono); display: grid; justify-items: end; }
+.plamt span { font-size: 11.5px; color: var(--muted); }
+.plgoal select, .plgrid input, .plgrid select { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); width: 100%; box-sizing: border-box; }
+.plgoal select.plpick { border-color: #f5d76e; }
+.plhidden { opacity: .45; }
+.plgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.plgrid label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.plgrid label.wide { grid-column: 1 / -1; }
+.plprice { display: grid; grid-template-columns: 1fr 74px; gap: 4px; }
+@media (max-width: 640px) {
+  .plrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "what amt" "date act" "goal goal"; }
+  .plrow .plwhat { grid-area: what; } .plrow .plamt { grid-area: amt; } .plrow .pld { grid-area: date; } .plrow .plact { grid-area: act; text-align: right; } .plrow .plgoal { grid-area: goal; }
+  .pltable th:nth-child(2), .pltable td:nth-child(2) { display: none; }
+}
 .gsets { font-size: 12.5px; font-weight: 600; color: var(--you); }
 .gown { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .gsetsin { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
@@ -1836,7 +1868,7 @@ async function copyDupes() {
 // Telegram alerts on feed Swamp Watch (which pings on every listing of the right finish, 🎯 at or under target).
 const GOALS_WALLET = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
 const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1" };
-Object.assign(state, { g: { token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), setup: false, backup: false, newKey: "" } });
+Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), setup: false, backup: false, newKey: "" } });
 const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
 
 // base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
@@ -1858,7 +1890,7 @@ async function gApi(path, method = "GET", body) {
   if (r.status === 401) { gSignedOut(); }
   return { ok: r.ok, status: r.status, j };
 }
-function gSignedOut(msg = "") { state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
+function gSignedOut(msg = "") { state.g.ledger = null; state.g.plForm = null; state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
 function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
 const passkeysOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
 const gErr = e => e && e.name === "NotAllowedError" ? "Cancelled, or that passkey isn't saved on this device." : "Something went wrong. Try again.";
@@ -1975,10 +2007,14 @@ function renderGoals() {
   }
   if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your goals…</p>`; return; }
   if (G.edit) return renderGoalEditor(box);
-  const top = `<div class="gtop"><button type="button" class="btn" id="gNew">+ New goal</button>
+  const pl = G.view === "pl";
+  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Goals or P/L"><button type="button" data-gview="goals" aria-pressed="${!pl}">Goals</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button></span>
+    ${pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button></span>` : `<button type="button" class="btn" id="gNew">+ New goal</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
+  if (pl && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
+  if (pl) { box.innerHTML = top + renderPL(); return; }
   const open = G.open && G.list.find(g => g.id === G.open);
   if (open) { box.innerHTML = top + goalDetail(open); renderGoalPick(); return; }
   const cards = G.list.map(g => {
@@ -2026,6 +2062,145 @@ function renderGoalPick() {
   bar.hidden = !pk.length;
   bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum"><b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
 }
+// ---------- P/L: profit and loss for goal sets (Stephen, Dec 24, 2026) ----------
+// OpenSea buys arrive by themselves (Swamp Watch logs every buy by his wallet, with SOL and the USD value at the time);
+// physical buys elsewhere and sales are entered here. Totals are in USD (cash basis: sold minus spent, fees included).
+const money = d => d == null || !isFinite(d) ? "—" : (d < 0 ? "−$" : "$") + Math.abs(d).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+async function plLoad() {
+  const G = state.g; G.plStatus = "loading"; renderGoals();
+  ensureUsd();
+  const r = await gApi("/ledger");
+  if (!r.ok) { if (state.g.status !== "out") { G.plStatus = "error"; renderGoals(); } return; }
+  G.ledger = { auto: r.j.auto || [], manual: r.j.manual || [], assign: r.j.assign || {} }; G.plStatus = "in"; renderGoals();
+}
+let plSaveTimer = null;
+function plSave(now) {
+  clearTimeout(plSaveTimer);
+  const go = async () => { const L = state.g.ledger; const r = await gApi("/ledger", "PUT", { manual: L.manual, assign: L.assign }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save the P/L just now. Your last change may not be kept."; renderGoals(); } };
+  if (now) return go(); plSaveTimer = setTimeout(go, 600);
+}
+// Every entry in one shape: { id, auto, date, type, kind, num, finish, qty, sol, usd, est, fees, goal, sets, market, note, tx, choices, hidden }
+function plEntries() {
+  const L = state.g.ledger || { auto: [], manual: [], assign: {} }, rate = state.usd && state.usd.rate;
+  const auto = L.auto.map(e => {
+    const a = L.assign[e.id], pick = a && "goal" in a ? a.goal : e.goals.length === 1 ? e.goals[0] : null;
+    const usdV = e.usd != null ? e.usd : rate ? e.sol * rate : null;
+    return { id: e.id, auto: true, date: e.date.slice(0, 10), time: e.date, type: "buy", kind: "digital", num: e.num, finish: e.finish, qty: 1, sol: e.sol, usd: usdV, est: e.usd == null, fees: 0, goal: pick, sets: 0, market: "OpenSea", note: "", tx: e.tx, choices: e.goals, needsPick: !a && e.goals.length > 1, hidden: !!(a && a.hidden) };
+  });
+  const man = L.manual.map(e => Object.assign({}, e, { auto: false, time: e.date, sol: e.cur === "SOL" ? e.price : null, est: false, hidden: false }));
+  return auto.concat(man).sort((a, b) => (b.time > a.time ? 1 : b.time < a.time ? -1 : 0));
+}
+function plTotals(list) {
+  const t = { spent: 0, sold: 0, saleFees: 0, copies: 0, sets: 0, est: false };
+  for (const e of list) {
+    if (e.hidden) continue;
+    if (e.usd == null) { t.est = true; continue; }
+    if (e.est) t.est = true;
+    if (e.type === "buy") { t.spent += e.usd + (e.fees || 0); t.copies += e.qty; } else { t.sold += e.usd; t.saleFees += e.fees || 0; t.sets += e.sets || 0; }
+  }
+  t.profit = t.sold - t.saleFees - t.spent;
+  return t;
+}
+const plGoalName = id => { const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted goal)" : "Not in a goal"; };
+function renderPL() {
+  const G = state.g;
+  if (G.plStatus !== "in") return G.plStatus === "error" ? `<p class="psync err">Couldn't load your P/L. <button type="button" class="linkish" id="plRetry">Try again</button></p>` : `<p class="pnote">Loading your P/L…</p>`;
+  const all = plEntries(), shown = all.filter(e => G.plShowHidden || !e.hidden), t = plTotals(all), hiddenN = all.filter(e => e.hidden).length;
+  const goalIds = [...new Set([...G.list.map(g => g.id), ...all.map(e => e.goal)])];
+  const per = goalIds.map(id => ({ id, t: plTotals(all.filter(e => e.goal === id)) })).filter(x => x.t.copies || x.t.sold || x.t.spent || G.list.some(g => g.id === x.id));
+  const opt = (sel, ids, extra = "") => `<option value=""${!sel ? " selected" : ""}>${extra || "Not in a goal"}</option>` + ids.map(id => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(plGoalName(id))}</option>`).join("");
+  const F = G.plForm;
+  const form = F ? `<article class="set plform"><h4>${F.type === "sell" ? "Add a sale" : "Add a buy"}</h4>
+      <div class="plgrid">
+        <label>Date <input type="date" id="plDate" value="${esc(F.date)}"></label>
+        <label>Goal <select id="plGoal">${opt(F.goal, G.list.map(g => g.id))}</select></label>
+        ${F.type === "sell" ? `<label>Sets sold <input type="number" id="plSets" min="0" max="99" step="1" value="${F.sets}"></label>` : ""}
+        <label>Card ${F.type === "sell" ? "(optional)" : ""} <select id="plNum"><option value="">${F.type === "sell" ? "Whole set(s)" : "Pick a card…"}</option>${DATA.cards.map(c => `<option value="${c.number}"${+F.num === c.number ? " selected" : ""}>#${c.number} ${esc(c.name)}</option>`).join("")}</select></label>
+        <label>Finish <select id="plFin">${["", "Base", "Foil", "Serialized", "Cracked Ice 1/1"].map(f => `<option value="${f}"${F.finish === f ? " selected" : ""}>${f || "—"}</option>`).join("")}</select></label>
+        <label>Kind <select id="plKind"><option value="physical"${F.kind === "physical" ? " selected" : ""}>Physical</option><option value="digital"${F.kind === "digital" ? " selected" : ""}>Digital</option></select></label>
+        <label>Qty <input type="number" id="plQty" min="1" max="999" step="1" value="${F.qty}"></label>
+        <label>${F.type === "sell" ? "Sold for" : "Paid"} <span class="plprice"><input type="number" id="plPrice" min="0" step="0.01" inputmode="decimal" value="${F.price}" placeholder="0.00"><select id="plCur"><option${F.cur === "USD" ? " selected" : ""}>USD</option><option${F.cur === "SOL" ? " selected" : ""}>SOL</option></select></span></label>
+        <label>${F.type === "sell" ? "Fees + shipping (USD)" : "Fees + shipping (USD)"} <input type="number" id="plFees" min="0" step="0.01" inputmode="decimal" value="${F.fees}" placeholder="0.00"></label>
+        <label>Where <input id="plMarket" maxlength="40" value="${esc(F.market)}" placeholder="${F.type === "sell" ? "eBay, card show…" : "eBay, Magic Eden…"}"></label>
+        <label class="wide">Note <input id="plNote" maxlength="200" value="${esc(F.note)}"></label>
+      </div>
+      ${G.plErr ? `<p class="psync err" role="alert">${esc(G.plErr)}</p>` : ""}
+      <div class="row"><button type="button" class="btn" id="plSaveEntry">Save</button><button type="button" class="btn small" id="plCancel">Cancel</button></div></article>` : "";
+  const rows = shown.map(e => `<div class="plrow${e.hidden ? " plhidden" : ""}${e.type === "sell" ? " plsell" : ""}">
+      <span class="pld">${esc(e.date)}</span>
+      <span class="plwhat"><span class="pltag ${e.type}">${e.type === "sell" ? "Sell" : "Buy"}</span> ${e.num ? `#${e.num} ${esc(CARD[e.num].name)}` : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
+        <small>${e.auto ? "OpenSea (automatic)" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
+      <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>fees ${money(e.fees)}</small>` : ""}</span>
+      <span class="plgoal"><select data-plgoal="${esc(e.id)}" aria-label="Goal"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a goal…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a goal</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []))}</select></span>
+      <span class="plact">${e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
+    </div>`).join("");
+  return `${form}
+    <article class="set plsum">
+      <div class="plcards">
+        <div><small>Spent</small><b>${money(t.spent)}</b><small>${t.copies} card${t.copies === 1 ? "" : "s"} bought</small></div>
+        <div><small>Sold</small><b>${money(t.sold)}</b><small>${t.sets} set${t.sets === 1 ? "" : "s"} sold</small></div>
+        <div><small>Sale fees</small><b>${money(t.saleFees)}</b></div>
+        <div class="${t.profit >= 0 ? "plup" : "pldown"}"><small>Profit</small><b>${money(t.profit)}</b></div>
+      </div>
+      <table class="pltable"><thead><tr><th>Goal</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
+        ${per.map(x => `<tr><td>${esc(plGoalName(x.id))}<small>${x.t.copies} bought · ${x.t.sets} set${x.t.sets === 1 ? "" : "s"} sold</small></td><td>${money(x.t.spent)}</td><td>${money(x.t.sold - x.t.saleFees)}</td><td class="${x.t.profit >= 0 ? "plup" : "pldown"}">${money(x.t.profit)}</td></tr>`).join("")}
+      </tbody></table>
+      <p class="pnote">Profit = sales minus sale fees minus everything spent (fees and shipping included). "Sold, net" is after sale fees. Buys waiting for you to pick a goal count as not in a goal until you do. OpenSea buys are logged by Swamp Watch from now on, valued in USD at the time.${t.est ? " Entries marked \"today's rate\" had no USD value saved and use today's SOL price." : ""}</p>
+    </article>
+    <article class="set">
+      <div class="set-head"><h4>Entries <span class="rng">${all.length}</span></h4>
+        <div class="ctools"><button type="button" class="linkish" id="plCsv">Download spreadsheet (.csv)</button>${hiddenN ? ` · <button type="button" class="linkish" id="plToggleHidden">${G.plShowHidden ? "Hide" : "Show"} ${hiddenN} hidden</button>` : ""}</div></div>
+      ${rows || `<p class="cdone">Nothing yet. Your next OpenSea buy shows up here by itself; add physical buys and sales with the buttons above.</p>`}
+    </article>`;
+}
+function plCsv() {
+  const q = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const head = ["Date", "Type", "Source", "Where", "Kind", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Goal", "Sets sold", "Note", "Transaction", "Hidden"];
+  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.kind, e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(e.goal), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
+  const blob = new Blob([[head.join(",")].concat(lines).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `swamp-swap-pl-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  return lines.length;
+}
+function plReadForm() {
+  const v = id => ($("#" + id) || {}).value, F = state.g.plForm;
+  Object.assign(F, { date: v("plDate"), goal: v("plGoal") || null, num: v("plNum") || "", finish: v("plFin") || "", kind: v("plKind"), qty: v("plQty"), price: v("plPrice"), cur: v("plCur"), fees: v("plFees"), market: v("plMarket"), note: v("plNote") });
+  if (F.type === "sell") F.sets = v("plSets");
+}
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals")) return;
+  const G = state.g, at = sel => t.closest(sel);
+  if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plForm = null; return renderGoals(); }
+  if (at("#plRetry")) return plLoad();
+  if (at("#plAddBuy") || at("#plAddSell")) { G.plErr = ""; G.plForm = { type: at("#plAddSell") ? "sell" : "buy", date: today(), goal: null, num: "", finish: at("#plAddSell") ? "" : "Foil", kind: "physical", qty: 1, price: "", cur: "USD", fees: "", sets: at("#plAddSell") ? 1 : 0, market: "", note: "" }; return renderGoals(); }
+  if (at("#plCancel")) { G.plForm = null; G.plErr = ""; return renderGoals(); }
+  if (at("#plSaveEntry")) {
+    plReadForm(); const F = G.plForm, price = Number(F.price), qty = parseInt(F.qty, 10), fees = F.fees === "" ? 0 : Number(F.fees);
+    G.plErr = !/^\d{4}-\d{2}-\d{2}$/.test(F.date || "") ? "Pick a date." : F.type === "buy" && !F.num ? "Pick the card you bought." : !(price >= 0) || F.price === "" ? "Enter the price." : !(qty >= 1) ? "Quantity must be at least 1." : !(fees >= 0) ? "Fees can't be negative." : F.cur === "SOL" && !state.usd ? "Couldn't get today's SOL price to convert. Enter it in USD, or try again in a moment." : "";
+    if (G.plErr) return renderGoals();
+    const usdV = F.cur === "SOL" ? Math.round(price * state.usd.rate * 100) / 100 : price;
+    G.ledger.manual.push({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: F.date, type: F.type, kind: F.kind, num: F.num ? +F.num : null, finish: F.finish || null, qty, price, cur: F.cur, usd: usdV, fees, goal: F.goal || null, sets: F.type === "sell" ? Math.max(0, parseInt(F.sets, 10) || 0) : 0, market: (F.market || "").trim(), note: (F.note || "").trim() });
+    G.plForm = null; plSave(true); return renderGoals();
+  }
+  const del = at("[data-pldel]");
+  if (del) {
+    if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Delete? Tap again"; return; }
+    G.ledger.manual = G.ledger.manual.filter(x => x.id !== del.dataset.pldel); plSave(true); return renderGoals();
+  }
+  const hide = at("[data-plhide]");
+  if (hide) { const id = hide.dataset.plhide, a = G.ledger.assign[id] || {}, cur = plEntries().find(x => x.id === id); G.ledger.assign[id] = { goal: "goal" in a ? a.goal : cur ? cur.goal : null, hidden: !a.hidden }; plSave(); return renderGoals(); }
+  if (at("#plToggleHidden")) { G.plShowHidden = !G.plShowHidden; return renderGoals(); }
+  if (at("#plCsv")) return plCsv();
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals") || !t.dataset.plgoal) return;
+  const G = state.g, id = t.dataset.plgoal, goal = t.value === "" || t.value === "-" ? null : t.value;
+  const m = G.ledger.manual.find(x => x.id === id);
+  if (t.classList.contains("plpick") && t.value === "") return;   // "Pick a goal…" placeholder: nothing chosen yet
+  if (m) m.goal = goal; else G.ledger.assign[id] = { goal, hidden: !!(G.ledger.assign[id] && G.ledger.assign[id].hidden) };
+  plSave(); renderGoals();
+});
+
 // Building / editing a goal
 function renderGoalEditor(box) {
   const E = state.g.edit, chosen = new Map(E.cards.map(c => [c.num, c]));
