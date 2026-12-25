@@ -9,7 +9,6 @@ const prices = {}, items = {};
 for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n / 1000; prices[n + "|Foil"] = n / 100; prices[n + "|Serialized"] = n / 10; }
 const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status: 200, json: async () => ({ solana: { usd: 50 } }) } : base(u, o);
 const SAVE_WAIT = 900;
-const DATA_SET1 = Array.from({ length: 12 }, (_, i) => 14 + i);   // No Crying in the Casino: #14-#25
 
 (async () => {
   const st = await fakeStore("https://store.test");
@@ -44,19 +43,25 @@ const DATA_SET1 = Array.from({ length: 12 }, (_, i) => 14 + i);   // No Crying i
   click(p, "#gNew");
   check(p.d.querySelectorAll("#goals .gtile").length === 120, "editor shows all 120 cards");
   const pick = v => { const sel = p.d.querySelector("#gSet"); sel.value = v; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
+  const on = () => p.d.querySelectorAll("#goals .gtile.on").length, tiles = () => p.d.querySelectorAll("#goals .gtile").length;
+  check(on() === 0 && !p.d.querySelector("[data-gaddtribe]"), "new goal: nothing selected, no add-a-whole-group buttons");
   pick("1");   // No Crying in the Casino
-  check(p.d.querySelectorAll("#goals .gtile").length === 12 && p.d.querySelectorAll("#goals .gtile.on").length === 12 && p.d.querySelector("#gSet").value === "1", "picking No Crying in the Casino adds its 12 cards and shows just those 12; the dropdown stays on it");
-  check(/Showing No Crying in the Casino \(12 cards, 12 in this goal\)/.test(G(p).textContent), "says what's showing", G(p).querySelector(".pnote").textContent);
-  click(p, '[data-gtoggle="21"]');
-  check(p.d.querySelectorAll("#goals .gtile").length === 12 && p.d.querySelectorAll("#goals .gtile.on").length === 11, "tapping a card there removes it; still showing the set");
+  check(tiles() === 12 && on() === 0 && p.d.querySelector("#gSet").value === "1", "picking No Crying in the Casino shows just its 12 cards, none selected");
+  check(/Showing No Crying in the Casino: 12 cards, 0 in this goal/.test(G(p).textContent) && p.d.querySelector("#gAddShown") && /Add all 12/.test(p.d.querySelector("#gAddShown").textContent), "says what's showing, offers Add all 12", G(p).querySelector(".pnote").textContent);
+  click(p, '[data-gtoggle="21"]'); click(p, '[data-gtoggle="22"]');
+  check(tiles() === 12 && on() === 2 && p.d.querySelectorAll("#goals .gline").length === 2, "tap #21 and #22: just those two are in the goal");
+  click(p, '[data-gerar="Prestige"]');
+  check(tiles() === 2 && /No Crying in the Casino · Prestige/.test(G(p).textContent), "Rarity combines with the set (No Crying · Prestige = 2 cards)");
   click(p, "#gShowAll");
-  check(p.d.querySelectorAll("#goals .gtile").length === 120 && p.d.querySelector("#gSet").value === "", "Show all cards: back to all 120");
-  pick("1"); pick("");
-  check(p.d.querySelectorAll("#goals .gtile").length === 120 && p.d.querySelectorAll("#goals .gline").length === 12, "'All sets' only clears the filter (re-adding the set brought #21 back: 12)");
-  for (const n of DATA_SET1) click(p, `#goals .gline [data-gtoggle="${n}"]`);
-  check(!p.d.querySelectorAll("#goals .gline").length, "cleared again for the rest of the test");
-  click(p, '[data-gaddtribe="Arcana"]'); await sleep(20);
-  check(p.d.querySelectorAll("#goals .gtile").length === 20 && p.d.querySelectorAll("#goals .gtile.on").length === 20 && p.d.querySelector('[data-getribe="Arcana"]').getAttribute("aria-pressed") === "true", "+ Arcana adds the 20 Arcana cards and shows just Arcana");
+  check(tiles() === 120 && p.d.querySelector("#gSet").value === "" && on() === 2, "Show all cards: back to all 120, picks kept");
+  pick("1"); click(p, "#gAddShown");
+  check(on() === 12 && /Remove these 12/.test(G(p).textContent), "Add all 12 (only when asked) adds the rest of the set");
+  click(p, "#gRemoveShown");
+  check(on() === 0 && !p.d.querySelectorAll("#goals .gline").length, "Remove these 12 empties it again");
+  click(p, '[data-getribe="Arcana"]');
+  check(tiles() === 20 && on() === 0 && p.d.querySelector("#gSet").value === "", "Arcana shows the 20 Arcana cards (clears the set), none selected");
+  click(p, "#gAddShown"); await sleep(20);
+  check(on() === 20, "Add all 20 adds the Arcana cards");
   click(p, '[data-getribe="Cosmic"]');
   check(p.d.querySelectorAll("#goals .gtile").length === 16 && p.d.querySelectorAll("#goals .gtile.on").length === 0, "Show Cosmic filters the grid (16 cards, none picked yet)");
   click(p, '[data-gtoggle="90"]');

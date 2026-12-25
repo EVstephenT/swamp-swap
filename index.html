@@ -2009,7 +2009,8 @@ function renderGoalEditor(box) {
   const chip = (attr, v, label, on) => `<button type="button" class="chip" data-${attr}="${esc(v)}" aria-pressed="${on}">${label}</button>`;
   const setCards = E.set === "all" ? null : DATA.sets[E.set].cards;
   const vis = DATA.cards.filter(c => (!setCards || setCards.includes(c.number)) && (E.tribe === "all" || c.tribe === E.tribe) && (E.rar === "all" || c.rarity === E.rar));
-  const narrowed = setCards ? DATA.sets[E.set].set : E.tribe !== "all" && E.rar !== "all" ? `${E.tribe} · ${E.rar}` : E.tribe !== "all" ? E.tribe : E.rar !== "all" ? E.rar : "";
+  const narrowed = [setCards ? DATA.sets[E.set].set : E.tribe !== "all" ? E.tribe : "", E.rar !== "all" ? E.rar : ""].filter(Boolean).join(" · ");
+  const shownIn = vis.filter(c => chosen.has(c.number)).length;
   const tiles = vis.map(c => `<button type="button" class="gtile${chosen.has(c.number) ? " on" : ""}" data-gtoggle="${c.number}" aria-pressed="${chosen.has(c.number)}" title="#${c.number} ${esc(c.name)}"><img src="${esc(artFor(c.number, "Foil", 256))}" alt="" loading="lazy"><span>#${c.number}</span></button>`).join("");
   const list = E.cards.slice().sort((a, b) => a.num - b.num).map(c => `<div class="gline"><span>#${c.num} ${esc(CARD[c.num].name)}</span>
     <select data-gfin="${c.num}" aria-label="Finish for #${c.num}">${Object.entries(GFIN).map(([k, l]) => `<option value="${k}"${c.finish === k ? " selected" : ""}>${l}</option>`).join("")}</select>
@@ -2017,13 +2018,10 @@ function renderGoalEditor(box) {
   box.innerHTML = `<article class="set geditor">
     <h4>${E.id ? "Edit goal" : "New goal"}</h4>
     <label class="gnamel">Name <input id="gName" maxlength="60" value="${esc(E.name)}" placeholder="e.g. Arcana foils"></label>
-    <div class="row"><span class="flbl">Add a group</span>
-      <select id="gSet" aria-label="Add an official set"><option value="">${setCards ? "All sets" : "A set…"}</option>${DATA.sets.map((s, i) => `<option value="${i}"${E.set === i ? " selected" : ""}>${esc(s.set)} (${s.cards.length})</option>`).join("")}</select>
-      ${Object.keys(DATA.tribes).map(t => `<button type="button" class="chip" data-gaddtribe="${esc(t)}">+ ${esc(t)}</button>`).join("")}
-      ${Object.keys(RARITY_RANK).slice().reverse().map(r => `<button type="button" class="chip" data-gaddrar="${r}">+ <span class="rar ${r}">${r}</span></button>`).join("")}</div>
-    <div class="row"><span class="flbl">Show</span>${chip("getribe", "all", "All tribes", E.tribe === "all")}${Object.keys(DATA.tribes).map(t => chip("getribe", t, esc(t), E.tribe === t)).join("")}</div>
+    <div class="row"><span class="flbl">Show</span><select id="gSet" aria-label="Show an official set"><option value="">All sets</option>${DATA.sets.map((s, i) => `<option value="${i}"${E.set === i ? " selected" : ""}>${esc(s.set)} (${s.cards.length})</option>`).join("")}</select></div>
+    <div class="row"><span class="flbl"></span>${chip("getribe", "all", "All tribes", E.tribe === "all" && !setCards)}${Object.keys(DATA.tribes).map(t => chip("getribe", t, esc(t), E.tribe === t && !setCards)).join("")}</div>
     <div class="row"><span class="flbl"></span>${chip("gerar", "all", "All rarities", E.rar === "all")}${Object.keys(RARITY_RANK).slice().reverse().map(r => chip("gerar", r, `<span class="rar ${r}">${r}</span>`, E.rar === r)).join("")}</div>
-    <p class="pnote">${narrowed ? `Showing <b>${esc(narrowed)}</b> (${vis.length} card${vis.length === 1 ? "" : "s"}, ${vis.filter(c => chosen.has(c.number)).length} in this goal). <button type="button" class="linkish" id="gShowAll">Show all cards</button> · ` : ""}Tap cards to add or remove them. ${E.cards.length} in this goal.</p>
+    <p class="pnote">${narrowed ? `Showing <b>${esc(narrowed)}</b>: ${vis.length} card${vis.length === 1 ? "" : "s"}, ${shownIn} in this goal. ${shownIn < vis.length ? `<button type="button" class="linkish" id="gAddShown">Add all ${vis.length - shownIn}</button> · ` : ""}${shownIn ? `<button type="button" class="linkish" id="gRemoveShown">Remove these ${shownIn}</button> · ` : ""}<button type="button" class="linkish" id="gShowAll">Show all cards</button><br>` : ""}Tap cards to add or remove them. <b>${E.cards.length}</b> in this goal.</p>
     <div class="gtiles">${tiles}</div>
     ${E.cards.length ? `<h4 class="glh">Finish for each card</h4><div class="glines">${list}</div>` : ""}
     ${state.g.err ? `<p class="psync err" role="alert">${esc(state.g.err)}</p>` : ""}
@@ -2058,10 +2056,15 @@ document.addEventListener("click", e => {
   if (at("#gPickClear")) { G.picks.clear(); document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = false; }); return renderGoalPick(); }
   // editor
   const tg = at("[data-gtoggle]"); if (tg && G.edit) { const n = +tg.dataset.gtoggle, i = G.edit.cards.findIndex(c => c.num === n); if (i >= 0) G.edit.cards.splice(i, 1); else gAddCards([n]); G.edit.name = $("#gName").value; return renderGoals(); }
-  const atr = at("[data-gaddtribe]"); if (atr) { G.edit.name = $("#gName").value; gAddCards(DATA.sets.filter(s => s.tribe === atr.dataset.gaddtribe).flatMap(s => s.cards)); Object.assign(G.edit, { tribe: atr.dataset.gaddtribe, rar: "all", set: "all" }); return renderGoals(); }
-  const ar = at("[data-gaddrar]"); if (ar) { G.edit.name = $("#gName").value; gAddCards(DATA.cards.filter(c => c.rarity === ar.dataset.gaddrar).map(c => c.number)); Object.assign(G.edit, { tribe: "all", rar: ar.dataset.gaddrar, set: "all" }); return renderGoals(); }
   const et = at("[data-getribe]"); if (et) { G.edit.name = $("#gName").value; G.edit.tribe = et.dataset.getribe; G.edit.set = "all"; return renderGoals(); }
-  const er = at("[data-gerar]"); if (er) { G.edit.name = $("#gName").value; G.edit.rar = er.dataset.gerar; G.edit.set = "all"; return renderGoals(); }
+  const er = at("[data-gerar]"); if (er) { G.edit.name = $("#gName").value; G.edit.rar = er.dataset.gerar; return renderGoals(); }
+  if ((at("#gAddShown") || at("#gRemoveShown")) && G.edit) {   // only for the cards on screen, and only when asked
+    G.edit.name = $("#gName").value;
+    const E = G.edit, setCards = E.set === "all" ? null : DATA.sets[E.set].cards;
+    const shown = DATA.cards.filter(c => (!setCards || setCards.includes(c.number)) && (E.tribe === "all" || c.tribe === E.tribe) && (E.rar === "all" || c.rarity === E.rar)).map(c => c.number);
+    if (at("#gAddShown")) gAddCards(shown); else E.cards = E.cards.filter(c => !shown.includes(c.num));
+    return renderGoals();
+  }
   if (at("#gShowAll") && G.edit) { Object.assign(G.edit, { name: $("#gName").value, tribe: "all", rar: "all", set: "all" }); return renderGoals(); }
   if (at("#gCancel")) { G.edit = null; G.err = ""; return renderGoals(); }
   if (at("#gSaveGoal")) {
@@ -2085,10 +2088,9 @@ document.addEventListener("change", e => {
     gSave(); return renderGoals();
   }
   if (t.dataset.gfin && G.edit) { const c = G.edit.cards.find(x => x.num === +t.dataset.gfin); if (c) c.finish = t.value; return; }
-  if (t.id === "gSet" && G.edit) {   // picking a set adds its cards and shows just that set; "All sets" shows everything again
+  if (t.id === "gSet" && G.edit) {   // picking a set only shows its cards (nothing is added; Stephen: "I want to build goals")
     G.edit.name = $("#gName").value;
-    if (t.value === "") G.edit.set = "all";
-    else { gAddCards(DATA.sets[+t.value].cards); Object.assign(G.edit, { set: +t.value, tribe: "all", rar: "all" }); }
+    Object.assign(G.edit, t.value === "" ? { set: "all" } : { set: +t.value, tribe: "all" });
     return renderGoals();
   }
 });
