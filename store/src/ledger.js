@@ -9,9 +9,10 @@
 //
 // auto entry:   { id: "os-<tx>", date (ISO), num, finish ("Base"|"Foil"|"Serialized"|"Cracked Ice 1/1"), sol, usd|null,
 //                 tx, goals: [ids of goals that wanted this card/finish when it was bought] }
-// manual entry: { id, date "YYYY-MM-DD", type "buy"|"sell", kind "physical"|"digital", num|null, finish|null, qty,
+// manual entry: { id, date "YYYY-MM-DD", type "buy"|"sell"|"cost" (fees, supplies, redemption), kind "physical"|"digital", num|null, finish|null, qty,
 //                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, copy (custom set copy id)|null,
-//                 sets (sales: how many sets), market, note }
+//                 sets (sales: how many sets), item (pack, box, … when not a card or a set), market, note }
+// rates:        { "<marketplace>": percent }   Stephen's adjusted fee rates (e.g. Whatnot commission)
 // assign:       { "<auto id>": { goal: id|null, hidden: bool, copy: id|null } }   Stephen's goal choice for an auto entry, or hide it
 import { signedIn } from "./goals.js";
 
@@ -36,7 +37,7 @@ export function cleanManual(list) {
     if (!e || typeof e !== "object") return null;
     const id = str(e.id, 100);
     if (!ID.test(id) || ids.has(id) || !DAY.test(String(e.date || ""))) return null;
-    if (!["buy", "sell"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
+    if (!["buy", "sell", "cost"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
     const n = e.num == null || e.num === "" ? null : num(e.num, 1, 120);
     if (e.num != null && e.num !== "" && (n === null || !Number.isInteger(n))) return null;
     const finish = e.finish == null || e.finish === "" ? null : e.finish;
@@ -45,8 +46,16 @@ export function cleanManual(list) {
     const sets = num(e.sets || 0, 0, 99), goal = e.goal == null || e.goal === "" ? null : String(e.goal), copy = e.copy == null || e.copy === "" ? null : String(e.copy);
     if (!Number.isInteger(qty) || price === null || usd === null || fees === null || !Number.isInteger(sets) || (goal !== null && !GOAL.test(goal)) || (copy !== null && !COPY.test(copy))) return null;
     ids.add(id);
-    out.push({ id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, market: str(e.market, 40), note: str(e.note, 200) });
+    out.push({ id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, item: str(e.item, 40), market: str(e.market, 40), note: str(e.note, 200) });
   }
+  return out;
+}
+// Fee rates Stephen can adjust: { "<marketplace>": percent 0–30 } (e.g. Whatnot's commission drops with volume)
+export function cleanRates(r) {
+  if (r == null) return {};
+  if (typeof r !== "object" || Array.isArray(r) || Object.keys(r).length > 12) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(r)) { const n = num(v, 0, 30); if (!/^[A-Za-z /]{1,20}$/.test(k) || n === null) return null; out[k] = n; }
   return out;
 }
 export function cleanAssign(a) {
@@ -83,16 +92,16 @@ export async function handleLedger(req, env, json, readBody) {
   if (req.method === "GET") {
     const a = (await env.PHYS.get("owner:ledger:auto", "json")) || { auto: [] };
     const m = (await env.PHYS.get("owner:ledger", "json")) || { manual: [], assign: {}, updated: null };
-    return json({ auto: a.auto, manual: m.manual, assign: m.assign, updated: m.updated }, 200, { "Cache-Control": "no-store" });
+    return json({ auto: a.auto, manual: m.manual, assign: m.assign, rates: m.rates || {}, updated: m.updated }, 200, { "Cache-Control": "no-store" });
   }
   if (req.method === "PUT") {
     const b = await readBody(req, MAX_LEDGER_BODY); if (!b) return json({ error: "bad body" }, 400);
-    const manual = cleanManual(b.manual), assign = cleanAssign(b.assign || {});
-    if (!manual || !assign) return json({ error: "bad ledger" }, 400);
+    const manual = cleanManual(b.manual), assign = cleanAssign(b.assign || {}), rates = cleanRates(b.rates);
+    if (!manual || !assign || !rates) return json({ error: "bad ledger" }, 400);
     const prev = await env.PHYS.get("owner:ledger", "json");
-    if (prev && JSON.stringify([prev.manual, prev.assign]) === JSON.stringify([manual, assign])) return json({ updated: prev.updated });
+    if (prev && JSON.stringify([prev.manual, prev.assign, prev.rates || {}]) === JSON.stringify([manual, assign, rates])) return json({ updated: prev.updated });
     const updated = new Date().toISOString();
-    await env.PHYS.put("owner:ledger", JSON.stringify({ manual, assign, updated }));
+    await env.PHYS.put("owner:ledger", JSON.stringify({ manual, assign, rates, updated }));
     return json({ updated });
   }
   return json({ error: "method" }, 405);

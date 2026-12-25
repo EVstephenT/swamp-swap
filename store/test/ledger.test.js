@@ -64,6 +64,10 @@ for (const [bad, why] of [
   [{ ...sale, qty: 0 }, "quantity 0"], [{ ...sale, price: -1 }, "negative price"], [{ ...sale, cur: "EUR" }, "currency"], [{ ...sale, goal: "Bad Goal" }, "goal id"]
 ]) check(cleanManual([bad]) === null, `refused: ${why}`);
 check(cleanManual([sale, { ...pbuy, id: "m1" }]) === null, "refused: same id twice");
+check(cleanManual([{ ...sale, type: "cost", item: "Redemption fee" }])[0].type === "cost" && cleanManual([{ ...pbuy, num: null, item: "Mudwater Pack" }])[0].item === "Mudwater Pack", "cost entries and items (packs) are allowed");
+r = await call("PUT", "/ledger", { manual: [sale], assign: {}, rates: { Whatnot: 6.5 } }, tok);
+check(r.status === 200 && (await call("GET", "/ledger", undefined, tok)).body.rates.Whatnot === 6.5, "fee rates are saved");
+check((await call("PUT", "/ledger", { manual: [sale], assign: {}, rates: { Whatnot: 45 } }, tok)).status === 400, "fee rate over 30% refused");
 check(cleanManual([{ ...sale, copy: "c2" }])[0].copy === "c2" && cleanManual([sale])[0].copy === null && cleanManual([{ ...sale, copy: "Copy 2" }]) === null, "manual entries can name a copy (c…), or none");
 check((await call("PUT", "/ledger", { manual: [{ ...sale, type: "trade" }], assign: {} }, tok)).status === 400, "bad ledger → 400");
 check(cleanManual([{ ...sale, market: "x".repeat(80), note: "y".repeat(300) }])[0].market.length === 40, "long text is trimmed");
