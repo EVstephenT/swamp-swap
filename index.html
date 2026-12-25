@@ -729,7 +729,10 @@ async function loadPhysical() {
 const PROMOS = [["prm-01", "Away Game", "Uncommon", "Club"], ["prm-02", "The Joyride", "Uncommon", "Club"], ["prm-03", "Static", "Common", "Cosmic"],
   ["prm-04", "Signal Rift", "Prestige", "Cosmic"], ["prm-05", "Hall of Mirrors", "Prestige", "Cosmic"], ["prm-06", "Still Here", "Common", "Arcana"],
   ["prm-07", "Fear & Loathing", "Rare", "Club"], ["prm-08", "Blissfully Unbothered", "Prestige", "Arcana"]].map(([id, name, rarity, tribe]) => ({ id, name, rarity, tribe, label: id.toUpperCase() }));
-const isPromo = k => /^prm-0[1-8]$/.test(k);
+// Sealed products (Stephen, Dec 25): how many of each he holds, physical, saved as marks["sl-booster-box"] = { a: n }.
+const SEALED = [["booster-pack", "Booster Pack"], ["booster-box", "Booster Box"], ["sealed-case", "Sealed Case"], ["first-pull-pack", "ApeFest First Pull Pack"]].map(([id, name]) => ({ id, key: "sl-" + id, name }));
+const isSealedKey = k => /^sl-(booster-pack|booster-box|sealed-case|first-pull-pack)$/.test(k);
+const isPromo = k => /^prm-0[1-8]$/.test(k) || isSealedKey(k);   // marks that aren't one of the 120 cards (promos, sealed)
 const promoCount = id => (state.phys[id] && state.phys[id].a) || 0;
 const promoInfo = id => (physSnap && physSnap.promos && physSnap.promos[id]) || null;
 const PHYS_FIN = f => f === "Base" ? "Base" : f === "Foil" || f === "any" ? "Foil" : null;   // a custom set's "any" foil → Foil
@@ -746,12 +749,17 @@ function physSmall(num, fin) {
 function physWorth() {
   if (!physSnap) return null;
   let total = 0, priced = 0, unpriced = 0;
-  for (const [id, e] of Object.entries(state.phys || {})) if (isPromo(id) && e.a) { const v = (promoInfo(id) || {}).v; if (v == null) unpriced += e.a; else { total += e.a * v; priced += e.a; } }
+  let sealed = 0;
+  for (const [id, e] of Object.entries(state.phys || {})) if (isPromo(id) && e.a) {
+    const v = isSealedKey(id) ? ((physSnap.sealed || {})[id.slice(3)] || {}).v : (promoInfo(id) || {}).v;
+    if (isSealedKey(id)) { if (v != null) { total += e.a * v; sealed += e.a * v; } continue; }
+    if (v == null) unpriced += e.a; else { total += e.a * v; priced += e.a; }
+  }
   for (const [num, e] of Object.entries(state.phys || {})) if (!isPromo(num)) for (const [k, fin] of [["b", "Base"], ["f", "Foil"]]) {
     const n = e[k] || 0; if (!n) continue; const v = physVal(+num, fin);
     if (v == null) unpriced += n; else { total += n * v; priced += n; }
   }
-  return { total, priced, unpriced };
+  return { total, priced: priced + (sealed ? 1 : 0), unpriced, sealed };
 }
 const physCredit = () => physSnap ? ` <a class="phcredit" href="https://mudwatercards.com/" target="_blank" rel="noopener">Physical prices by MudwaterCards.com</a>` : "";
 function updateAsOf() {
@@ -1523,7 +1531,7 @@ function physKeep(addr, marks) {
 const physCode = addr => store.get("physcodes", {})[addr] || "";
 function setPhysCode(addr, code) { const all = store.get("physcodes", {}); if (code) all[addr] = code; else delete all[addr]; store.set("physcodes", all); }
 function physOf(num) { const e = state.phys[num] || {}; return { b: e.b || 0, f: e.f || 0 }; }
-function physMarked() { return Object.values(state.phys).reduce((t, e) => t + (e.b || 0) + (e.f || 0) + (e.a || 0), 0); }
+function physMarked() { return Object.entries(state.phys).reduce((t, [k, e]) => t + (isSealedKey(k) ? 0 : (e.b || 0) + (e.f || 0) + (e.a || 0)), 0); }   // cards and promos (not sealed)
 function setPromo(id, n) {
   const a = Math.max(0, Math.min(MAX_PHYS, n)), next = { ...state.phys };
   if (a) next[id] = { a }; else delete next[id];
@@ -1645,7 +1653,7 @@ function renderPhysStatus() {
   const where = sy.saving ? "saving…" : st === "online" ? "saved online" : st === "loading" ? "loading…" : st === "offline" ? "showing this browser's copy (couldn't reach the online save)" : st === "idle" ? "saved in this browser" : "";
   $("#physCount").textContent = (n ? `${n} physical card${n === 1 ? "" : "s"} marked` : "No physical cards marked yet (mark them in the Binder)") + (where && (n || sy.saving || st === "loading") ? " · " + where : "");
   const w = n && physWorth();
-  if (w && w.priced) $("#physCount").insertAdjacentHTML("beforeend", ` · <span class="phworth" title="Base and Foil physical values from MudwaterCards.com">worth ≈ <b>${money(w.total)}</b>${w.unpriced ? ` (+ ${w.unpriced} not priced)` : ""}</span>${physCredit()}`);
+  if (w && w.priced) $("#physCount").insertAdjacentHTML("beforeend", ` · <span class="phworth" title="Base and Foil physical values from MudwaterCards.com">worth ≈ <b>${money(w.total)}</b>${w.sealed ? ` incl. ${money(w.sealed)} sealed` : ""}${w.unpriced ? ` (+ ${w.unpriced} not priced)` : ""}</span>${physCredit()}`);
 }
 
 // How many copies of a card count toward a track, depending on Count (digital, digital + physical, or physical only).
@@ -1864,6 +1872,7 @@ function renderCBinder() {
       <p class="pnote">${STORE ? "Changes save online on their own, so they show up in any browser." : "They're saved in this browser only."} Use Count above to include them, or to see your physical cards on their own. Click <b>Done marking</b> when you're finished.</p>` : ""}
     ${state.qrAfter && !state.physEdit && STORE && physCode(state.C.addr) ? phoneCard() : ""}
   </div>`;
+  html += promoSection() + sealedSection();   // promos and sealed first (Stephen, Dec 25), then the 120 cards
   for (const tribe of Object.keys(DATA.tribes)) {
     if (state.ctribe !== "all" && state.ctribe !== tribe) continue;
     const sets = DATA.sets.filter(s => s.tribe === tribe);
@@ -1893,10 +1902,29 @@ function renderCBinder() {
     if (setHtml) html += `<section class="tribe"><h3 style="color:${TRIBE_COLOR[tribe]}">${tribe} <small>${sets.reduce((a, s) => a + s.cards.length, 0)} cards · ${sets.length} sets</small></h3>${setHtml}</section>`;
   }
   if (!html.includes('class="tribe"')) html += `<p class="empty">No cards match this filter.</p>`;
-  html += promoSection();
   box.innerHTML = html;
 }
-// ApeFest 2026 promos at the end of the Binder: greyed until marked; + / − while marking, like other physical cards.
+// Sealed products in the Binder (after the promos): count you hold, MudwaterCards price. Shown with Tribe and Rarity on All.
+function sealedSection() {
+  if (state.ctribe !== "all" || state.crar !== "all") return "";
+  const list = SEALED.filter(x => state.cfilter === "missing" ? !promoCount(x.key) : state.cfilter === "have" ? promoCount(x.key) > 0 : true);
+  if (!list.length) return "";
+  const S = (physSnap && physSnap.sealed) || {};
+  const tiles = list.map(x => {
+    const n = promoCount(x.key), info = S[x.id] || {};
+    return `<div class="tile promo sealed${n ? "" : " unowned"}">
+      <div class="art">${info.thumb ? `<img src="${esc(info.thumb)}" alt="${esc(x.name)}" loading="lazy">` : `<span class="ph">Sealed</span>`}</div>
+      <div class="tn" title="${esc(x.name)}">${esc(x.name)}</div>
+      <div class="own"><div>${n ? `<span class="cnt phys" title="Sealed: ${n} (marked by hand)">×${n}</span>` : `<span class="miss">not marked</span>`}</div></div>
+      ${info.v != null ? `<div class="tcp" title="Value from MudwaterCards.com${info.low != null ? ` · cheapest $${info.low.toFixed(2)}${info.venue ? " on " + (VENUE[info.venue] || info.venue) : ""}` : ""}"><span>${money(info.v)}</span>${info.url ? `<a href="${esc(info.url)}" target="_blank" rel="noopener" aria-label="${esc(x.name)} on MudwaterCards.com">↗</a>` : ""}</div>` : physSnap ? `<div class="tcp na"><span>not priced</span></div>` : ""}
+      ${state.physEdit ? `<div class="physrow"><div class="pstep"><span>Qty</span><button type="button" data-promostep="${x.key}|-1" aria-label="One less ${esc(x.name)}"${n ? "" : " disabled"}>−</button><b>${n}</b><button type="button" data-promostep="${x.key}|1" aria-label="One more ${esc(x.name)}"${n >= MAX_PHYS ? " disabled" : ""}>+</button></div></div>` : ""}
+    </div>`;
+  }).join("");
+  const held = SEALED.filter(x => promoCount(x.key)).length;
+  return `<section class="tribe promos sealedsec"><h3>Sealed <small>packs, boxes and cases you hold · ${held}/${SEALED.length} marked</small></h3>
+    <article class="set"><div class="grid">${tiles}</div></article></section>`;
+}
+// ApeFest 2026 promos at the top of the Binder: greyed until marked; + / − while marking, like other physical cards.
 // Follows the Tribe, Rarity and Show filters; shown whatever Count says (they only exist as physical cards).
 function promoSection() {
   const list = PROMOS.filter(p => (state.ctribe === "all" || state.ctribe === p.tribe) && (state.crar === "all" || state.crar === p.rarity))

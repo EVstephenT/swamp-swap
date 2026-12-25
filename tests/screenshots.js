@@ -134,8 +134,9 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     const t90 = pg.locator("#cbinder .tile", { hasText: "#90" }).first(); await t90.scrollIntoViewIfNeeded(); await t90.screenshot({ path: `${OUT}/${name}-9a-tile-counters.png` });
     await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9c-marking-instructions.png` });
     await pg.click('[data-promostep="prm-01|1"]'); await pg.click('[data-promostep="prm-01|1"]'); await pg.click('[data-promostep="prm-07|1"]'); await pg.waitForTimeout(300);
-    await pg.locator("#cbinder .promos").screenshot({ path: `${OUT}/${name}-9e-promos.png` });
+    await pg.locator("#cbinder .promos").first().screenshot({ path: `${OUT}/${name}-9e-promos.png` });
     r.promos = await pg.evaluate(() => document.querySelector("#cbinder .promos h3").textContent);
+    await pg.locator("#cbinder .sealedsec").screenshot({ path: `${OUT}/${name}-9f-sealed.png` });
     // Note: on the emulated phones, Chromium stops reporting a touch screen once a screenshot taller than the screen has
     // been taken (6c/7/8), so this shot shows the computer version there. The phone version is shot in 6c-edit-on-another-device.
     await pg.click("#physEdit");

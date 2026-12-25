@@ -49,7 +49,8 @@ try {
   for (const x of s.data || []) {
     const ph = x.physical || {}, id = String(x.id || "").split(":").pop();
     if (!/^[a-z0-9-]{1,40}$/.test(id)) continue;
-    sealed[id] = { name: String(x.name || id).slice(0, 60), v: money(ph.value && ph.value.usd), low: money(ph.lowest && ph.lowest.usd), venue: (ph.lowest && ph.lowest.venue) || null, url: typeof x.url === "string" && x.url.startsWith("https://mudwatercards.com/") ? x.url : null };
+    const thumb = [x.thumb, x.image].find(t => typeof t === "string" && t.startsWith("https://mudwatercards.com/")) || null;
+    sealed[id] = { name: String(x.name || id).slice(0, 60), v: money(ph.value && ph.value.usd), low: money(ph.lowest && ph.lowest.usd), venue: (ph.lowest && ph.lowest.venue) || null, url: typeof x.url === "string" && x.url.startsWith("https://mudwatercards.com/") ? x.url : null, thumb };
   }
 } catch (e) { console.error("Sealed prices:", e.message); }
 

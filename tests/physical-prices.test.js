@@ -31,8 +31,10 @@ const physical = { updated: new Date().toISOString(), currency: "USD", source: "
 
   console.log("ApeFest promos");
   d.querySelector("#ctab-cbinder").click(); await sleep(200);
-  const promoTiles = () => [...d.querySelectorAll("#cbinder .tile.promo")];
-  check(promoTiles().length === 8 && promoTiles().every(t => t.classList.contains("unowned")) && /0\/8 marked/.test(d.querySelector("#cbinder .promos h3").textContent), "Binder ends with the 8 ApeFest promos, all greyed until marked", promoTiles().length);
+  const promoTiles = () => [...d.querySelectorAll("#cbinder .tile.promo:not(.sealed)")];
+  const firstSec = d.querySelector("#cbinder section.tribe");
+  check(firstSec && firstSec.classList.contains("promos") && !firstSec.classList.contains("sealedsec"), "promos are the first section of the Binder, above the 120 cards");
+  check(promoTiles().length === 8 && promoTiles().every(t => t.classList.contains("unowned")) && /0\/8 marked/.test(d.querySelector("#cbinder .promos h3").textContent), "Binder starts with the 8 ApeFest promos, all greyed until marked", promoTiles().length);
   const away = promoTiles()[0];
   check(/PRM-01/.test(away.textContent) && /Away Game/.test(away.textContent) && /\$165\.90/.test(away.textContent) && away.querySelector("img").src === "https://mudwatercards.com/img/prm-01.webp" && /not priced/.test(promoTiles()[3].textContent), "promo tile: label, name, MudwaterCards picture and value ($165.90); Signal Rift not priced");
   d.querySelector("#physEdit").click(); await sleep(100);
@@ -43,6 +45,12 @@ const physical = { updated: new Date().toISOString(), currency: "USD", source: "
   d.querySelector(`[data-promostep="prm-04|-1"]`).click(); await sleep(100);
   check(!JSON.parse(p.w.localStorage.getItem("swampswap.physical"))[A]["prm-04"], "− back to 0 removes it");
   check(/6 physical cards marked/.test(d.querySelector("#physCount").textContent) && /worth ≈ \$361\.82/.test(d.querySelector("#physCount").textContent), "promos count in the physical total (4 + 2) and worth ($30.02 + 2 × $165.90)", d.querySelector("#physCount").textContent);
+  console.log("sealed");
+  const sealedTiles = () => [...d.querySelectorAll("#cbinder .tile.sealed")];
+  check(sealedTiles().length === 4 && /Booster Pack/.test(sealedTiles()[0].textContent) && /\$55\.99/.test(sealedTiles()[0].textContent) && /ApeFest First Pull Pack/.test(sealedTiles()[3].textContent), "Sealed section: Booster Pack ($55.99), Box, Case, ApeFest First Pull Pack", sealedTiles().map(t => t.textContent.replace(/\s+/g, " ").trim()));
+  d.querySelector('[data-promostep="sl-booster-pack|1"]').click(); d.querySelector('[data-promostep="sl-booster-pack|1"]').click(); await sleep(200);
+  const pcs = d.querySelector("#physCount").textContent;
+  check(JSON.parse(p.w.localStorage.getItem("swampswap.physical"))[A]["sl-booster-pack"].a === 2 && /6 physical cards marked/.test(pcs) && /worth ≈ \$473\.80 incl\. \$111\.98 sealed/.test(pcs), "2 booster packs: saved, not counted as cards, worth includes $111.98 sealed", pcs);
   d.querySelector("#physEdit").click();
   [...d.querySelectorAll("#cbinder [data-cfilter]")].find(b => b.dataset.cfilter === "have").click(); await sleep(100);
   check(promoTiles().length === 1, "Show Collected: only the marked promo");
