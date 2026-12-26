@@ -1,7 +1,7 @@
 // Tests for passkey sign-in and private goals, with a simulated passkey (a software ES256 authenticator) and an
 // in-memory stand-in for Cloudflare KV. Run: npm test (in store/).
 import { handle } from "../src/index.js";
-import { cleanGoals, makeSetupCode, watchCards } from "../src/goals.js";
+import { cleanGoals, makeSetupCode, watchCards, physWatch } from "../src/goals.js";
 import { encodeCBOR } from "@levischuck/tiny-cbor";
 import { webcrypto as wc, createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 
@@ -131,6 +131,19 @@ check(r.body.goals.length === 2 && JSON.stringify(r.body.goals[0].missing) === "
 const w = env.PHYS.writes;
 r = await call("PUT", "/goals", { goals }, auth(token));
 check(env.PHYS.writes === w, "saving the same goals again doesn't use a storage write");
+{
+  console.log("physical alerts");
+  const pg = [{ id: "pa", name: "Phys set", alerts: false, physAlerts: true, cards: [{ num: 7, finish: "any" }, { num: 8, finish: "Serialized" }, { num: 9, finish: "any" }], missing: [7, 8], left: { 7: 1, 8: 1 } },
+    { id: "pb", name: "No phys", alerts: true, cards: [{ num: 10, finish: "any" }], missing: [10], left: { 10: 1 } }];
+  let rr = await call("PUT", "/goals", { goals: pg, promoAlerts: true }, auth(token));
+  const pw = await physWatch(env);
+  check(rr.status === 200 && JSON.stringify(pw) === JSON.stringify({ cards: [{ num: 7, goal: "Phys set" }], promos: true }), "physWatch: still-needed any-foil cards of sets with physical alerts on (not Serialized, not met), promos on", pw);
+  rr = await call("PUT", "/goals", { goals: pg }, auth(token));
+  check((await physWatch(env)).promos === true, "a save without promoAlerts keeps the promo setting");
+  await call("PUT", "/goals", { goals: pg, promoAlerts: false }, auth(token));
+  check((await physWatch(env)).promos === false && (await call("GET", "/goals", undefined, auth(token))).body.promoAlerts === false, "promo alerts off: saved and returned");
+  await call("PUT", "/goals", { goals }, auth(token));
+}
 r = await call("PUT", "/goals", { goals: [{ id: "x", name: "Bad", cards: [{ num: 5, finish: "Gold" }] }] }, auth(token));
 check(r.status === 400, "bad finish refused");
 for (const [bad, why] of [[[{ id: "Ab", name: "x", cards: [] }], "id with capitals"], [[{ id: "a", name: "", cards: [] }], "empty name"], [[{ id: "a", name: "x", cards: [{ num: 121, finish: "any" }] }], "card 121"], [[{ id: "a", name: "x", cards: [{ num: 5, finish: "any" }, { num: 5, finish: "any" }] }], "same card twice"], [[{ id: "a", name: "x", cards: [{ num: 5, finish: "any", target: -1 }] }], "negative target"], [[{ id: "a", name: "x", cards: [] }, { id: "a", name: "y", cards: [] }], "same id twice"]])
@@ -141,7 +154,7 @@ check(cleanGoals(Array.from({ length: 31 }, (_, i) => ({ id: "g" + i, name: "g",
 const wc2 = await watchCards(env);
 check(JSON.stringify(wc2) === JSON.stringify([{ num: 118, finish: "any", target: 4, goal: "Arcana foils", left: 1 }, { num: 120, finish: "Ice", target: null, goal: "Arcana foils", left: 1 }]), "watchCards lists missing cards of goals with alerts on (with finish, target, copies left)", wc2);
 // Several sets: a target and copies left per card are kept and passed on
-check(JSON.stringify(cleanGoals([{ id: "a", name: "x", sets: 3, cards: [{ num: 5, finish: "any" }, { num: 6, finish: "any" }], missing: [5, 6], left: { 5: 2, 6: 3 } }])[0]) === JSON.stringify({ id: "a", name: "x", alerts: false, sets: 3, cards: [{ num: 5, finish: "any", target: null }, { num: 6, finish: "any", target: null }], missing: [5, 6], left: { 5: 2, 6: 3 }, copies: null, est: "digital" }), "goals keep a sets target and copies left");
+check(JSON.stringify(cleanGoals([{ id: "a", name: "x", sets: 3, cards: [{ num: 5, finish: "any" }, { num: 6, finish: "any" }], missing: [5, 6], left: { 5: 2, 6: 3 } }])[0]) === JSON.stringify({ id: "a", name: "x", alerts: false, physAlerts: false, sets: 3, cards: [{ num: 5, finish: "any", target: null }, { num: 6, finish: "any", target: null }], missing: [5, 6], left: { 5: 2, 6: 3 }, copies: null, est: "digital" }), "goals keep a sets target and copies left");
 const est = cleanGoals([{ id: "a", name: "x", est: "cheapest", cards: [{ num: 5, finish: "any", src: "physical" }, { num: 6, finish: "any", src: "gold" }] }])[0];
 check(est.est === "cheapest" && est.cards[0].src === "physical" && !("src" in est.cards[1]) && cleanGoals([{ id: "b", name: "y", est: "bogus", cards: [] }])[0].est === "digital", "estimate choice kept (set: digital/physical/cheapest; card: digital/physical), anything else → default");
 // Copies of a custom set

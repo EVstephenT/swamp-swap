@@ -3,13 +3,14 @@
 // never from the internet (Cloudflare docs: Service bindings RPC). Kept apart from index.js so tests run in plain Node.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker from "./index.js";
-import { makeSetupCode, watchCards } from "./goals.js";
+import { makeSetupCode, watchCards, physWatch } from "./goals.js";
 import { logBuy } from "./ledger.js";
 import { logMove } from "./moves.js";
 
 export class GoalsAPI extends WorkerEntrypoint {
   async setupCode() { return makeSetupCode(this.env); }
   async watchCards() { return watchCards(this.env); }
+  async physWatch() { return physWatch(this.env); }   // physical alerts: custom set cards + promos (Dec 25)
   async logBuy(b) { return logBuy(this.env, b); }   // one of Stephen's OpenSea purchases, for the P/L ledger
   async logMove(m) { return logMove(this.env, m); } // cards that left his wallet (possible redemption)
 }

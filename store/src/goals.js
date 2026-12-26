@@ -107,7 +107,8 @@ export function cleanGoals(goals) {
     }
     // est (Dec 25): how cost estimates price cards: "digital" (OpenSea), "physical" (cheapest printed copy), "cheapest"
     const est = ["digital", "physical", "cheapest"].includes(g.est) ? g.est : "digital";
-    out.push({ id, name, alerts: !!g.alerts, sets, cards, missing, left, copies, est });
+    // physAlerts (Dec 25): Telegram alerts for physical copies (cheapest printed copy from MudwaterCards), off by default
+    out.push({ id, name, alerts: !!g.alerts, physAlerts: !!g.physAlerts, sets, cards, missing, left, copies, est });
   }
   return out;
 }
@@ -130,6 +131,15 @@ export async function watchCards(env) {
   const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
   for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name, left: (goal.left && goal.left[c.num]) || 1 });
   return cards;
+}
+
+// Physical alerts for Swamp Watch (Dec 25): "any foil" cards of custom sets with physical alerts on that a copy in progress
+// still needs (physical prices exist only for Base and Foil, so Serialized / Cracked Ice cards are left out), and whether
+// the ApeFest promos are watched.
+export async function physWatch(env) {
+  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
+  for (const goal of g.goals) if (goal.physAlerts) for (const c of goal.cards) if (c.finish === "any" && goal.missing.includes(c.num)) cards.push({ num: c.num, goal: goal.name });
+  return { cards, promos: !!g.promoAlerts };
 }
 
 export async function handleGoals(req, env, url, json, readBody) {
@@ -201,9 +211,10 @@ export async function handleGoals(req, env, url, json, readBody) {
       const b = await readBody(req, MAX_BODY); if (!b) return json({ error: "bad body" }, 400);
       const goals = cleanGoals(b.goals); if (!goals) return json({ error: "bad goals" }, 400);
       const prev = await env.PHYS.get("owner:goals", "json");
-      if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals)) return json({ updated: prev.updated });   // unchanged: save a write
+      const promoAlerts = typeof b.promoAlerts === "boolean" ? b.promoAlerts : !!(prev && prev.promoAlerts);   // ApeFest promo alerts (Dec 25)
+      if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals) && !!prev.promoAlerts === promoAlerts) return json({ updated: prev.updated });   // unchanged: save a write
       const updated = new Date().toISOString();
-      await env.PHYS.put("owner:goals", JSON.stringify({ goals, updated }));
+      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, updated }));
       return json({ updated });
     }
     return json({ error: "method" }, 405);
