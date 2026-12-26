@@ -149,7 +149,15 @@ async function physical() {
   check(/saved in this browser/.test(d.querySelector("#physCount").textContent) && /saved in this browser only/.test(d.querySelector("#cbinder").textContent), "says they're kept in this browser only", d.querySelector("#physCount").textContent);
   const gb = d.querySelector('[data-goal="base"] .gmeta').textContent, eb = expect("base", 1, phys);
   check(gb.startsWith(`${eb.n} card`), `Base goal counts the physical card (${eb.n} to buy)`, gb);
-  check([...d.querySelectorAll("#cbinder .tile:not(.promo)")].find(t => t.textContent.includes("#" + nb)).querySelector(".cnt.phys").textContent === "P×2", "physical badge on the tile shows the count (P×2)");
+  const tileOf = n => [...d.querySelectorAll("#cbinder .tile:not(.promo)")].find(t => t.querySelector(".no").textContent === "#" + n);
+  check(tileOf(nb).querySelector(".cnt.phys").textContent === "PB×2", "physical Base badge on the tile shows the count (PB×2)");
+  d.querySelector('[data-ctrack="any"]').click();
+  const tf = tileOf(nf), pf = tf.querySelector(".cnt.phys.pfoil");
+  check(pf && /^PF/.test(pf.textContent) && tf.classList.contains("hasfoil") && tileOf(nb).querySelector(".cnt.phys").textContent === "PB×2", "Any finish: a physical foil gets the foil-look PF badge and the foil frame; Base stays PB", tf.innerHTML.slice(0, 300));
+  const digFoilOnly = [...d.querySelectorAll("#cbinder .tile:not(.promo)")].find(t => t.querySelector(".cnt.foil") && !t.querySelector(".pfoil"));
+  check(!digFoilOnly || !digFoilOnly.classList.contains("hasfoil"), "a digital foil alone gets no frame (physical foils only)");
+  d.querySelector('[data-ctrack="base"]').click();
+  check(!tileOf(nf).querySelector(".pfoil") && !tileOf(nf).classList.contains("hasfoil"), "Base track: foil badge and frame hidden");
   const eb2 = expect("base", 2, phys);
   d.querySelector("#ctab-runs").click();
   check(d.querySelector('[data-tier="base|2"]').textContent.includes(`${eb2.have}/120`), `2 physical copies count toward the Secondary collection too (${eb2.have}/120)`, d.querySelector('[data-tier="base|2"]').textContent);

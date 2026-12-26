@@ -436,6 +436,10 @@ a.phv:hover { text-decoration: underline; }
 .tile.promo .art .ph { display: grid; place-items: center; height: 100%; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .tile.promo .tcp a { color: #b7a8ff; text-decoration: none; margin-left: 4px; }
 .cnt.phys.foil { border-color: #b7a8ff; color: #b7a8ff; }
+/* foil look for physical foils: PF badge and a foil frame on the tile's picture (Dec 26) */
+.cnt.phys.pfoil { border: 1px dashed transparent; background: linear-gradient(var(--ink), var(--ink)) padding-box, var(--holo) border-box; }
+.tile.hasfoil .art { box-shadow: 0 0 0 2px transparent; background: var(--holo) border-box; padding: 2px; }
+.tile.hasfoil .art img { border-radius: 4px; }
 .ponly { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .gmk { color: #b7a8ff !important; }
 .pltag.cost { color: #f5b46e; border-color: #7a5a3a; }
@@ -1919,9 +1923,13 @@ function renderCBinder() {
         const pc = t === "base" ? ph.b : t === "foil" ? ph.f : ph.b + ph.f;
         const chips = Object.entries(f).filter(([fin]) => t === "any" || (t === "base" ? fin === "Base" : isPremium(fin))).sort((a, b) => FINISH_ORDER(a[0]) - FINISH_ORDER(b[0]))
           .map(([fin, m]) => `<span class="cnt ${finishClass(fin)}" title="${esc(fin)}">${esc(finishBadge(fin))}×${m}</span>`).join("")
-          + (pc ? `<span class="cnt phys" title="Physical: ${[ph.b && ph.b + " Base", ph.f && ph.f + " Foil"].filter(Boolean).join(", ")} (marked by hand)">P${pc > 1 ? "×" + pc : ""}</span>` : "");
+          // physical copies (Stephen, Dec 26): Base and Foil shown apart, the foil chip with the foil look, so foils of
+          // any kind (digital or physical) are easy to spot
+          + (t !== "foil" && ph.b ? `<span class="cnt phys" title="Physical Base: ${ph.b} (marked by hand)">PB${ph.b > 1 ? "×" + ph.b : ""}</span>` : "")
+          + (t !== "base" && ph.f ? `<span class="cnt phys pfoil" title="Physical Foil: ${ph.f} (marked by hand)">PF${ph.f > 1 ? "×" + ph.f : ""}</span>` : "");
+        const foilOwned = t !== "base" && ph.f > 0;   // foil frame: physical foils only (Stephen, Dec 26); digital foils keep their F/S/I badges
         const fl = got || state.src === "physical" ? null : floorFor(n, t);
-        return `<div class="tile${got ? "" : " unowned"}">
+        return `<div class="tile${got ? "" : " unowned"}${foilOwned ? " hasfoil" : ""}">
           <div class="art"><img src="${esc(artFor(n, t === "foil" ? "Foil" : "Base"))}" alt="${esc(c.name)}" loading="lazy"><span class="no">#${n}</span></div>
           <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
           <div class="own"><div>${chips || `<span class="miss">${t === "base" ? "no Base" : t === "foil" ? "no foil" : "not collected"}</span>`}</div></div>
@@ -2205,15 +2213,27 @@ function mvPhys(b, dir) {
 
 // What a goal card needs, whether it's collected, and what it costs
 // Copies of a goal card's finish (Stephen, Dec 24: several sets of each goal; open-ended, optional target).
-// Base set (Stephen, Dec 25): he keeps 1 digital copy of every card in every finish (Base, Foil, Serialized, and the
-// Cracked Ice 1/1 for the 8 Legendaries) in his wallet. Only copies beyond that count toward custom sets: digital extras
-// of a finish, plus every physical copy (the base set is digital).
+// Base set (Stephen, Dec 25, refined Dec 26): he keeps 1 Base and 1 Foil of every card, each DIGITAL OR PHYSICAL, plus
+// 1 digital Serialized of every card and the Cracked Ice 1/1 of the 8 Legendaries. Only copies beyond that count toward
+// custom sets. One copy is reserved across digital + physical, whichever he has; Count only decides which spares are
+// shown (e.g. #109 with a physical Foil and a digital Foil: Count Digital → 1 spare digital Foil). ApeFest promos keep
+// 1 Base + 1 Foil back the same way.
 const BASE_FINS = ["Base", "Foil", "Serialized", ICE];
-const spareDigital = (num, fin) => Math.max(0, (((state.C && state.C.cards.get(num)) || {})[fin] || 0) - 1);
+const digCount = (num, fin) => (((state.C && state.C.cards.get(num)) || {})[fin] || 0);
+const spareDigital = (num, fin) => Math.max(0, digCount(num, fin) - 1);   // Serialized / Cracked Ice: reserved copy is digital
+// Spares of a finish kept as digital d + physical p, with one copy reserved from whichever side has it
+function spareEither(d, p, digital, physical) {
+  if (digital && physical) return Math.max(0, d + p - 1);
+  if (digital) return Math.max(0, d - (p > 0 ? 0 : 1));
+  if (physical) return Math.max(0, p - (d > 0 ? 0 : 1));
+  return 0;
+}
 function gAvail(c, digital, physical) {
-  if (isPromoNum(c.num)) return promoCount(c.num, c.finish === "Base" ? "b" : "f");   // physical only, whatever Count says
-  const d = !digital ? 0 : c.finish === "Ice" ? spareDigital(c.num, ICE) : c.finish === "Serialized" ? spareDigital(c.num, "Serialized") : spareDigital(c.num, "Foil") + spareDigital(c.num, "Serialized") + spareDigital(c.num, ICE);
-  return d + (physical && c.finish === "any" ? physOf(c.num).f : 0);   // physical cards are tracked as Base / Foil only
+  if (isPromoNum(c.num)) return Math.max(0, promoCount(c.num, c.finish === "Base" ? "b" : "f") - 1);   // promos: 1 of each kept back; physical only, whatever Count says
+  if (c.finish === "Ice") return digital ? spareDigital(c.num, ICE) : 0;
+  if (c.finish === "Serialized") return digital ? spareDigital(c.num, "Serialized") : 0;
+  // "any foil": Foil spares (digital or physical, one reserved) + Serialized and Cracked Ice spares (digital)
+  return spareEither(digCount(c.num, "Foil"), physOf(c.num).f, digital, physical) + (digital ? spareDigital(c.num, "Serialized") + spareDigital(c.num, ICE) : 0);
 }
 const gOwned = c => gAvail(c, state.src !== "physical", state.src !== "digital");   // follows Count
 const gOwnedForAlerts = c => gAvail(c, true, true);   // for Swamp Watch: digital extras and physical copies, whatever Count says
@@ -2221,7 +2241,8 @@ const gOwnedForAlerts = c => gAvail(c, true, true);   // for Swamp Watch: digita
 function baseSetStats() {
   return BASE_FINS.map(fin => {
     const cards = fin === ICE ? DATA.cards.filter(c => c.rarity === "Legendary") : DATA.cards;
-    const missing = cards.filter(c => !((((state.C && state.C.cards.get(c.number)) || {})[fin]) > 0));
+    // Base and Foil: a physical copy covers it too (Dec 26); Serialized and Cracked Ice: digital
+    const missing = cards.filter(c => !(digCount(c.number, fin) > 0 || (fin === "Base" && physOf(c.number).b > 0) || (fin === "Foil" && physOf(c.number).f > 0)));
     let cost = 0, unl = 0;
     for (const c of missing) { const k = c.number + "|" + fin; if (prices.has(k) && prices.get(k) != null) cost += prices.get(k); else unl++; }
     return { fin, total: cards.length, have: cards.length - missing.length, missing: missing.map(c => c.number), cost, unl };
@@ -2230,10 +2251,10 @@ function baseSetStats() {
 function baseSetCard() {
   const st = baseSetStats(), have = st.reduce((t, x) => t + x.have, 0), total = st.reduce((t, x) => t + x.total, 0), open = state.g.baseOpen;
   return `<article class="set gbase">
-    <div class="set-head"><h4>Base set <span class="rng">${have}/${total} kept in your wallet</span></h4><div class="ctools"><button type="button" class="linkish" id="gBaseToggle">${open ? "Hide missing" : "Show missing"}</button></div></div>
+    <div class="set-head"><h4>Base set <span class="rng">${have}/${total} kept</span></h4><div class="ctools"><button type="button" class="linkish" id="gBaseToggle">${open ? "Hide missing" : "Show missing"}</button></div></div>
     <div class="gbrows">${st.map(x => `<div class="gbrow"><span class="gbfin">${x.fin === ICE ? "Cracked Ice 1/1" : x.fin}</span><span class="bar"><i style="width:${x.have / x.total * 100}%"></i></span><span class="num">${x.have}/${x.total}</span><span class="gbcost">${x.have === x.total ? "✓ complete" : x.unl === x.missing.length ? "no listings" : `${sol(x.cost)}${x.unl ? ` + ${x.unl} unlisted` : ""}`}</span></div>
       ${open && x.missing.length ? `<div class="gbmiss">${x.missing.map(n => `<span title="${esc(CARD[n].name)}">#${n}</span>`).join("")}</div>` : ""}`).join("")}</div>
-    <p class="pnote">One digital copy of every card in every finish stays in your wallet. Custom sets only count copies beyond these, plus your physical cards. Costs are OpenSea floors.</p>
+    <p class="pnote">You keep 1 Base and 1 Foil of every card (digital or physical), plus 1 digital Serialized of every card and the 8 Cracked Ice. Custom sets only count copies beyond these; ApeFest promos keep 1 Base + 1 Foil back too. Costs are OpenSea floors.</p>
   </article>`;
 }
 function gPrice(c) {   // { v (SOL | null = no listing | undefined = unknown), key }

@@ -92,7 +92,7 @@ const SAVE_WAIT = 1300;   // the page waits 0.8 s after the last change before s
   check(/6 physical cards marked · saved online/.test(pc(q)), "a new browser shows the same physical cards", pc(q));
   q.d.querySelector('[data-src="both"]').click();
   const tile82 = () => { q.d.querySelector("#ctab-cbinder").click(); q.d.querySelector('[data-ctrack="base"]').click(); return [...q.d.querySelectorAll("#cbinder .tile")].find(t => t.textContent.includes("#82")); };
-  check(tile82().querySelector(".cnt.phys").textContent === "P×3", "…and counts them (P×3 on #82 Base)");
+  check(tile82().querySelector(".cnt.phys").textContent === "PB×3", "…and counts them (PB×3 on #82 Base)");
   q.d.querySelector("#physEdit").click();
   check(!q.d.querySelector("#cbinder .pstep") && !!q.d.querySelector("#physCodeIn"), "without the code it asks for it instead of opening the counters");
   q.d.querySelector("#physCodeIn").value = "AAAA-BBBB-CCCC"; q.d.querySelector("#physUnlockBtn").click(); await sleep(100);

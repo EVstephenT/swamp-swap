@@ -46,7 +46,7 @@ const SAVE_WAIT = 900;
   const [hb, hf, hs, hi] = JSON.parse(bs);
   const brows = [...p.d.querySelectorAll("#goals .gbrow")].map(r => [...r.children].map(c => c.textContent).join(" ").replace(/\s+/g, " ").trim());
   check(brows.length === 4 && brows[0].includes(`Base ${hb}/120`) && brows[1].includes(`Foil ${hf}/120`) && brows[2].includes(`Serialized ${hs}/120`) && brows[3].includes(`Cracked Ice 1/1 ${hi}/8`), "Base set card: Base / Foil / Serialized / Cracked Ice progress from the wallet", brows);
-  check(new RegExp(`${hb + hf + hs + hi}/368 kept in your wallet`).test(G(p).textContent), "total out of 368");
+  check(new RegExp(`${hb + hf + hs + hi}/368 kept`).test(G(p).textContent), "total out of 368");
   click(p, "#gBaseToggle");
   check(p.d.querySelectorAll("#goals .gbmiss span").length === 368 - (hb + hf + hs + hi), "Show missing lists every missing base copy");
   click(p, "#gBaseToggle");
@@ -286,9 +286,25 @@ const SAVE_WAIT = 900;
     p.w.eval(`state.g.open = "${sg.id}"; renderGoals();`); await sleep(300);
     const prow = () => [...p.d.querySelectorAll("#goals .crow")].map(r => r.textContent.replace(/\s+/g, " ")).find(t => /PRM-01/.test(t));
     check(/PRM-01 Away Game ApeFest promo/.test(prow()) && /Foil/.test(prow()) && /physical only/.test(prow()) && /P \$186\.99/.test(prow()) && !p.d.querySelector('[data-gsrc="prm-01|digital"]'), "set view: PRM-01 row, physical only, priced P $186.99 (no D)", prow());
-    p.w.eval(`setPromo("prm-01", 1, "f"); setPromo("prm-08", 1, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
-    check(/✓/.test(prow()) && !st.goals().find(g => g.id === sg.id).missing.includes("prm-01"), "marking a foil PRM-01 completes that card and updates what's missing", prow());
+    p.w.eval(`setPromo("prm-01", 1, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
+    check(!/✓/.test(prow()), "1 foil PRM-01 is kept back (like the base set), so it doesn't count yet", prow());
+    p.w.eval(`setPromo("prm-01", 2, "f"); setPromo("prm-08", 2, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
+    check(/✓/.test(prow()) && !st.goals().find(g => g.id === sg.id).missing.includes("prm-01"), "a second foil PRM-01 completes that card and updates what's missing", prow());
     p.w.eval(`setPromo("prm-01", 0, "f"); setPromo("prm-08", 0, "f"); state.g.list = state.g.list.filter(g => g.id !== "${sg.id}"); state.g.open = null; gSave(true); renderGoals();`); await sleep(SAVE_WAIT);
+  }
+
+  console.log("base set: digital OR physical (Dec 26)");
+  {
+    // a card with no digital Foil: a physical foil covers the base set, so it isn't a spare; a second one is
+    const n = p.w.eval(`DATA.cards.map(c => c.number).find(n => !(state.C.cards.get(n) || {}).Foil && !(state.C.cards.get(n) || {}).Serialized && !(state.C.cards.get(n) || {})["Cracked Ice 1/1"] && !physOf(n).f)`);
+    const before = p.w.eval(`gStats ? baseSetStats()[1].have : 0`);
+    p.w.eval(`setPhys(${n}, "f", 1)`);
+    check(p.w.eval(`baseSetStats()[1].have`) === before + 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, true)`) === 0, `#${n}: 1 physical foil fills the base set's Foil, no spare for custom sets`);
+    p.w.eval(`setPhys(${n}, "f", 2)`);
+    check(p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, true)`) === 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, false, true)`) === 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, false)`) === 0, "2 physical foils: 1 spare (Both or Physical only), none from digital");
+    const d = p.w.eval(`DATA.cards.map(c => c.number).find(n => (state.C.cards.get(n) || {}).Foil === 1 && !(state.C.cards.get(n) || {}).Serialized && !(state.C.cards.get(n) || {})["Cracked Ice 1/1"] && !physOf(n).f)`);
+    if (d) { p.w.eval(`setPhys(${d}, "f", 1)`); check(p.w.eval(`gAvail({ num: ${d}, finish: "any" }, true, false)`) === 1 && p.w.eval(`gAvail({ num: ${d}, finish: "any" }, true, true)`) === 1, `#${d}: 1 digital + 1 physical foil → 1 spare; Count Digital shows the digital one (the physical covers the base set)`); p.w.eval(`setPhys(${d}, "f", 0)`); }
+    p.w.eval(`setPhys(${n}, "f", 0)`); await sleep(SAVE_WAIT);
   }
 
   console.log("physical alerts switches");
