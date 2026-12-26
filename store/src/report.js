@@ -16,6 +16,7 @@
 // thinking counts toward max_tokens, and effort is the control for how much it thinks.
 // Cron: "30 13,14 * * *" (UTC) and run only when it's the 6 o'clock hour in Pacific time (covers PST and PDT).
 import { signedIn } from "./goals.js";
+import { NAMES } from "./names.js";
 
 const SITE = "https://swamp.onehundred8.com";
 const API = "https://api.anthropic.com/v1/messages", VERSION = "2026-10-21", MODEL = "claude-sonnet-5-6";
@@ -46,7 +47,9 @@ Rules:
   There's no Whatnot sales data yet: don't claim any.
 - selling: spares whose price is rising or high vs history. moves: the biggest floor or price moves (max 8).
 - trends: 2-5 short points (tribes, rarities, finishes, volume). numbers: 3-4 headline figures.
-- Money as $12.34, SOL as 0.54 SOL. Short, plain, practical. Not financial advice; don't lecture.`;
+- Write every card as number, name and finish, e.g. "#80 The Runner · Foil" (names are in cardNames; promos as
+  "PRM-02 The Joyride"). The "d1" window is yesterday (a full day), not the last 24 hours: call it "yesterday".
+- Keep each detail under 20 words. Money as $12.34, SOL as 0.54 SOL. Short, plain, practical. Not financial advice.`;
 
 const row = { type: "object", properties: { card: { type: "string" }, detail: { type: "string" }, price: { type: "string" } }, required: ["card", "detail", "price"], additionalProperties: false };
 const SCHEMA = {
@@ -90,7 +93,7 @@ export async function writeReport(env, now = new Date()) {
   for (const [k, v] of Object.entries((physical && physical.cards) || {})) if (v && (v.v != null || v.low != null)) phys[k] = [v.v, v.low, v.venue || null, v.basis || null];
   const sets = g.goals.map(s => ({ name: s.name, cards: s.cards.map(c => (typeof c.num === "number" ? "#" + c.num : String(c.num).toUpperCase()) + " " + c.finish), missing: s.missing, copies: (s.copies || []).map(c => ({ label: c.label || null, status: c.status || null })) }));
   const context = {
-    date: today, solUsd: rate, marketUpdated: market && market.updated, historyFrom: m.historyFrom, floorsFrom: m.floorsFrom,
+    date: today, cardNames: Object.fromEntries(NAMES.map((n, i) => [i + 1, n])), solUsd: rate, marketUpdated: market && market.updated, historyFrom: m.historyFrom, floorsFrom: m.floorsFrom,
     totals: m.totals, market: cards, physicalUSD: { legend: "[value, cheapest copy, where, basis]", cards: phys, promos: (physical && physical.promos) || {}, sealed: (physical && physical.sealed) || {} },
     holdings: { invAt: g.invAt || null, legend: "cards: [number, digital [B,F,S,Ice], physical [B,F], spare beyond base set [B,F,S,Ice]]; promos: [id, B, F]; sealed: [id, count]", ...inv },
     needs, customSets: sets
