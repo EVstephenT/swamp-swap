@@ -13,7 +13,7 @@ const SAVE_WAIT = 900;
 (async () => {
   const st = await fakeStore("https://store.test");
   const physCards = {}; for (let n = 1; n <= 120; n++) { physCards[n + "|Base"] = { v: 1, low: 1, venue: "grimys", basis: "lowest_listing" }; physCards[n + "|Foil"] = { v: 10, low: 10, venue: "ebay", basis: "lowest_listing" }; }
-  const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } };
+  const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, promos: { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: null, thumb: null }, "prm-08": { name: "Blissfully Unbothered", v: 70.48, low: 75, venue: "ebay", url: null, thumb: null } }, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } };
   const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa, [A]: wa }, prices, items, physical })));
   const page = (opts = {}, addr = ME) => open(`https://x.test/swap/?c=${addr}`, { fetch, store: st.url, ...opts }).ready(1300);
   const G = p => p.d.querySelector("#goals");
@@ -53,9 +53,9 @@ const SAVE_WAIT = 900;
 
   console.log("build a goal");
   click(p, "#gNew");
-  check(p.d.querySelectorAll("#goals .gtile").length === 120, "editor shows all 120 cards");
+  check(p.d.querySelectorAll("#goals .gtile:not([data-gtoggle^=prm])").length === 120, "editor shows all 120 cards");
   const pick = v => { const sel = p.d.querySelector("#gSet"); sel.value = v; sel.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
-  const on = () => p.d.querySelectorAll("#goals .gtile.on").length, tiles = () => p.d.querySelectorAll("#goals .gtile").length;
+  const on = () => p.d.querySelectorAll("#goals .gtile.on:not([data-gtoggle^=prm])").length, tiles = () => p.d.querySelectorAll("#goals .gtile:not([data-gtoggle^=prm])").length;
   check(on() === 0 && !p.d.querySelector("[data-gaddtribe]"), "new goal: nothing selected, no add-a-whole-group buttons");
   pick("1");   // No Crying in the Casino
   check(tiles() === 12 && on() === 0 && p.d.querySelector("#gSet").value === "1", "picking No Crying in the Casino shows just its 12 cards, none selected");
@@ -75,7 +75,7 @@ const SAVE_WAIT = 900;
   click(p, "#gAddShown"); await sleep(20);
   check(on() === 20, "Add all 20 adds the Arcana cards");
   click(p, '[data-getribe="Cosmic"]');
-  check(p.d.querySelectorAll("#goals .gtile").length === 16 && p.d.querySelectorAll("#goals .gtile.on").length === 0, "Show Cosmic filters the grid (16 cards, none picked yet)");
+  check(p.d.querySelectorAll("#goals .gtile:not([data-gtoggle^=prm])").length === 16 && p.d.querySelectorAll("#goals .gtile.on").length === 0, "Show Cosmic filters the grid (16 cards, none picked yet)");
   click(p, '[data-gtoggle="90"]');
   click(p, '[data-gerar="Legendary"]');
   click(p, '[data-gtoggle="101"]');   // not in the Legendary view; toggle via the finish list instead
@@ -269,6 +269,27 @@ const SAVE_WAIT = 900;
   check(st.ledger().manual.length === 1 && plCard("Spent") === "$720.00", "delete a manual entry (tap twice)");
   click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TAR}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
   check(st.goals().length === 1, "cleaned up the test goal");
+
+  console.log("promo cards in custom sets");
+  {
+    p.w.eval(`state.g.view = "goals"; state.g.open = null; renderGoals();`); await sleep(200);
+    click(p, "#gNew");
+    const ptile = id => p.d.querySelector(`#goals .gtile[data-gtoggle="${id}"]`);
+    check(ptile("prm-01") && ptile("prm-08") && /ApeFest promos/.test(G(p).textContent), "editor shows the 8 ApeFest promos to pick");
+    click(p, '#goals .gtile[data-gtoggle="prm-01"]'); click(p, '#goals .gtile[data-gtoggle="prm-08"]'); click(p, '#goals .gtile[data-gtoggle="9"]');
+    const sel01 = p.d.querySelector('select[data-gfin="prm-01"]'), sel08 = p.d.querySelector('select[data-gfin="prm-08"]');
+    check(sel01 && [...sel01.options].map(o => o.value).join() === "Base,Foil" && sel01.value === "Base" && [...sel08.options].map(o => o.value).join() === "Foil", "promo finishes: Base / Foil (starts Base); PRM-08 Foil only");
+    sel01.value = "Foil"; sel01.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+    p.d.querySelector("#gName").value = "Promo test"; click(p, "#gSaveGoal"); await sleep(SAVE_WAIT);
+    const sg = st.goals().find(g => g.name === "Promo test");
+    check(sg && sg.cards.some(c => c.num === "prm-01" && c.finish === "Foil") && sg.cards.some(c => c.num === "prm-08" && c.finish === "Foil") && sg.missing.includes("prm-01"), "saved with PRM-01 Foil and PRM-08 Foil; both missing", sg);
+    p.w.eval(`state.g.open = "${sg.id}"; renderGoals();`); await sleep(300);
+    const prow = () => [...p.d.querySelectorAll("#goals .crow")].map(r => r.textContent.replace(/\s+/g, " ")).find(t => /PRM-01/.test(t));
+    check(/PRM-01 Away Game ApeFest promo/.test(prow()) && /Foil/.test(prow()) && /physical only/.test(prow()) && /P \$186\.99/.test(prow()) && !p.d.querySelector('[data-gsrc="prm-01|digital"]'), "set view: PRM-01 row, physical only, priced P $186.99 (no D)", prow());
+    p.w.eval(`setPromo("prm-01", 1, "f"); setPromo("prm-08", 1, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
+    check(/✓/.test(prow()) && !st.goals().find(g => g.id === sg.id).missing.includes("prm-01"), "marking a foil PRM-01 completes that card and updates what's missing", prow());
+    p.w.eval(`setPromo("prm-01", 0, "f"); setPromo("prm-08", 0, "f"); state.g.list = state.g.list.filter(g => g.id !== "${sg.id}"); state.g.open = null; gSave(true); renderGoals();`); await sleep(SAVE_WAIT);
+  }
 
   console.log("physical alerts switches");
   {
