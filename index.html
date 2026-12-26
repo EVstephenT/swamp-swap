@@ -355,6 +355,19 @@ body:not(.mode-c) #collection { display: none !important; }
 .gcost { font-size: 14px; }
 .gviews { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .gviews button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.ask textarea { width: 100%; min-height: 84px; resize: vertical; background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; }
+.ask .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.ask .chip { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+.askmen { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.askmen b { color: var(--fg); font-weight: 500; }
+.askans { margin-top: 12px; border-left: 3px solid var(--you); padding: 10px 12px; background: var(--panel-2); border-radius: 0 10px 10px 0; }
+.askans.bad { border-left-color: #f08a8a; } .askans.mixed { border-left-color: var(--club); }
+.askans .askv { font-weight: 600; font-size: 16px; margin: 0 0 6px; }
+.askans table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 6px; }
+.askans th, .askans td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.askans th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.askans ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.askcost { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .gviews button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 -2px 0 var(--you); }
 .gplbtns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .plcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
@@ -2351,6 +2364,109 @@ function gMissing(g) {
   g.cards.forEach((c, i) => { if (need - own[i] > 0) left[c.num] = need - own[i]; });
   return { missing: Object.keys(left).map(parseNum), left };
 }
+// ---------- Ask Swamp Swap (Dec 26, 2026) ----------
+// Stephen asks a question; his browser matches card names, builds a compact summary of his collection and prices, and
+// Swamp Store passes both to Claude (Sonnet) and returns { verdict, tone, table, notes }. Nothing is saved.
+// Card names (Stephen, Dec 26: "understand shortened or nick named card titles"): case, punctuation and a leading
+// "The" don't matter; card numbers (#61), PRM numbers, small typos and distinctive single words ("gary") match too.
+// ASK_NICKNAMES: community nicknames, checked first (normalized nickname → card number or promo id).
+const ASK_NICKNAMES = {};
+const ASK_PRICE = { in: 2, out: 10 };   // Sonnet 5.6, $ per million tokens (platform.claude.com pricing, checked Dec 26, 2026)
+const ASK_STOP = new Set(["card", "cards", "still", "never", "alone", "there", "these", "those", "which", "would", "could", "should", "about", "after", "first", "other", "every", "under", "cards", "value", "price", "trade", "worth", "floor", "promo", "right", "bored", "white", "black", "field", "golden", "dream", "night", "world"]);
+const askNorm = t => " " + String(t).toLowerCase().replace(/&/g, " and ").replace(/['’]/g, "").replace(/[^a-z0-9#]+/g, " ").trim() + " ";
+const askKey = name => askNorm(name).replace(/^ the /, " ");
+function askLev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[b.length];
+}
+function askMentions(question) {
+  const q = askNorm(question), words = q.trim().split(" "), used = new Set(), out = [];
+  const all = DATA.cards.map(c => ({ id: c.number, name: c.name })).concat(PROMOS.map(p => ({ id: p.id, name: p.name })));
+  const label = id => isPromoNum(id) ? `${id.toUpperCase()} ${CARD[id].name} (ApeFest promo)` : `#${id} ${CARD[id].name}`;
+  const add = (text, ids, how) => { if (ids.length && !out.some(m => m.text === text)) out.push({ text, ids: [...new Set(ids)], how, as: [...new Set(ids)].map(label) }); };
+  // numbers: #61, card 61, prm-02 / prm 2
+  for (const m of q.matchAll(/(?:#|card |no )(\d{1,3})\b/g)) { const n = Number(m[1]); if (CARD[n]) add(m[0].trim(), [n], "number"); }
+  for (const m of q.matchAll(/\bprm 0?([1-8])\b/g)) add(m[0].trim(), ["prm-0" + m[1]], "number");
+  for (const [nick, id] of Object.entries(ASK_NICKNAMES)) if (q.includes(" " + nick + " ")) add(nick, [id], "nickname");
+  // whole names, longest first (a card and a promo can share a name: both are listed)
+  const byKey = new Map(); for (const c of all) { const k = askKey(c.name).trim(); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(c.id); }
+  const keys = [...byKey.keys()].sort((a, b) => b.length - a.length);
+  const markUsed = (start, len) => { for (let i = start; i < start + len; i++) used.add(i); };
+  for (const k of keys) {
+    const kw = k.split(" ");
+    for (let i = 0; i + kw.length <= words.length; i++) {
+      if ([...Array(kw.length).keys()].some(x => used.has(i + x))) continue;
+      const span = words.slice(i, i + kw.length).join(" ");
+      if (span === k) { add(span, byKey.get(k), "name"); markUsed(i, kw.length); }
+      else if (k.length >= 6 && askLev(span, k) <= (k.length >= 12 ? 2 : 1)) { add(span, byKey.get(k), "close spelling"); markUsed(i, kw.length); }
+    }
+  }
+  // a distinctive word of one name ("gary" → Good Boy Gary), only on words not already matched
+  const wordIn = new Map(); for (const [k, ids] of byKey) for (const w of new Set(k.split(" "))) if (w.length >= 4) { if (!wordIn.has(w)) wordIn.set(w, new Set()); wordIn.get(w).add(k); }
+  words.forEach((w, i) => {
+    if (used.has(i) || w.length < 4 || ASK_STOP.has(w)) return;
+    const ks = wordIn.get(w); if (!ks) return;
+    const ids = [...ks].flatMap(k => byKey.get(k));
+    if (ks.size <= 3) add(w, ids, ks.size === 1 ? "part of the name" : "part of several names");
+  });
+  return out;
+}
+function askContext(mentions) {
+  const fl = k => { const v = prices.get(k); return v == null ? null : Math.round(v * 10000) / 10000; };
+  const pv = (n, f) => { const e = physP.get(n + "|" + f); return e ? { value: e.v, cheapest: e.low, where: e.venue ? VENUE[e.venue] || e.venue : null, basis: e.basis || null } : null; };
+  const cards = DATA.cards.map(c => {
+    const n = c.number, d = (state.C.cards.get(n) || {}), p = physOf(n);
+    return [n, c.name, c.rarity, c.set,
+      { B: d.Base || 0, F: d.Foil || 0, S: d.Serialized || 0, I: d[ICE] || 0 }, { B: p.b, F: p.f },
+      { B: spareEither(d.Base || 0, p.b, true, true), F: spareEither(d.Foil || 0, p.f, true, true), S: spareDigital(n, "Serialized"), I: spareDigital(n, ICE) },
+      { B: fl(n + "|Base"), F: fl(n + "|Foil"), S: fl(n + "|Serialized") }, { B: pv(n, "Base"), F: pv(n, "Foil") }];
+  });
+  const promos = PROMOS.map(p => { const i = promoInfo(p.id) || {}, b = promoCount(p.id, "b"), f = promoCount(p.id, "f"); return { id: p.id.toUpperCase(), name: p.name, rarity: p.rarity, held: { B: b, F: f }, spare: { B: Math.max(0, b - 1), F: Math.max(0, f - 1) }, foilOnly: PROMO_FOIL_ONLY.has(p.id), value: i.v ?? null, cheapest: i.low ?? null, where: i.venue ? VENUE[i.venue] || i.venue : null, basis: i.basis || null }; });
+  const sealed = SEALED.map(x => { const i = (physSnap && physSnap.sealed && physSnap.sealed[x.id]) || {}; return { name: x.name, held: promoCount(x.key), value: i.v ?? null }; });
+  const sets = (state.g.list || []).map(g => ({ name: g.name, cards: g.cards.map(c => cardNo(c.num) + " " + c.finish), missing: (g.missing || []).map(cardNo), copiesInProgress: (g.copies || []).filter(c => !c.sold).length, copiesSold: (g.copies || []).filter(c => c.sold).length }));
+  return {
+    legend: "cards rows: [number, name, rarity, set, digital {B Base, F Foil, S Serialized, I Cracked Ice}, physical {B, F}, spare beyond base set {B, F, S, I}, OpenSea floor SOL {B, F, S} (null = no listing), physical USD {B, F} from MudwaterCards.com (value, cheapest copy, where, basis)]",
+    solUsd: state.usd ? Math.round(state.usd.rate * 100) / 100 : null,
+    floorsUpdated: state.snap ? state.snap.updated.toISOString() : null,
+    cards, promos, sealed, customSets: sets, mentions
+  };
+}
+function renderAsk() {
+  const G = state.g, A = G.ask || {};
+  const chips = ["Can I do this trade?", "What should I start a custom set copy at on Whatnot?", "Which of my spares are worth the most right now?"];
+  let body;
+  if (!state.C) body = `<p class="pnote">Loading your collection… Ask uses your cards, so it needs them first.</p>`;
+  else body = `<textarea id="askQ" placeholder="Ask about a trade, a price, your collection… e.g. paste a trade offer from a chat" aria-label="Your question">${esc(G.askQ || "")}</textarea>
+    <div class="row"><button type="button" class="btn" id="askGo"${A.busy ? " disabled" : ""}>${A.busy ? "Thinking…" : "Ask"}</button>${chips.map(c => `<button type="button" class="chip" data-askq="${esc(c)}">${esc(c)}</button>`).join("")}<span class="pnote">≈ 5¢ a question · ⌘/Ctrl + Enter</span></div>
+    ${A.mentions && A.mentions.length ? `<div class="askmen">Understood as: ${A.mentions.map(m => `<b>${esc(m.text)}</b> → ${esc(m.as.join(" or "))}${m.how === "name" || m.how === "number" ? "" : ` <i>(${esc(m.how)})</i>`}`).join(" · ")}</div>` : ""}
+    ${A.err ? `<p class="psync err" role="alert">${esc(A.err)}</p>` : ""}
+    ${A.answer ? askAnswerHtml(A) : ""}`;
+  return `<article class="set ask"><h4>Ask Swamp Swap</h4><p class="pnote">Uses your cards, spares beyond your base set, custom sets, OpenSea floors and MudwaterCards.com values. Read-only: nothing is saved.</p>${body}</article>
+    <article class="set"><h4>Daily market report</h4><p class="pnote">Coming next: a report here every morning at 6:30 am Pacific.</p></article>`;
+}
+function askAnswerHtml(A) {
+  const a = A.answer, t = a.table || {}, cols = Array.isArray(t.columns) ? t.columns : [], rows = Array.isArray(t.rows) ? t.rows : [];
+  const cost = A.usage ? (A.usage.input * ASK_PRICE.in + A.usage.output * ASK_PRICE.out) / 1e6 : null;
+  return `<div class="askans ${esc(a.tone || "")}" role="status"><p class="askv">${esc(a.verdict || "")}</p>
+    ${cols.length && rows.length ? `<table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${rows.map(r => `<tr>${(Array.isArray(r) ? r : []).map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : ""}
+    ${Array.isArray(a.notes) && a.notes.length ? `<ul>${a.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+    <div class="askcost">Claude (Sonnet)${A.usage ? ` · ${(A.usage.input / 1000).toFixed(1)}k tokens in, ${(A.usage.output / 1000).toFixed(1)}k out ≈ ${(cost * 100).toFixed(1)}¢` : ""} · Prices by MudwaterCards.com and OpenSea · not financial advice</div></div>`;
+}
+const ASK_ERR = { "not set up": "Ask isn't switched on yet: the Claude API key still needs to go into Cloudflare.", "out of credits": "Your Claude API credits have run out. Add credits in the Claude Console (Settings → Billing).", "busy": "Claude is busy right now. Try again in a minute.", "sign in": "Your sign-in expired. Sign in again." };
+async function askRun() {
+  const G = state.g, ta = $("#askQ"), q = ((ta && ta.value) || G.askQ || "").trim();
+  if (!q || !state.C || (G.ask && G.ask.busy)) return;
+  G.askQ = q;
+  const mentions = askMentions(q);
+  G.ask = { busy: true, mentions }; renderGoals();
+  let r;
+  try { r = await gApi("/ask", "POST", { question: q, context: askContext(mentions) }); }
+  catch (e) { r = { ok: false, j: {} }; }
+  G.ask = r.ok && r.j.answer ? { mentions, answer: r.j.answer, usage: r.j.usage } : { mentions, err: ASK_ERR[r.j && r.j.error] || "Couldn't get an answer just now. Try again." };
+  renderGoals();
+}
 // Big-move alerts (Dec 26): digital floor moves matter for cards Stephen needs (no Base / Foil, digital or physical:
 // a base set gap) and cards he holds spares of beyond the base set. Only once his collection has loaded.
 function gCares() {
@@ -2456,13 +2572,14 @@ function renderGoals() {
   if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your custom sets…</p>`; return; }
   if (G.edit) return renderGoalEditor(box);
   const pl = G.view === "pl";
-  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets or P/L"><button type="button" data-gview="goals" aria-pressed="${!pl}">Custom sets</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button></span>
-    ${pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
+  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets, P/L or Market & Ask"><button type="button" data-gview="goals" aria-pressed="${!pl && G.view !== "ask"}">Custom sets</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button><button type="button" data-gview="ask" aria-pressed="${G.view === "ask"}">Market &amp; Ask</button></span>
+    ${G.view === "ask" ? "" : pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
   if (pl && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
   if (pl) { box.innerHTML = top + renderPL(); return; }
+  if (G.view === "ask") { box.innerHTML = top + renderAsk(); return; }
   const open = G.open && G.list.find(g => g.id === G.open);
   if (open) { if (!G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; } box.innerHTML = top + goalDetail(open); renderGoalPick(); return; }
   const cards = G.list.map(g => {
@@ -2689,6 +2806,7 @@ function liveFees(pre) {
 }
 document.addEventListener("input", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals") || !t.id) return;
+  if (t.id === "askQ") { state.g.askQ = t.value; return; }
   const m = t.id.match(/^(pl|cf)(Price|Extra|Yours|MFees)$/); if (!m) return;
   const F = m[1] === "pl" ? state.g.plForm : state.g.copyForm; if (!F) return;
   if (m[2] === "MFees") F.mEdited = t.value !== "";
@@ -2697,6 +2815,8 @@ document.addEventListener("input", e => {
 document.addEventListener("click", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   const G = state.g, at = sel => t.closest(sel);
+  if (at("#askGo")) { askRun(); return; }
+  if (at("[data-askq]")) { const ta = $("#askQ"); if (ta) { ta.value = at("[data-askq]").dataset.askq; G.askQ = ta.value; ta.focus(); } return; }
   if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plForm = null; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
   if (at("#plRetry")) return plLoad();
   if (at("#plAddBuy") || at("#plAddSell") || at("#plAddCost")) {
@@ -2944,6 +3064,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
   if (e.target.id === "gSetupIn") gSetupPasskey(e.target.value);
   if (e.target.id === "gKeyIn") gUseKey(e.target.value);
+  if (e.target.id === "askQ" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askRun(); }
 });
 
 function renderCollection() { renderCollectionNote(); renderCSummary(); renderCost(); renderRuns(); renderCBinder(); renderDupes(); renderGoals(); }

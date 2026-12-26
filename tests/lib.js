@@ -113,7 +113,7 @@ async function fakeStore(url = "https://store.test", extra = {}) {
   const movesApi = await import("../store/src/moves.js");
   const m = new Map(), calls = [];
   const env = { RP_ID: "x.test", ORIGIN: "https://x.test", ...extra, PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
-  const st = { url, kv: m, calls, down: false,
+  const st = { url, kv: m, calls, env, down: false,
     wrap(base) {
       const f = async (u, opts = {}) => {
         if (typeof u === "string" && u.startsWith(url)) {

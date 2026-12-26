@@ -1,0 +1,68 @@
+// Ask Swamp Swap (Dec 26): card-name matching (shortened names, nicknames, typos), the data sent, the answer shown,
+// errors. Runs the real store code in memory; Claude's API is faked.
+const { sleep, nftsFrom, loadFixture, fakeFetch, fakeStore, fakePasskey, open, check, done } = require("./lib");
+
+const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
+const [inv] = loadFixture();
+const wa = nftsFrom(inv);
+const prices = {}, items = {};
+for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n / 1000; prices[n + "|Foil"] = n / 100; }
+const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status: 200, json: async () => ({ solana: { usd: 50 } }) } : base(u, o);
+
+(async () => {
+  const st = await fakeStore("https://store.test");
+  const physCards = {}; for (let n = 1; n <= 120; n++) { physCards[n + "|Base"] = { v: 2, low: 2, venue: "grimys", basis: "lowest_listing" }; physCards[n + "|Foil"] = { v: 20, low: 20, venue: "ebay", basis: "sales" }; }
+  const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, promos: { "prm-02": { name: "The Joyride", v: 159.5, low: 160.59, venue: "p2p", url: null, thumb: null } }, sealed: {} };
+  const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa }, prices, items, physical })));
+  // Claude's API, as the store calls it (Node's fetch inside the store code)
+  const claude = [];
+  let reply = { status: 200, body: { model: "claude-sonnet-5-6", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ verdict: "Yes, give #60 Elevator Ride + #82 Neon Cowboy.", tone: "good", table: { columns: ["You give", "Value"], rows: [["#60 Elevator Ride · Base", "$73.41"], ["#82 Neon Cowboy · Base", "$60.00"]] }, notes: ["No spare of #61 The Lowrider."] }) }], usage: { input_tokens: 18000, output_tokens: 700 } } };
+  const nodeFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { if (String(u).startsWith("https://api.anthropic.com/")) { claude.push(JSON.parse(o.body)); return { ok: reply.status < 400, status: reply.status, json: async () => reply.body }; } return nodeFetch(u, o); };
+
+  const pk = fakePasskey();
+  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch, store: st.url, passkey: pk }).ready(1300);
+  const G = () => p.d.querySelector("#goals");
+  const click = sel => { const e = p.d.querySelector(sel); if (!e) throw new Error("missing " + sel); e.click(); };
+  p.d.querySelector("#ctab-goals").click();
+  click("#gSignIn"); await sleep(200);
+  p.d.querySelector("#gSetupIn").value = await st.setupCode(); click("#gSetupGo"); await sleep(600);
+
+  console.log("card names: shortened, nicknamed, misspelled");
+  const men = q => JSON.parse(p.w.eval(`JSON.stringify(askMentions(${JSON.stringify(q)}))`));
+  const ids = q => men(q).map(m => m.ids.join("/"));
+  const joy = men("i'm looking to trade The Joyride promo for two of these in base set, doesn't matter which: elevator ride, lowrider, sewer hoard, neon cowboy");
+  check(JSON.stringify(joy.map(m => m.ids[0])) === JSON.stringify(["prm-02", 60, 61, 81, 82].sort((a, b) => joy.findIndex(m => m.ids[0] === a) - joy.findIndex(m => m.ids[0] === b))) && joy.length === 5, "the Joyride message: PRM-02, #60, #61 The Lowrider, #81, #82", joy.map(m => [m.text, m.ids, m.how]));
+  check(men("lowrider").some(m => m.ids[0] === 61 && m.how === "name"), "\"lowrider\" (no \"The\") = #61 The Lowrider");
+  check(ids("is gary worth it").includes("49"), "\"gary\" = #49 Good Boy Gary (part of the name)");
+  check(men("elevater ride").some(m => m.ids[0] === 60 && m.how === "close spelling"), "\"elevater ride\" (typo) = #60 Elevator Ride");
+  check(ids("what about #61 and card 120").join() === "61,120", "#61 and card 120 by number", men("what about #61 and card 120"));
+  check(ids("prm 2 or PRM-08").join() === "prm-02,prm-08", "PRM numbers");
+  check(men("away game").some(m => m.ids.includes(37) && m.ids.includes("prm-01")), "\"away game\": both #37 and the PRM-01 promo listed");
+  check(ids("Fear & Loathing").join() === "prm-07" && ids("fear and loathing").join() === "prm-07", "\"&\" or \"and\" both match Fear & Loathing");
+  check(men("I still have a few to sell, would you trade?").length === 0, "ordinary words (still, trade, would) don't match cards");
+
+  console.log("asking");
+  click('[data-gview="ask"]'); await sleep(200);
+  check(/Ask Swamp Swap/.test(G().textContent) && p.d.querySelector("#askQ") && /Daily market report/.test(G().textContent), "Market & Ask page: question box and the report placeholder");
+  p.d.querySelector("#askQ").value = "Can I trade the Joyride promo for a lowrider and neon cowboy?";
+  click("#askGo");
+  check(/Thinking/.test(G().textContent), "while waiting: Thinking…", G().textContent.slice(0, 400));
+  await sleep(600);
+  check(/isn't switched on yet/.test(G().textContent) && claude.length === 0, "no key in Cloudflare yet: says Ask isn't switched on, Claude not called", [claude.length, G().textContent.slice(300, 900), st.calls.filter(c => /ask/.test(c.url)).length]);
+  st.env.ANTHROPIC_API_KEY = "sk-test";
+  click("#askGo"); await sleep(800);
+  const sent = claude[0], ctx = sent && JSON.parse(sent.messages[0].content.split("\n")[1]);
+  check(sent && /lowrider/.test(sent.messages[0].content) && ctx.cards.length === 120 && ctx.promos.length === 8 && ctx.solUsd === 50, "question + data for all 120 cards, 8 promos, SOL rate sent");
+  const r61 = ctx.cards.find(c => c[0] === 61), exp = p.w.eval(`spareEither(digCount(61, "Base"), physOf(61).b, true, true)`);
+  check(r61[1] === "The Lowrider" && r61[6].B === exp && r61[7].B === 0.061 && r61[8].B.value === 2, "#61 row: name, spare Base (base set rule), floor, physical value", r61);
+  check(ctx.mentions.some(m => m.ids[0] === 61) && /Understood as:.*lowrider.*#61 The Lowrider/.test(G().textContent), "matched names sent and shown (\"lowrider → #61 The Lowrider\")");
+  check(/Yes, give #60 Elevator Ride/.test(G().textContent) && p.d.querySelectorAll(".askans tr").length === 3 && /No spare of #61/.test(G().textContent), "answer: verdict, table, notes");
+  check(/18\.0k tokens in, 0\.7k out ≈ 4\.3¢/.test(G().textContent), "token use and cost shown", p.d.querySelector(".askcost") && p.d.querySelector(".askcost").textContent);
+  check(!st.calls.some(c => c.method === "PUT" && /\/ask/.test(c.url)) && st.calls.filter(c => /\/ask$/.test(c.url)).every(c => c.method === "POST"), "only POST /ask; nothing saved");
+  reply = { status: 400, body: { type: "error", error: { type: "billing_error" } } };
+  click("#askGo"); await sleep(800);
+  check(/credits have run out/.test(G().textContent), "out of credits: says so");
+  check(p.d.querySelector("#askQ").value === "Can I trade the Joyride promo for a lowrider and neon cowboy?", "the question stays in the box");
+  done("ask");
+})();
