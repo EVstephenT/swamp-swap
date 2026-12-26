@@ -59,6 +59,7 @@ export const signedIn = (env, req) => checkToken(env, bearer(req), "s");
 async function creds(env) { return (await env.PHYS.get("owner:creds", "json")) || []; }
 
 // Goals: [{ id, name, alerts, cards: [{ num, finish, target }], missing: [num] }]
+const PROMO_NUM = /^prm-0[1-8]$/;
 export function cleanGoals(goals) {
   if (!Array.isArray(goals) || goals.length > MAX_GOALS) return null;
   const out = [], ids = new Set();
@@ -70,15 +71,16 @@ export function cleanGoals(goals) {
     if (!Array.isArray(g.cards) || g.cards.length > 120) return null;
     const nums = new Set(), cards = [];
     for (const c of g.cards) {
-      const num = Number(c && c.num);
-      if (!Number.isInteger(num) || num < 1 || num > 120 || nums.has(num) || !FINISHES.includes(c.finish)) return null;
+      // ApeFest promos (Dec 25): num "prm-01".."prm-08" with finish "Base" or "Foil" (PRM-08 Foil only)
+      const promo = PROMO_NUM.test(String(c && c.num)), num = promo ? String(c.num) : Number(c && c.num);
+      if (promo ? (nums.has(num) || !["Base", "Foil"].includes(c.finish) || (num === "prm-08" && c.finish !== "Foil")) : (!Number.isInteger(num) || num < 1 || num > 120 || nums.has(num) || !FINISHES.includes(c.finish))) return null;
       const target = c.target == null || c.target === "" ? null : Number(c.target);
       if (target !== null && !(Number.isFinite(target) && target > 0 && target < 100000)) return null;
       // src (Dec 25): price this card as "digital" or "physical" when estimating; null = the custom set's choice
       const src = ["digital", "physical"].includes(c.src) ? c.src : null;
       nums.add(num); cards.push(src ? { num, finish: c.finish, target, src } : { num, finish: c.finish, target });
     }
-    const missing = Array.isArray(g.missing) ? [...new Set(g.missing.map(Number))].filter(n => nums.has(n)) : [];
+    const missing = Array.isArray(g.missing) ? [...new Set(g.missing.map(n => PROMO_NUM.test(String(n)) ? String(n) : Number(n)))].filter(n => nums.has(n)) : [];
     // sets: target number of sets (null = open-ended); left: copies each missing card still needs (default 1)
     const sets = g.sets == null || g.sets === "" ? null : Number(g.sets);
     if (sets !== null && !(Number.isInteger(sets) && sets >= 1 && sets <= 20)) return null;
@@ -129,7 +131,7 @@ async function setupValid(env, code) {
 }
 export async function watchCards(env) {
   const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
-  for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name, left: (goal.left && goal.left[c.num]) || 1 });
+  for (const goal of g.goals) if (goal.alerts) for (const c of goal.cards) if (typeof c.num === "number" && goal.missing.includes(c.num)) cards.push({ num: c.num, finish: c.finish, target: c.target, goal: goal.name, left: (goal.left && goal.left[c.num]) || 1 });
   return cards;
 }
 
@@ -137,9 +139,12 @@ export async function watchCards(env) {
 // still needs (physical prices exist only for Base and Foil, so Serialized / Cracked Ice cards are left out), and whether
 // the ApeFest promos are watched.
 export async function physWatch(env) {
-  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [];
-  for (const goal of g.goals) if (goal.physAlerts) for (const c of goal.cards) if (c.finish === "any" && goal.missing.includes(c.num)) cards.push({ num: c.num, goal: goal.name });
-  return { cards, promos: !!g.promoAlerts };
+  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] }, cards = [], promoCards = [];
+  for (const goal of g.goals) if (goal.physAlerts) for (const c of goal.cards) if (goal.missing.includes(c.num)) {
+    if (PROMO_NUM.test(String(c.num))) promoCards.push({ id: c.num, goal: goal.name });   // promos in a custom set
+    else if (c.finish === "any") cards.push({ num: c.num, goal: goal.name });
+  }
+  return { cards, promoCards, promos: !!g.promoAlerts };
 }
 
 export async function handleGoals(req, env, url, json, readBody) {

@@ -24,6 +24,7 @@ const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 
 // Does a bought finish satisfy a goal card's wanted finish? (same rules as Swamp Watch's alerts)
 export function finishFits(bought, want) {
+  if (want === "Base" || want === "Foil") return bought === want;   // promo cards
   if (want === "any") return bought === "Foil" || bought === "Serialized" || bought === "Cracked Ice 1/1";
   if (want === "Serialized") return bought === "Serialized";
   if (want === "Ice") return bought === "Cracked Ice 1/1";
@@ -38,8 +39,9 @@ export function cleanManual(list) {
     const id = str(e.id, 100);
     if (!ID.test(id) || ids.has(id) || !DAY.test(String(e.date || ""))) return null;
     if (!["buy", "sell", "cost"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
-    const n = e.num == null || e.num === "" ? null : num(e.num, 1, 120);
-    if (e.num != null && e.num !== "" && (n === null || !Number.isInteger(n))) return null;
+    const promo = /^prm-0[1-8]$/.test(String(e.num));   // ApeFest promo cards (Dec 25)
+    const n = e.num == null || e.num === "" ? null : promo ? String(e.num) : num(e.num, 1, 120);
+    if (e.num != null && e.num !== "" && (n === null || (!promo && !Number.isInteger(n)))) return null;
     const finish = e.finish == null || e.finish === "" ? null : e.finish;
     if (finish !== null && !FIN.includes(finish)) return null;
     const qty = num(e.qty, 1, 999), price = num(e.price, 0, 1e7), usd = num(e.usd, 0, 1e9), fees = num(e.fees || 0, 0, 1e7);

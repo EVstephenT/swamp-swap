@@ -137,11 +137,18 @@ check(env.PHYS.writes === w, "saving the same goals again doesn't use a storage 
     { id: "pb", name: "No phys", alerts: true, cards: [{ num: 10, finish: "any" }], missing: [10], left: { 10: 1 } }];
   let rr = await call("PUT", "/goals", { goals: pg, promoAlerts: true }, auth(token));
   const pw = await physWatch(env);
-  check(rr.status === 200 && JSON.stringify(pw) === JSON.stringify({ cards: [{ num: 7, goal: "Phys set" }], promos: true }), "physWatch: still-needed any-foil cards of sets with physical alerts on (not Serialized, not met), promos on", pw);
+  check(rr.status === 200 && JSON.stringify(pw) === JSON.stringify({ cards: [{ num: 7, goal: "Phys set" }], promoCards: [], promos: true }), "physWatch: still-needed any-foil cards of sets with physical alerts on (not Serialized, not met), promos on", pw);
   rr = await call("PUT", "/goals", { goals: pg }, auth(token));
   check((await physWatch(env)).promos === true, "a save without promoAlerts keeps the promo setting");
   await call("PUT", "/goals", { goals: pg, promoAlerts: false }, auth(token));
   check((await physWatch(env)).promos === false && (await call("GET", "/goals", undefined, auth(token))).body.promoAlerts === false, "promo alerts off: saved and returned");
+  console.log("promo cards in custom sets");
+  const pr = cleanGoals([{ id: "pr", name: "Promos", physAlerts: true, alerts: true, cards: [{ num: "prm-01", finish: "Foil" }, { num: "prm-08", finish: "Foil" }, { num: 5, finish: "any" }], missing: ["prm-01", 5, "prm-03"], left: { "prm-01": 2 } }]);
+  check(pr && pr[0].cards[0].num === "prm-01" && pr[0].cards[0].finish === "Foil" && JSON.stringify(pr[0].missing) === JSON.stringify(["prm-01", 5]) && pr[0].left["prm-01"] === 2, "promo cards kept (num prm-0N, Base/Foil), missing and left work", pr && pr[0]);
+  check(cleanGoals([{ id: "x", name: "x", cards: [{ num: "prm-08", finish: "Base" }] }]) === null && cleanGoals([{ id: "x", name: "x", cards: [{ num: "prm-02", finish: "any" }] }]) === null && cleanGoals([{ id: "x", name: "x", cards: [{ num: "prm-09", finish: "Foil" }] }]) === null, "refused: PRM-08 Base, a promo with a non-promo finish, prm-09");
+  await call("PUT", "/goals", { goals: pr }, auth(token));
+  const pw2 = await physWatch(env), wc3 = await watchCards(env);
+  check(JSON.stringify(pw2.promoCards) === JSON.stringify([{ id: "prm-01", goal: "Promos" }]) && JSON.stringify(wc3.map(c => c.num)) === JSON.stringify([5]), "physWatch lists the promo a copy needs; digital alerts (watchCards) skip promos", [pw2, wc3]);
   await call("PUT", "/goals", { goals }, auth(token));
 }
 r = await call("PUT", "/goals", { goals: [{ id: "x", name: "Bad", cards: [{ num: 5, finish: "Gold" }] }] }, auth(token));
