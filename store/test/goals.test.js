@@ -1,7 +1,7 @@
 // Tests for passkey sign-in and private goals, with a simulated passkey (a software ES256 authenticator) and an
 // in-memory stand-in for Cloudflare KV. Run: npm test (in store/).
 import { handle } from "../src/index.js";
-import { cleanGoals, makeSetupCode, watchCards, physWatch } from "../src/goals.js";
+import { cleanGoals, makeSetupCode, watchCards, physWatch, bigWatch, cleanCares } from "../src/goals.js";
 import { encodeCBOR } from "@levischuck/tiny-cbor";
 import { webcrypto as wc, createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 
@@ -142,6 +142,20 @@ check(env.PHYS.writes === w, "saving the same goals again doesn't use a storage 
   check((await physWatch(env)).promos === true, "a save without promoAlerts keeps the promo setting");
   await call("PUT", "/goals", { goals: pg, promoAlerts: false }, auth(token));
   check((await physWatch(env)).promos === false && (await call("GET", "/goals", undefined, auth(token))).body.promoAlerts === false, "promo alerts off: saved and returned");
+  console.log("big-move alerts");
+  check((await bigWatch(env)).on === false, "big-move alerts start off");
+  rr = await call("PUT", "/goals", { goals: pg, bigAlerts: true, cares: { need: ["12|Foil", "3|Base", "3|Base"], spare: ["60|Base"] } }, auth(token));
+  const bw = await bigWatch(env);
+  check(rr.status === 200 && bw.on && JSON.stringify(bw.need) === JSON.stringify([{ key: "3|Base", why: ["base set"] }, { key: "12|Foil", why: ["base set"] }, { key: "7|Foil", why: ["Phys set"] }, { key: "10|Foil", why: ["No phys"] }]) && JSON.stringify(bw.spare) === '["60|Base"]', "bigWatch: base set gaps (sorted, de-duplicated) + custom set any-foil cards still needed; spares", bw);
+  check(!bw.need.some(x => x.key === "8|Foil"), "a Serialized custom set card isn't watched for OpenSea Foil floor moves");
+  const w4 = env.PHYS.writes;
+  await call("PUT", "/goals", { goals: pg, cares: { need: ["3|Base", "12|Foil"], spare: ["60|Base"] } }, auth(token));
+  await call("PUT", "/goals", { goals: pg }, auth(token));
+  check(env.PHYS.writes === w4 && (await bigWatch(env)).on, "same list in another order, or no list sent: no write, switch kept");
+  check(cleanCares({ need: ["121|Base"], spare: [] }) === null && cleanCares({ need: ["5|Serialized"], spare: [] }) === null && cleanCares({ need: [], spare: ["x"] }) === null, "refused: card 121, Serialized keys, junk");
+  check((await call("PUT", "/goals", { goals: pg, cares: { need: ["0|Base"], spare: [] } }, auth(token))).status === 400, "bad cares: 400");
+  await call("PUT", "/goals", { goals: pg, bigAlerts: false }, auth(token));
+  check((await bigWatch(env)).on === false && (await call("GET", "/goals", undefined, auth(token))).body.cares.spare[0] === "60|Base", "switch off: nothing watched; list kept");
   console.log("promo cards in custom sets");
   const pr = cleanGoals([{ id: "pr", name: "Promos", physAlerts: true, alerts: true, cards: [{ num: "prm-01", finish: "Foil" }, { num: "prm-08", finish: "Foil" }, { num: 5, finish: "any" }], missing: ["prm-01", 5, "prm-03"], left: { "prm-01": 2 } }]);
   check(pr && pr[0].cards[0].num === "prm-01" && pr[0].cards[0].finish === "Foil" && JSON.stringify(pr[0].missing) === JSON.stringify(["prm-01", 5]) && pr[0].left["prm-01"] === 2, "promo cards kept (num prm-0N, Base/Foil), missing and left work", pr && pr[0]);

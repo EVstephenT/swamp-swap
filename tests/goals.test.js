@@ -322,6 +322,30 @@ const SAVE_WAIT = 900;
     check(st.goals()[0].physAlerts === false && doc().promoAlerts === false, "both off again");
   }
 
+  console.log("big-move alerts (Dec 26)");
+  {
+    const doc = () => JSON.parse(st.kv.get("owner:goals"));
+    p.w.eval(`state.g.view = "goals"; state.g.open = null; renderGoals();`); await sleep(200);
+    check(p.d.querySelector("[data-gbigalerts]").getAttribute("aria-checked") === "false", "Big-move alerts switch starts off");
+    const c = doc().cares, exp = JSON.parse(p.w.eval(`JSON.stringify(gCares())`));
+    check(c && JSON.stringify(c) === JSON.stringify(exp) && c.need.length + c.spare.length > 0, "needs and spares are synced for Swamp Watch", c && [c.need.length, c.spare.length]);
+    const bs = p.w.eval(`baseSetStats()[0].missing.length + baseSetStats()[1].missing.length`);
+    check(c.need.length === bs, "needs = the base set's missing Base + Foil", [c.need.length, bs]);
+    const n = Number(c.need[0].split("|")[0]), f = c.need[0].split("|")[1];
+    p.w.eval(`setPhys(${n}, "${f === "Base" ? "b" : "f"}", 1)`); await sleep(SAVE_WAIT);
+    check(!doc().cares.need.includes(c.need[0]), `marking a physical copy of #${n} ${f}: no longer needed`);
+    p.w.eval(`setPhys(${n}, "${f === "Base" ? "b" : "f"}", 2)`); await sleep(SAVE_WAIT);
+    check(doc().cares.spare.includes(c.need[0]), "a second copy: now a spare");
+    p.w.eval(`setPhys(${n}, "${f === "Base" ? "b" : "f"}", 0)`); await sleep(SAVE_WAIT);
+    check(JSON.stringify(doc().cares) === JSON.stringify(c), "back to 0: lists as before");
+    const w0 = st.calls.filter(x => x.method === "PUT" && /\/goals$/.test(x.url)).length; p.w.eval(`gSyncMissing()`); await sleep(SAVE_WAIT);
+    check(st.calls.filter(x => x.method === "PUT" && /\/goals$/.test(x.url)).length === w0, "nothing changed: no save sent");
+    click(p, "[data-gbigalerts]"); await sleep(SAVE_WAIT);
+    check(doc().bigAlerts === true && /floor drops 25%/.test(G(p).textContent), "switch on: saved");
+    click(p, "[data-gbigalerts]"); await sleep(SAVE_WAIT);
+    check(doc().bigAlerts === false, "off again");
+  }
+
   console.log("Refresh picks up new buys");
   {
     p.w.eval(`state.g.view = "pl"; state.g.open = null; state.g.ledger = null; state.g.plStatus = ""; renderGoals();`); await sleep(600);

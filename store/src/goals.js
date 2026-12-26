@@ -147,6 +147,28 @@ export async function physWatch(env) {
   return { cards, promoCards, promos: !!g.promoAlerts };
 }
 
+// Big-move alerts (Dec 26): the site sends which digital card/finishes Stephen needs (base set gaps) and holds spares of
+// (beyond the base set), as "num|Base" / "num|Foil". Sorted and de-duplicated so an unchanged list never costs a write.
+const CARE_KEY = /^([1-9]\d{0,2})\|(Base|Foil)$/;
+export function cleanCares(c) {
+  if (!c || typeof c !== "object") return null;
+  const list = a => Array.isArray(a) && a.length <= 240 && a.every(k => CARE_KEY.test(String(k)) && Number(String(k).split("|")[0]) <= 120)
+    ? [...new Set(a.map(String))].sort((x, y) => parseInt(x) - parseInt(y) || x.localeCompare(y)) : null;
+  const need = list(c.need), spare = list(c.spare);
+  return need && spare ? { need, spare } : null;
+}
+// For Swamp Watch: is the switch on, and which "num|Finish" keys to watch for floor drops (needed: base set gaps plus
+// custom set cards a copy still needs, "any foil" → Foil) and floor jumps (spares).
+export async function bigWatch(env) {
+  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
+  if (!g.bigAlerts) return { on: false, need: [], spare: [] };
+  const need = new Map((g.cares && g.cares.need || []).map(k => [k, ["base set"]]));
+  for (const goal of g.goals) for (const c of goal.cards) if (typeof c.num === "number" && goal.missing.includes(c.num) && c.finish === "any") {
+    const k = c.num + "|Foil"; if (!need.has(k)) need.set(k, []); need.get(k).push(goal.name);
+  }
+  return { on: true, need: [...need].map(([key, why]) => ({ key, why })), spare: (g.cares && g.cares.spare) || [] };
+}
+
 export async function handleGoals(req, env, url, json, readBody) {
   const path = url.pathname;
   const setupOk = b => setupValid(env, b && b.setup);
@@ -217,9 +239,13 @@ export async function handleGoals(req, env, url, json, readBody) {
       const goals = cleanGoals(b.goals); if (!goals) return json({ error: "bad goals" }, 400);
       const prev = await env.PHYS.get("owner:goals", "json");
       const promoAlerts = typeof b.promoAlerts === "boolean" ? b.promoAlerts : !!(prev && prev.promoAlerts);   // ApeFest promo alerts (Dec 25)
-      if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals) && !!prev.promoAlerts === promoAlerts) return json({ updated: prev.updated });   // unchanged: save a write
+      const bigAlerts = typeof b.bigAlerts === "boolean" ? b.bigAlerts : !!(prev && prev.bigAlerts);       // big-move alerts (Dec 26)
+      const cares = b.cares === undefined ? (prev && prev.cares) || null : cleanCares(b.cares);
+      if (b.cares !== undefined && !cares) return json({ error: "bad cares" }, 400);
+      if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals) && !!prev.promoAlerts === promoAlerts && !!prev.bigAlerts === bigAlerts
+        && JSON.stringify(prev.cares || null) === JSON.stringify(cares)) return json({ updated: prev.updated });   // unchanged: save a write
       const updated = new Date().toISOString();
-      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, updated }));
+      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, bigAlerts, cares, updated }));
       return json({ updated });
     }
     return json({ error: "method" }, 405);
