@@ -2110,7 +2110,7 @@ async function gLoad() {
   renderGoals();
   const r = await gApi("/goals");
   if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your custom sets. Try again in a moment."; } return renderGoals(); }
-  state.g.list = r.j.goals || []; state.g.status = "in";
+  state.g.list = r.j.goals || []; state.g.promoAlerts = !!r.j.promoAlerts; state.g.status = "in";
   const migrate = state.g.list.filter(g => !Array.isArray(g.copies)); migrate.forEach(gCopiesOf);
   if (migrate.length) gSave();   // older custom sets: their Sets target becomes copies
   renderGoals();
@@ -2376,7 +2376,7 @@ function copiesHtml(g, st) {
 let gSaveTimer = null;
 function gSave(now) {
   clearTimeout(gSaveTimer);
-  const go = async () => { const r = await gApi("/goals", "PUT", { goals: state.g.list }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
+  const go = async () => { const r = await gApi("/goals", "PUT", { goals: state.g.list, promoAlerts: !!state.g.promoAlerts }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
   if (now) return go(); gSaveTimer = setTimeout(go, 600);
 }
 const gNewId = () => Math.random().toString(36).slice(2, 10);
@@ -2422,7 +2422,9 @@ function renderGoals() {
       ${st.next ? `<span class="gnext">Next: #${st.next.num} ${esc(CARD[st.next.num].name)} · ${sol(st.next.v)}</span>` : ""}
     </button>`;
   }).join("");
-  box.innerHTML = top + movesCard() + baseSetCard() + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
+  const promoAl = `<article class="set gpromoal"><div class="gbar"><button type="button" class="vswitch fx" data-gpromoalerts role="switch" aria-checked="${!!G.promoAlerts}"><span class="track" aria-hidden="true"></span><span>ApeFest promo alerts</span></button>
+      <span class="fxnote">${G.promoAlerts ? "Telegram message when any of the 8 promos gets a cheaper physical copy, or one is listed where none was (MudwaterCards.com, every 30 minutes)." : "Off: no messages about the ApeFest promos."}</span></div></article>`;
+  box.innerHTML = top + movesCard() + baseSetCard() + promoAl + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
 }
 function goalDetail(g) {
   const st = gStats(g), by = state.g.sort;
@@ -2443,6 +2445,8 @@ function goalDetail(g) {
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
       <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while your ${st.target} cop${st.target === 1 ? "y" : "ies"} in progress need it, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
+    <div class="gbar"><button type="button" class="vswitch fx" data-gphysalerts role="switch" aria-checked="${!!g.physAlerts}"><span class="track" aria-hidden="true"></span><span>Physical alerts</span></button>
+      <span class="fxnote">${g.physAlerts ? `Telegram message when an any-foil card a copy still needs gets a cheaper physical copy (eBay, BAYC P2P, Grimy's), or one is listed where none was. Checked every 30 minutes from MudwaterCards.com; Serialized and Cracked Ice have no physical prices.` : "Off: no physical-copy messages for this custom set."}</span></div>
     ${copiesHtml(g, st)}
     ${st.done ? "" : `<div class="gest"><span class="lbl">Estimate with</span><span class="seg" role="group" aria-label="Estimate with">${Object.entries(EST).map(([k, l]) => `<button type="button" data-gest="${k}" aria-pressed="${(g.est || "digital") === k}">${l}</button>`).join("")}</span>
       <span class="fxnote">${physSnap ? "Tap D or P on a card to price just that card differently. Physical = cheapest printed copy (eBay, BAYC P2P, Grimy's) incl. stated shipping." : "Physical prices aren't available right now, so estimates use OpenSea."}${g.cards.some(c => c.src) ? ` <button type="button" class="linkish" id="gEstReset">Clear card picks</button>` : ""}</span></div>`}
@@ -2815,6 +2819,8 @@ document.addEventListener("click", e => {
   const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.picks = new Set(); return renderGoals(); }
   if (at("#gBack")) { G.open = null; return renderGoals(); }
   const gs = at("[data-gsort]"); if (gs) { G.sort = gs.dataset.gsort; return renderGoals(); }
+  if (at("[data-gphysalerts]")) { const g = G.list.find(x => x.id === G.open); g.physAlerts = !g.physAlerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
+  if (at("[data-gpromoalerts]")) { G.promoAlerts = !G.promoAlerts; gSave(); return renderGoals(); }
   if (at("[data-galerts]")) { const g = G.list.find(x => x.id === G.open); g.alerts = !g.alerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
   if (at("#gEdit")) { const g = G.list.find(x => x.id === G.open); G.edit = { id: g.id, name: g.name, cards: g.cards.map(c => ({ ...c })), tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }
   if (at("#gDel")) {

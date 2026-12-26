@@ -270,6 +270,21 @@ const SAVE_WAIT = 900;
   click(p, '[data-gview="goals"]'); click(p, `[data-gopen="${TAR}"]`); click(p, "#gDel"); click(p, "#gDel"); await sleep(300);
   check(st.goals().length === 1, "cleaned up the test goal");
 
+  console.log("physical alerts switches");
+  {
+    p.w.eval(`state.g.view = "goals"; state.g.open = null; renderGoals();`); await sleep(200);
+    const doc = () => JSON.parse(st.kv.get("owner:goals"));
+    check(p.d.querySelector("[data-gpromoalerts]").getAttribute("aria-checked") === "false", "ApeFest promo alerts switch starts off");
+    click(p, "[data-gpromoalerts]"); await sleep(SAVE_WAIT);
+    check(doc().promoAlerts === true && /cheaper physical copy/.test(G(p).textContent), "promo alerts on: saved", doc().promoAlerts);
+    const gid0 = st.goals()[0].id; click(p, `[data-gopen="${gid0}"]`); await sleep(300);
+    check(p.d.querySelector("[data-gphysalerts]").getAttribute("aria-checked") === "false", "custom set Physical alerts switch starts off");
+    click(p, "[data-gphysalerts]"); await sleep(SAVE_WAIT);
+    check(st.goals()[0].physAlerts === true && doc().promoAlerts === true, "Physical alerts on: saved, promo setting kept");
+    click(p, "[data-gphysalerts]"); click(p, "#gBack"); click(p, "[data-gpromoalerts]"); await sleep(SAVE_WAIT);
+    check(st.goals()[0].physAlerts === false && doc().promoAlerts === false, "both off again");
+  }
+
   console.log("Refresh picks up new buys");
   {
     p.w.eval(`state.g.view = "pl"; state.g.open = null; state.g.ledger = null; state.g.plStatus = ""; renderGoals();`); await sleep(600);
