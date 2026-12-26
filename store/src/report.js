@@ -1,0 +1,130 @@
+// Daily market report (Dec 26, 2026): every morning at 6:30 am Pacific, Claude (Sonnet) writes a private report for
+// Stephen from public market data and his own holdings, saved as one KV key (1 write a day). Shown on Swamp Swap's
+// Market & Ask page (signed in).
+//
+// Inputs (all read here; the heavy lifting is done on GitHub, so this run stays far under the 10 ms CPU limit):
+//   market.json   (Swamp Swap site, built on GitHub every 30 min by snapshot-market.mjs): per card + finish, current
+//                 floor, floor 1 and 7 days ago, sales count / average / low / high over 1, 7 and 30 days; totals
+//   prices.json   current OpenSea floors · physical.json  MudwaterCards.com physical values (current only)
+//   owner:goals   custom sets (cards, missing, copies), cares (needed / spares), inv (his holdings as of his last visit)
+// Look-back (Stephen, Dec 26): 7 days for trends, 30 days for values.
+//
+//   GET  /report       -> { report, at, usage, model, data } | 404 none yet          (signed in)
+//   POST /report/run   -> writes a new one now, at most once every 2 hours           (signed in)
+// Cron: "30 13,14 * * *" (UTC) and run only when it's the 6 o'clock hour in Pacific time (covers PST and PDT).
+import { signedIn } from "./goals.js";
+
+const SITE = "https://swamp.onehundred8.com";
+const API = "https://api.anthropic.com/v1/messages", VERSION = "2026-10-21", MODEL = "claude-sonnet-5-6";
+const RUN_GAP = 2 * 3600 * 1000;
+
+export const pacificHour = d => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(d));
+const PT_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
+const pacificDay = d => PT_DAY.format(d);   // one formatter, made once (creating one per call costs real CPU)
+
+const SYSTEM = `You write Stephen's private daily market report for BAYC Mudwater cards (120 cards #1-#120 in Base, Foil,
+Serialized, plus 8 Cracked Ice 1/1s; digital on Solana via OpenSea, many also physical) and the 8 ApeFest 2026 promos
+(PRM-01..PRM-08, physical only). He keeps a base set (1 Base + 1 Foil of every card, digital OR physical; 1 digital
+Serialized of every card; the 8 Cracked Ice; promos: 1 Base + 1 Foil each). Only copies beyond that are spares. He builds
+custom sets from spares and sells copies, mostly physical, on Whatnot (fees: commission + 2.9% + $0.30 processing).
+
+You get: market stats per card+finish (current OpenSea floor in SOL, floor 1 and 7 days ago when known, sales count and
+average / low / high price over 1, 7 and 30 days), market totals, MudwaterCards.com physical values in USD (value, cheapest
+copy, where, basis), his holdings and spares (as of his last Swamp Swap visit: invAt), cards he needs (base set gaps and
+custom set cards still needed), his custom sets with copies, and the SOL to USD rate.
+
+Rules:
+- Use only this data; never invent prices, sales or cards. Market history may be shorter than 30 days (historyFrom /
+  floorsFrom): say so where it limits a conclusion. Few sales = thin data: say so.
+- opportunities: cards he needs listed at or below normal (floor vs 7/30-day averages, physical cheapest vs value), most
+  useful first, max 6.
+- whatnot.ready: complete custom set copies not yet sold and his biggest spare values, with a suggested start price and the
+  market value; whatnot.restock: cheapest way to finish the next copy of a set; whatnot.priceCheck: anything priced oddly.
+  There's no Whatnot sales data yet: don't claim any.
+- selling: spares whose price is rising or high vs history. moves: the biggest floor or price moves (max 8).
+- trends: 2-5 short points (tribes, rarities, finishes, volume). numbers: 3-4 headline figures.
+- Money as $12.34, SOL as 0.54 SOL. Short, plain, practical. Not financial advice; don't lecture.`;
+
+const row = { type: "object", properties: { card: { type: "string" }, detail: { type: "string" }, price: { type: "string" } }, required: ["card", "detail", "price"], additionalProperties: false };
+const SCHEMA = {
+  type: "object",
+  properties: {
+    headline: { type: "string" },
+    numbers: { type: "array", items: { type: "object", properties: { value: { type: "string" }, label: { type: "string" } }, required: ["value", "label"], additionalProperties: false } },
+    opportunities: { type: "array", items: row },
+    whatnot: { type: "object", properties: { ready: { type: "array", items: row }, restock: { type: "array", items: row }, priceCheck: { type: "array", items: { type: "string" } } }, required: ["ready", "restock", "priceCheck"], additionalProperties: false },
+    selling: { type: "array", items: { type: "string" } },
+    moves: { type: "array", items: row },
+    trends: { type: "array", items: { type: "string" } },
+    dataNotes: { type: "array", items: { type: "string" } }
+  },
+  required: ["headline", "numbers", "opportunities", "whatnot", "selling", "moves", "trends", "dataNotes"],
+  additionalProperties: false
+};
+
+async function getJson(url) { try { const r = await fetch(url, { headers: { accept: "application/json" } }); return r.ok ? await r.json() : null; } catch { return null; } }
+async function solUsd() {
+  const a = await getJson("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd");
+  if (a && a.solana && a.solana.usd) return a.solana.usd;
+  const b = await getJson("https://api.coinbase.com/v2/prices/SOL-USD/spot");
+  return b && b.data ? Number(b.data.amount) || null : null;
+}
+
+// Gather, ask Claude, save. Returns the saved record or { error }.
+export async function writeReport(env, now = new Date()) {
+  if (!env.ANTHROPIC_API_KEY) return { error: "not set up" };
+  const [market, prices, physical, rate] = await Promise.all([getJson(SITE + "/market.json"), getJson(SITE + "/prices.json"), getJson(SITE + "/physical.json"), solUsd()]);
+  if (!prices) return { error: "no prices" };
+  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
+  const today = pacificDay(now), m = market && market.cards ? market : { cards: {}, totals: null, historyFrom: null, floorsFrom: null };
+  const inv = g.inv || { cards: [], promos: [], sealed: [] };
+  const held = new Set(inv.cards.map(r => r[0]));
+  const needs = (g.cares && g.cares.need) || [];
+  // Keep the data small: only cards with sales in 30 days, or that he holds or needs
+  const cards = {};
+  for (const [k, v] of Object.entries(m.cards)) { const num = Number(k.split("|")[0]); if (v.d30 || held.has(num) || needs.includes(k)) cards[k] = v; }
+  const phys = {};
+  for (const [k, v] of Object.entries((physical && physical.cards) || {})) if (v && (v.v != null || v.low != null)) phys[k] = [v.v, v.low, v.venue || null, v.basis || null];
+  const sets = g.goals.map(s => ({ name: s.name, cards: s.cards.map(c => (typeof c.num === "number" ? "#" + c.num : String(c.num).toUpperCase()) + " " + c.finish), missing: s.missing, copies: (s.copies || []).map(c => ({ label: c.label || null, status: c.status || null })) }));
+  const context = {
+    date: today, solUsd: rate, marketUpdated: market && market.updated, historyFrom: m.historyFrom, floorsFrom: m.floorsFrom,
+    totals: m.totals, market: cards, physicalUSD: { legend: "[value, cheapest copy, where, basis]", cards: phys, promos: (physical && physical.promos) || {}, sealed: (physical && physical.sealed) || {} },
+    holdings: { invAt: g.invAt || null, legend: "cards: [number, digital [B,F,S,Ice], physical [B,F], spare beyond base set [B,F,S,Ice]]; promos: [id, B, F]; sealed: [id, count]", ...inv },
+    needs, customSets: sets
+  };
+  let r, j;
+  try {
+    r = await fetch(API, { method: "POST", headers: { authorization: "Bearer " + env.ANTHROPIC_API_KEY, "anthropic-version": VERSION, "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_tokens: 4000, system: SYSTEM, messages: [{ role: "user", content: "Data:\n" + JSON.stringify(context) + "\n\nWrite today's report." }], output_config: { format: { type: "json_schema", schema: SCHEMA } } }) });
+    j = await r.json();
+  } catch (e) { return { error: "claude unreachable" }; }
+  if (!r.ok) return { error: r.status === 402 || (j && j.error && j.error.type) === "billing_error" ? "out of credits" : "claude error", status: r.status };
+  const text = (j.content || []).filter(c => c && c.type === "text").map(c => c.text).pop();
+  let report; try { report = JSON.parse(text); } catch { return { error: j.stop_reason === "max_tokens" ? "report too long" : "bad report" }; }
+  const u = j.usage || {};
+  const rec = { report, at: now.toISOString(), day: today, model: j.model || MODEL, usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 }, data: { marketUpdated: context.marketUpdated || null, historyFrom: m.historyFrom || null, invAt: context.holdings.invAt } };
+  await env.PHYS.put("owner:report", JSON.stringify(rec));
+  return rec;
+}
+
+export async function scheduledReport(env, when) {
+  if (pacificHour(when) !== 6) return null;   // the other UTC slot is the wrong hour this time of year
+  const prev = await env.PHYS.get("owner:report", "json");
+  if (prev && prev.day === pacificDay(when)) return null;
+  return writeReport(env, when);
+}
+
+export async function handleReport(req, env, url, json) {
+  if (!(await signedIn(env, req))) return json({ error: "sign in" }, 401);
+  if (url.pathname === "/report" && req.method === "GET") {
+    const rec = await env.PHYS.get("owner:report", "json");
+    return rec ? json(rec, 200, { "Cache-Control": "no-store" }) : json({ error: "none" }, 404);
+  }
+  if (url.pathname === "/report/run" && req.method === "POST") {
+    const prev = await env.PHYS.get("owner:report", "json");
+    if (prev && Date.now() - Date.parse(prev.at) < RUN_GAP) return json({ error: "too soon", at: prev.at }, 429);
+    const rec = await writeReport(env);
+    return rec.error ? json(rec, rec.error === "not set up" ? 503 : 502) : json(rec);
+  }
+  return json({ error: "not found" }, 404);
+}

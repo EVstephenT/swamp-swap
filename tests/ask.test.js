@@ -18,7 +18,13 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   const claude = [];
   let reply = { status: 200, body: { model: "claude-sonnet-5-6", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ verdict: "Yes, give #60 Elevator Ride + #82 Neon Cowboy.", tone: "good", table: { columns: ["You give", "Value"], rows: [["#60 Elevator Ride · Base", "$73.41"], ["#82 Neon Cowboy · Base", "$60.00"]] }, notes: ["No spare of #61 The Lowrider."] }) }], usage: { input_tokens: 18000, output_tokens: 700 } } };
   const nodeFetch = globalThis.fetch;
-  globalThis.fetch = async (u, o) => { if (String(u).startsWith("https://api.anthropic.com/")) { claude.push(JSON.parse(o.body)); return { ok: reply.status < 400, status: reply.status, json: async () => reply.body }; } return nodeFetch(u, o); };
+  const site = { "/prices.json": { updated: "x", prices }, "/physical.json": physical, "/market.json": { updated: "2026-12-26T20:47:00Z", today: "2026-12-26", historyFrom: "2026-11-26", floorsFrom: "2026-12-26", totals: { d1: { sales: 103, sol: 30 } }, cards: { "60|Base": { floor: 0.06, d1: { sales: 2, avg: 0.6, low: 0.5, high: 0.7 } } } } };
+  globalThis.fetch = async (u, o) => {
+    if (String(u).startsWith("https://api.anthropic.com/")) { claude.push(JSON.parse(o.body)); return { ok: reply.status < 400, status: reply.status, json: async () => reply.body }; }
+    if (String(u).startsWith("https://swamp.onehundred8.com/")) { const b = site[new URL(u).pathname]; return { ok: !!b, status: b ? 200 : 404, json: async () => b }; }
+    if (String(u).includes("coingecko")) return { ok: true, status: 200, json: async () => ({ solana: { usd: 50 } }) };
+    return nodeFetch(u, o);
+  };
 
   const pk = fakePasskey();
   const p = await open(`https://x.test/swap/?c=${ME}`, { fetch, store: st.url, passkey: pk }).ready(1300);
@@ -64,5 +70,26 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   click("#askGo"); await sleep(800);
   check(/credits have run out/.test(G().textContent), "out of credits: says so");
   check(p.d.querySelector("#askQ").value === "Can I trade the Joyride promo for a lowrider and neon cowboy?", "the question stays in the box");
+
+  console.log("daily report");
+  const doc = () => JSON.parse(st.kv.get("owner:goals"));
+  const inv = doc().inv, expInv = JSON.parse(p.w.eval(`JSON.stringify(gInv())`));
+  check(inv && JSON.stringify(inv) === JSON.stringify(expInv) && inv.cards.length > 50, "holdings synced for the report (as this page counts them)", inv && inv.cards.length);
+  const r60 = inv.cards.find(r => r[0] === 60);
+  check(!r60 || r60[3][0] === p.w.eval(`spareEither(digCount(60, "Base"), physOf(60).b, true, true)`), "spares by the base set rule");
+  check(/No report yet/.test(G().textContent) && p.d.querySelector("#repRun"), "no report yet: says so, with Write a new one now");
+  reply = { status: 200, body: { model: "claude-sonnet-5-6", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ headline: "Prestige floors firmed up; two cheap Foils you need.", numbers: [{ value: "103", label: "sales yesterday" }], opportunities: [{ card: "#109 Fossil Record · Foil", detail: "base set gap · 20% under its 7-day average", price: "0.20 SOL" }], whatnot: { ready: [{ card: "All Skulls copy #1", detail: "market ≈ $410", price: "$300" }], restock: [], priceCheck: [] }, selling: ["#86 The Convergence: 4 spares, floor up 31% this week"], moves: [{ card: "#60 Elevator Ride · Base", detail: "+12% in a day", price: "0.06 SOL" }], trends: ["Cosmic led the week"], dataNotes: ["Sales history starts Nov 26."] }) }], usage: { input_tokens: 30000, output_tokens: 2500 } } };
+  claude.length = 0;
+  click("#repRun");
+  check(/Writing/.test(G().textContent), "writing: button says so");
+  await sleep(900);
+  const rq = claude[0], rctx = rq && JSON.parse(rq.messages[0].content.split("\n")[1]);
+  check(rctx && rctx.holdings.cards.length === inv.cards.length && rctx.market["60|Base"].d1.sales === 2, "the report gets his holdings and the market summary");
+  check(/Prestige floors firmed up/.test(G().textContent) && /Opportunities for you/.test(G().textContent) && /#109 Fossil Record/.test(G().textContent) && /All Skulls copy #1/.test(G().textContent) && /Selling signals/.test(G().textContent) && /Cosmic led the week/.test(G().textContent), "report shows: headline, opportunities, Whatnot, selling, trends");
+  const repText = p.d.querySelector(".rep").textContent, order = ["Opportunities for you", "Whatnot", "Selling signals", "Price moves", "Trends"].map(t => repText.indexOf(t));
+  check(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), "sections in the agreed order: Opportunities first, then Whatnot", order);
+  check(/≈ 8\.5¢/.test(G().textContent), "cost shown", p.d.querySelector(".rep .askcost") && p.d.querySelector(".rep .askcost").textContent);
+  click("#repRun"); await sleep(600);
+  check(/less than 2 hours ago/.test(G().textContent) && claude.length === 1, "again right away: refused, nothing spent");
   done("ask");
 })();

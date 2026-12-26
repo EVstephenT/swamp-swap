@@ -11,6 +11,11 @@ preview_urls = false
 [build]
 command = "npm ci --no-audit --no-fund"
 
+# Daily market report at 6:30 am Pacific: both UTC slots, the code runs only in the 6 o'clock Pacific hour (PST / PDT).
+# One cron trigger (the free plan allows 5 per account; Swamp Watch uses 1).
+[triggers]
+crons = ["30 13,14 * * *"]
+
 [[kv_namespaces]]
 binding = "PHYS"
 

@@ -368,6 +368,16 @@ body:not(.mode-c) #collection { display: none !important; }
 .askans th { color: var(--muted); font-weight: 500; font-size: 12px; }
 .askans ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .askcost { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.rep .rephead { font-weight: 600; font-size: 16px; margin: 6px 0 2px; }
+.rep h5 { margin: 16px 0 6px; font-size: 15px; } .rep h6 { margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.rep table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.rep th, .rep td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rep th { color: var(--muted); font-weight: 500; font-size: 12px; } .rep td.n { text-align: right; white-space: nowrap; font-family: var(--mono); }
+.rep ul { margin: 4px 0 0; padding-left: 18px; } .rep li { margin: 3px 0; }
+.repnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.repnums div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.repnums b { display: block; font-family: var(--mono); font-size: 18px; } .repnums span { color: var(--muted); font-size: 12.5px; }
+.repnotes { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
 .gviews button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 -2px 0 var(--you); }
 .gplbtns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .plcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
@@ -2146,7 +2156,7 @@ async function gLoad() {
   renderGoals();
   const r = await gApi("/goals");
   if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your custom sets. Try again in a moment."; } return renderGoals(); }
-  state.g.list = r.j.goals || []; state.g.promoAlerts = !!r.j.promoAlerts; state.g.bigAlerts = !!r.j.bigAlerts; state.g.cares = r.j.cares || null; state.g.status = "in";
+  state.g.list = r.j.goals || []; state.g.promoAlerts = !!r.j.promoAlerts; state.g.bigAlerts = !!r.j.bigAlerts; state.g.cares = r.j.cares || null; state.g.inv = r.j.inv || null; state.g.status = "in";
   const migrate = state.g.list.filter(g => !Array.isArray(g.copies)); migrate.forEach(gCopiesOf);
   if (migrate.length) gSave();   // older custom sets: their Sets target becomes copies
   renderGoals();
@@ -2444,7 +2454,7 @@ function renderAsk() {
     ${A.err ? `<p class="psync err" role="alert">${esc(A.err)}</p>` : ""}
     ${A.answer ? askAnswerHtml(A) : ""}`;
   return `<article class="set ask"><h4>Ask Swamp Swap</h4><p class="pnote">Uses your cards, spares beyond your base set, custom sets, OpenSea floors and MudwaterCards.com values. Read-only: nothing is saved.</p>${body}</article>
-    <article class="set"><h4>Daily market report</h4><p class="pnote">Coming next: a report here every morning at 6:30 am Pacific.</p></article>`;
+    ${reportHtml()}`;
 }
 function askAnswerHtml(A) {
   const a = A.answer, t = a.table || {}, cols = Array.isArray(t.columns) ? t.columns : [], rows = Array.isArray(t.rows) ? t.rows : [];
@@ -2467,6 +2477,48 @@ async function askRun() {
   G.ask = r.ok && r.j.answer ? { mentions, answer: r.j.answer, usage: r.j.usage } : { mentions, err: ASK_ERR[r.j && r.j.error] || "Couldn't get an answer just now. Try again." };
   renderGoals();
 }
+// ---------- Daily market report (Dec 26, 2026) ----------
+// Written by Swamp Store at 6:30 am Pacific (Claude Sonnet) from market.json (OpenSea sales and floors, built on GitHub),
+// MudwaterCards values and his holdings; GET /report. "Write a new one now" is allowed once every 2 hours (≈ 15¢).
+async function reportLoad() {
+  const G = state.g; G.reportStatus = "loading";
+  let r; try { r = await gApi("/report"); } catch (e) { r = { ok: false, status: 0, j: {} }; }
+  G.report = r.ok ? r.j : null; G.reportStatus = r.ok ? "ok" : r.status === 404 ? "none" : "error";
+  if (G.view === "ask") renderGoals();
+}
+async function reportRun() {
+  const G = state.g; if (G.reportStatus === "running") return;
+  G.reportStatus = "running"; G.reportErr = ""; renderGoals();
+  let r; try { r = await gApi("/report/run", "POST", {}); } catch (e) { r = { ok: false, status: 0, j: {} }; }
+  if (r.ok) { G.report = r.j; G.reportStatus = "ok"; }
+  else { G.reportStatus = G.report ? "ok" : "none"; G.reportErr = r.status === 429 ? "A report was written less than 2 hours ago. Try again later." : ASK_ERR[r.j && r.j.error] || "Couldn't write the report just now."; }
+  renderGoals();
+}
+function reportHtml() {
+  const G = state.g, rec = G.report, st = G.reportStatus;
+  const runBtn = `<button type="button" class="btn small" id="repRun"${st === "running" ? " disabled" : ""}>${st === "running" ? "Writing… (about a minute)" : "Write a new one now"}</button>`;
+  const head = `<div class="set-head"><h4>Daily market report</h4><div class="ctools">${runBtn}</div></div>${G.reportErr ? `<p class="psync err" role="alert">${esc(G.reportErr)}</p>` : ""}`;
+  if (st === "loading" || (!st && !rec)) return `<article class="set rep">${head}<p class="pnote">Loading…</p></article>`;
+  if (!rec) return `<article class="set rep">${head}<p class="pnote">${st === "error" ? "Couldn't load the report." : "No report yet. The first one arrives at 6:30 am Pacific, or write one now (≈ 15¢)."}</p></article>`;
+  const R = rec.report || {}, list = a => Array.isArray(a) ? a : [];
+  const rows = (a, cols) => list(a).length ? `<table><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${list(a).map(x => `<tr><td>${esc(x.card)}</td><td>${esc(x.detail)}</td><td class="n">${esc(x.price)}</td></tr>`).join("")}</table>` : `<p class="pnote">Nothing today.</p>`;
+  const bullets = a => list(a).length ? `<ul>${list(a).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="pnote">Nothing today.</p>`;
+  const when = new Date(rec.at), cost = rec.usage ? (rec.usage.input * ASK_PRICE.in + rec.usage.output * ASK_PRICE.out) / 1e6 : null;
+  const age = t => t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unknown";
+  return `<article class="set rep">${head}
+    <p class="rephead">${esc(R.headline || "")}</p>
+    <p class="pnote">${when.toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last 1, 7 and 30 full days · market data ${esc(age(rec.data && rec.data.marketUpdated))} · your cards as of ${esc(age(rec.data && rec.data.invAt))}</p>
+    <h5>Opportunities for you</h5>${rows(R.opportunities, ["Card", "Why", "Price"])}
+    <h5>Whatnot</h5>${rows(R.whatnot && R.whatnot.ready, ["Ready to list", "Notes", "Start at"])}
+    ${list(R.whatnot && R.whatnot.restock).length ? `<h6>Restock</h6>${rows(R.whatnot.restock, ["Card", "For", "Price"])}` : ""}
+    ${list(R.whatnot && R.whatnot.priceCheck).length ? `<h6>Price check</h6>${bullets(R.whatnot.priceCheck)}` : ""}
+    <h5>Selling signals</h5>${bullets(R.selling)}
+    ${list(R.numbers).length ? `<div class="repnums">${list(R.numbers).map(x => `<div><b>${esc(x.value)}</b><span>${esc(x.label)}</span></div>`).join("")}</div>` : ""}
+    <h5>Price moves</h5>${rows(R.moves, ["Card", "Move", "Now"])}
+    <h5>Trends</h5>${bullets(R.trends)}
+    ${list(R.dataNotes).length ? `<div class="repnotes">${bullets(R.dataNotes)}</div>` : ""}
+    <div class="askcost">Claude (Sonnet)${cost != null ? ` · ≈ ${(cost * 100).toFixed(1)}¢` : ""} · OpenSea sales and floors · Prices by MudwaterCards.com · not financial advice</div></article>`;
+}
 // Big-move alerts (Dec 26): digital floor moves matter for cards Stephen needs (no Base / Foil, digital or physical:
 // a base set gap) and cards he holds spares of beyond the base set. Only once his collection has loaded.
 function gCares() {
@@ -2481,12 +2533,28 @@ function gCares() {
   }
   return { need, spare };
 }
+// Daily report (Dec 26): holdings for the 6:30 am report (the Worker can't read his wallet itself). Only rows with something.
+function gInv() {
+  if (!state.C) return null;
+  const cards = [];
+  for (const c of DATA.cards) {
+    const n = c.number, d = state.C.cards.get(n) || {}, p = physOf(n);
+    const dig = [d.Base || 0, d.Foil || 0, d.Serialized || 0, d[ICE] || 0], ph = [p.b, p.f];
+    const sp = [spareEither(dig[0], p.b, true, true), spareEither(dig[1], p.f, true, true), spareDigital(n, "Serialized"), spareDigital(n, ICE)];
+    if (dig.some(Boolean) || ph.some(Boolean)) cards.push([n, dig, ph, sp]);
+  }
+  const promos = PROMOS.map(x => [x.id, promoCount(x.id, "b"), promoCount(x.id, "f")]).filter(r => r[1] || r[2]);
+  const sealed = SEALED.map(x => [x.id, promoCount(x.key)]).filter(r => r[1]);
+  return { cards, promos, sealed };
+}
 function gSyncMissing() {
   if (!state.g.list || !isGoalsOwner()) return;
   let changed = false;
   for (const g of state.g.list) { const m = gMissing(g); if (JSON.stringify(m.left) !== JSON.stringify(g.left || {}) || JSON.stringify(m.missing) !== JSON.stringify(g.missing || [])) { Object.assign(g, m); changed = true; } }
   const cares = gCares();   // big-move alerts (Dec 26): base set gaps and spares, for Swamp Watch
   if (cares && JSON.stringify(cares) !== JSON.stringify(state.g.cares || null)) { state.g.cares = cares; changed = true; }
+  const inv = gInv();       // daily report (Dec 26): his holdings as this page counts them
+  if (inv && JSON.stringify(inv) !== JSON.stringify(state.g.inv || null)) { state.g.inv = inv; changed = true; }
   if (changed) gSave();
 }
 const gSetLabel = (st, g) => !st.target ? "No copies in progress" : st.done ? (st.target > 1 ? `All ${st.target} copies complete ✓` : `Copy ${copyLabel(g, st.active[0])} complete ✓`) : `Collecting copy ${copyLabel(g, st.curCopy)}${st.target > 1 ? ` · ${st.cur - 1} of ${st.target} complete` : ""}`;
@@ -2546,7 +2614,7 @@ function copiesHtml(g, st) {
 let gSaveTimer = null;
 function gSave(now) {
   clearTimeout(gSaveTimer);
-  const go = async () => { const r = await gApi("/goals", "PUT", Object.assign({ goals: state.g.list, promoAlerts: !!state.g.promoAlerts, bigAlerts: !!state.g.bigAlerts }, state.g.cares ? { cares: state.g.cares } : {})); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
+  const go = async () => { const r = await gApi("/goals", "PUT", Object.assign({ goals: state.g.list, promoAlerts: !!state.g.promoAlerts, bigAlerts: !!state.g.bigAlerts }, state.g.cares ? { cares: state.g.cares } : {}, state.g.inv ? { inv: state.g.inv } : {})); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
   if (now) return go(); gSaveTimer = setTimeout(go, 600);
 }
 const gNewId = () => Math.random().toString(36).slice(2, 10);
@@ -2579,7 +2647,7 @@ function renderGoals() {
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
   if (pl && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
   if (pl) { box.innerHTML = top + renderPL(); return; }
-  if (G.view === "ask") { box.innerHTML = top + renderAsk(); return; }
+  if (G.view === "ask") { if (!G.report && !G.reportStatus) { reportLoad(); } box.innerHTML = top + renderAsk(); return; }
   const open = G.open && G.list.find(g => g.id === G.open);
   if (open) { if (!G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; } box.innerHTML = top + goalDetail(open); renderGoalPick(); return; }
   const cards = G.list.map(g => {
@@ -2816,6 +2884,7 @@ document.addEventListener("click", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   const G = state.g, at = sel => t.closest(sel);
   if (at("#askGo")) { askRun(); return; }
+  if (at("#repRun")) { reportRun(); return; }
   if (at("[data-askq]")) { const ta = $("#askQ"); if (ta) { ta.value = at("[data-askq]").dataset.askq; G.askQ = ta.value; ta.focus(); } return; }
   if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plForm = null; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
   if (at("#plRetry")) return plLoad();

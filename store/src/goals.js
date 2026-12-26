@@ -157,6 +157,25 @@ export function cleanCares(c) {
   const need = list(c.need), spare = list(c.spare);
   return need && spare ? { need, spare } : null;
 }
+// Daily report (Dec 26): Stephen's holdings as his Swamp Swap page counts them, so the 6:30 am report knows his cards
+// without reading his wallet (too heavy for a Worker run). Sent with the goals save, written only when it changes.
+//   inv = { cards: [[num, [digital B, F, S, Ice], [physical B, F], [spare B, F, S, Ice]]…], promos: [[id, B, F]…],
+//           sealed: [[id, count]…] }
+const n99 = v => Number.isInteger(v) && v >= 0 && v <= 999;
+export function cleanInv(v) {
+  if (!v || typeof v !== "object" || !Array.isArray(v.cards) || v.cards.length > 120) return null;
+  const cards = [];
+  for (const r of v.cards) {
+    if (!Array.isArray(r) || !Number.isInteger(r[0]) || r[0] < 1 || r[0] > 120) return null;
+    const [d, p, s] = [r[1], r[2], r[3]];
+    if (!Array.isArray(d) || d.length !== 4 || !d.every(n99) || !Array.isArray(p) || p.length !== 2 || !p.every(n99) || !Array.isArray(s) || s.length !== 4 || !s.every(n99)) return null;
+    cards.push([r[0], d, p, s]);
+  }
+  const promos = Array.isArray(v.promos) ? v.promos.filter(r => Array.isArray(r) && PROMO_NUM.test(String(r[0])) && n99(r[1]) && n99(r[2])).map(r => [r[0], r[1], r[2]]) : [];
+  const sealed = Array.isArray(v.sealed) ? v.sealed.filter(r => Array.isArray(r) && /^(booster-pack|booster-box|sealed-case|first-pull-pack)$/.test(String(r[0])) && n99(r[1])).map(r => [r[0], r[1]]) : [];
+  return { cards, promos, sealed };
+}
+
 // For Swamp Watch: is the switch on, and which "num|Finish" keys to watch for floor drops (needed: base set gaps plus
 // custom set cards a copy still needs, "any foil" → Foil) and floor jumps (spares).
 export async function bigWatch(env) {
@@ -242,10 +261,13 @@ export async function handleGoals(req, env, url, json, readBody) {
       const bigAlerts = typeof b.bigAlerts === "boolean" ? b.bigAlerts : !!(prev && prev.bigAlerts);       // big-move alerts (Dec 26)
       const cares = b.cares === undefined ? (prev && prev.cares) || null : cleanCares(b.cares);
       if (b.cares !== undefined && !cares) return json({ error: "bad cares" }, 400);
+      const inv = b.inv === undefined ? (prev && prev.inv) || null : cleanInv(b.inv);   // daily report (Dec 26)
+      if (b.inv !== undefined && !inv) return json({ error: "bad inv" }, 400);
+      const invChanged = JSON.stringify((prev && prev.inv) || null) !== JSON.stringify(inv);
       if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals) && !!prev.promoAlerts === promoAlerts && !!prev.bigAlerts === bigAlerts
-        && JSON.stringify(prev.cares || null) === JSON.stringify(cares)) return json({ updated: prev.updated });   // unchanged: save a write
-      const updated = new Date().toISOString();
-      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, bigAlerts, cares, updated }));
+        && JSON.stringify(prev.cares || null) === JSON.stringify(cares) && !invChanged) return json({ updated: prev.updated });   // unchanged: save a write
+      const updated = new Date().toISOString(), invAt = invChanged ? updated : (prev && prev.invAt) || null;
+      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, bigAlerts, cares, inv, invAt, updated }));
       return json({ updated });
     }
     return json({ error: "method" }, 405);

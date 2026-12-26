@@ -38,12 +38,19 @@ jobs:
           # Start from the currently published prices so a failed lookup never blanks them.
           curl -fsSL "https://swamp.onehundred8.com/prices.json" -o _site/prices.json || echo "No published prices.json yet."
           curl -fsSL "https://swamp.onehundred8.com/physical.json" -o _site/physical.json || echo "No published physical.json yet."
+          curl -fsSL "https://swamp.onehundred8.com/market-history.json" -o _site/market-history.json || echo "No published market history yet."
 
       - name: Fetch floor prices from OpenSea
         continue-on-error: true
         env:
           OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
         run: node snapshot-prices.mjs _site/prices.json
+
+      - name: Update market history (OpenSea sales, for the daily report)
+        continue-on-error: true
+        env:
+          OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
+        run: node snapshot-market.mjs _site/market-history.json _site/prices.json _site/market.json
 
       - name: Fetch physical prices from MudwaterCards.com
         continue-on-error: true
