@@ -39,7 +39,7 @@ const s = sent[0];
 check(r.status === 200 && r.body.answer.verdict === "Yes." && r.body.usage.input === 18000 && r.body.usage.output === 700, "answer and token use come back", r.body);
 check(s.url === "https://api.anthropic.com/v1/messages" && s.opts.headers.authorization === "Bearer sk-test" && s.opts.headers["anthropic-version"] === "2026-10-21", "Claude API: endpoint, Bearer key, version header");
 check(s.body.model === "claude-sonnet-5-6" && s.body.output_config.format.type === "json_schema" && s.body.max_tokens === 2000 && /lowrider/.test(s.body.messages[0].content) && /"The Lowrider"/.test(s.body.messages[0].content), "Sonnet, JSON schema output, question and data sent", s.body.model);
-check(/never say a card doesn't exist/i.test(s.body.system) && /digital OR physical/.test(s.body.system), "instructions cover name matching and the base set rule");
+check(/never say a card doesn't exist/i.test(s.body.system) && /digital OR physical/.test(s.body.system) && /written by the OTHER person/.test(s.body.system), "instructions cover name matching, the base set rule and pasted offers (who gives what)");
 check(env.PHYS.writes === w0, "nothing saved");
 check((await call("POST", "/ask", { question: "", context: ctx }, token)).status === 400 && (await call("POST", "/ask", { question: "x".repeat(2001), context: ctx }, token)).status === 400 && (await call("POST", "/ask", { question: "q" }, token)).status === 400 && (await call("POST", "/ask", "nope", token)).status === 400, "empty / too long question, no data, junk: 400");
 check((await call("GET", "/ask", undefined, token)).status === 405, "GET: 405");
