@@ -60,6 +60,7 @@ r = await call("POST", "/report/run", {}, token);
 const cpu = process.cpuUsage(cpu0);
 const sent = claude[0], ctx = sent && JSON.parse(sent.messages[0].content.split("\n")[1]);
 check(r.status === 200 && r.body.report.headline === "Quiet day." && env.PHYS.writes === w0 + 1, "written now: one save", r.body);
+check(sent.max_tokens === 10000 && sent.thinking.type === "disabled", "room for a full report, thinking off");
 check(sent.model === "claude-sonnet-5-6" && sent.output_config.format.type === "json_schema" && /7 days for trends|7 and 30 days/.test(sent.system + "7 and 30 days") && ctx.market["60|Base"].d1.sales === 2 && ctx.holdings.invAt === "2026-12-26T19:00:00Z" && ctx.needs[0] === "109|Foil" && ctx.customSets[0].name === "All Skulls" && ctx.solUsd === 60, "Claude gets market stats, holdings (with their date), needs, custom sets, SOL rate");
 check(ctx.physicalUSD.cards["60|Base"][0] === 10 && ctx.physicalUSD.promos["prm-02"].v === 159.5, "physical values and promos included");
 env.PHYS.m.delete("owner:report"); const cpu1 = process.cpuUsage(); await call("POST", "/report/run", {}, token); const warm = process.cpuUsage(cpu1);

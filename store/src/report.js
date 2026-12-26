@@ -11,6 +11,7 @@
 //
 //   GET  /report       -> { report, at, usage, model, data } | 404 none yet          (signed in)
 //   POST /report/run   -> writes a new one now, at most once every 2 hours           (signed in)
+// Claude: thinking off and room for 10k output tokens (Dec 26: the first live run hit a 4,000 limit and was cut off).
 // Cron: "30 13,14 * * *" (UTC) and run only when it's the 6 o'clock hour in Pacific time (covers PST and PDT).
 import { signedIn } from "./goals.js";
 
@@ -95,7 +96,7 @@ export async function writeReport(env, now = new Date()) {
   let r, j;
   try {
     r = await fetch(API, { method: "POST", headers: { authorization: "Bearer " + env.ANTHROPIC_API_KEY, "anthropic-version": VERSION, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 4000, system: SYSTEM, messages: [{ role: "user", content: "Data:\n" + JSON.stringify(context) + "\n\nWrite today's report." }], output_config: { format: { type: "json_schema", schema: SCHEMA } } }) });
+      body: JSON.stringify({ model: MODEL, max_tokens: 10000, thinking: { type: "disabled" }, system: SYSTEM, messages: [{ role: "user", content: "Data:\n" + JSON.stringify(context) + "\n\nWrite today's report." }], output_config: { format: { type: "json_schema", schema: SCHEMA } } }) });
     j = await r.json();
   } catch (e) { return { error: "claude unreachable" }; }
   if (!r.ok) return { error: r.status === 402 || (j && j.error && j.error.type) === "billing_error" ? "out of credits" : "claude error", status: r.status };

@@ -31,5 +31,7 @@ const { check, done } = require("./lib");
   check(c.d7.sales === 2 + 6 && s.totals.d7.sales === 70 && s.totals.d30.sales === 300 && s.historyFrom === day(34), "7 and 30 full days; totals; history start", [c.d7, s.totals]);
   check(s.cards["61|Base"].floor === 0.4 && !s.cards["61|Base"].d30, "a card with no sales: floor only");
   check(JSON.stringify(marketStats(null, prices, day(0)).totals.d30) === '{"sales":0,"sol":0}', "no history yet: zeros, floors only");
+  const s2 = marketStats(Object.assign({}, h, { completeFrom: day(20) }), prices, day(0));
+  check(s2.historyFrom === day(20) && s2.totals.d30.sales === 200, "a partial first day (cut-off back-fill) is left out", [s2.historyFrom, s2.totals.d30]);
   done("market-history");
 })();

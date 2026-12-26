@@ -9,6 +9,7 @@
 // symbol}; about 100 sales a day, 50 per page.
 //
 //   market-history.json = { updated, through (last sale time read, unix s), recent: [tx…] (overlap de-duplication),
+//                   completeFrom (first full day; earlier days are partial and left out of the summary),
 //                   days: { "YYYY-MM-DD": { n, sol, cards: { "num|Finish": [sales, SOL total, lowest, highest] } } },
 //                   floors: { "YYYY-MM-DD": { "num|Base" / "num|Foil": SOL } } }
 //   market.json = { updated, today, historyFrom, floorsFrom, totals { d1, d7, d30: { sales, sol } },
@@ -19,7 +20,7 @@ import { readFile, writeFile } from "node:fs/promises";
 
 const API = "https://api.opensea.io/api/v2", SLUG = "mudwater-cards";
 const OUT = process.argv[2] || "market-history.json", PRICES = process.argv[3] || "prices.json", SUMMARY = process.argv[4] || "market.json";
-const KEEP_DAYS = 35, BACKFILL_DAYS = 30, OVERLAP = 600, MAX_PAGES = 120;
+const KEEP_DAYS = 35, BACKFILL_DAYS = 30, OVERLAP = 600, MAX_PAGES = 200;
 const KEY = process.env.OPENSEA_API_KEY;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -75,7 +76,7 @@ const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 10000) / 100
 // Per card + finish: floor now / 1 day / 7 days ago, sales and average price over the last 1, 7 and 30 full days
 // (ending yesterday, Pacific: the 6:30 am report would otherwise see only a few hours of "today") (pure; tested)
 export function marketStats(market, prices, today) {
-  const days = Object.keys((market && market.days) || {}).sort(), fdays = Object.keys((market && market.floors) || {}).sort();
+  const days = Object.keys((market && market.days) || {}).filter(d => !(market.completeFrom && d < market.completeFrom)).sort(), fdays = Object.keys((market && market.floors) || {}).sort();
   const ago = n => pacificDay(Math.floor((Date.parse(today + "T12:00:00Z") - n * 86400000) / 1000));
   const cut = { 1: ago(1), 7: ago(7), 30: ago(30) }, start = { 1: ago(2), 7: ago(8), 30: ago(31) };   // computed once
   const within = (d, n) => d > start[n] && d <= cut[1];
@@ -124,6 +125,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (next) console.warn(`Stopped after ${pages} pages: older sales in this window are missing from the history.`);
   events.sort((a, b) => a.event_timestamp - b.event_timestamp);
   const added = addSales(m, events);
+  // The oldest day of a cut-off back-fill is partial: count from the next full day (Dec 26: the first run read 6,000
+  // sales, about 22 days, and stopped mid-day)
+  if (!m.completeFrom || next) { const first = Object.keys(m.days).sort()[0]; if (first) m.completeFrom = pacificDay(Math.floor(Date.parse(first + "T12:00:00Z") / 1000) + 86400); }
   // Daily floor snapshot (Base and Foil), from this run's prices.json
   try {
     const p = JSON.parse(await readFile(PRICES, "utf8"));
