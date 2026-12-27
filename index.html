@@ -495,6 +495,7 @@ a.phv:hover { text-decoration: underline; }
 .crefresh small { color: var(--muted); font-size: 12px; }
 .gest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 8px; }
 .gest .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.epick .oslink { font-family: var(--mono); font-size: 12px; color: var(--you); text-decoration: none; } .epick .oslink:hover, .epick .oslink:focus-visible { text-decoration: underline; } .eprom b .oslink { font-size: 15px; } .eprom { color: var(--muted); }
 .epick { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
 .ep { font: inherit; font-size: 11.5px; font-family: var(--mono); padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .ep.on { border-color: var(--you); color: var(--fg); background: rgba(94, 214, 214, .12); }
@@ -838,6 +839,32 @@ function physSmall(num, fin) {
   const tip = `Physical ${f} value from MudwaterCards.com${e.low != null ? ` · cheapest copy $${e.low.toFixed(2)}${e.venue ? " on " + (VENUE[e.venue] || e.venue) : ""}` : ""}${e.basis === "lowest_listing" ? " (no recent sales: value = cheapest copy)" : ""}`;
   return url ? `<a class="phv" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(tip)}">physical ${money(e.v)} ↗</a>` : `<small class="phv" title="${esc(tip)}">physical ${money(e.v)}</small>`;
 }
+// Link to the cheapest physical copy's own listing (Stephen, Dec 27: "the price to the right should be a link I can follow to
+// show its listing"). physical.json only has each card's MudwaterCards page, so the listing is looked up when he taps:
+// one call to their free API (/cards/<id>/prices → physical.lowest.url, their redirect, which checks the listing is still up).
+// Until then, and if the lookup fails, the link is the card's page. Looked-up links are reused for 10 minutes.
+const physBuy = new Map();
+function physLink(num, fin, text) {
+  const promo = isPromoNum(num), f = promo ? "any" : (PHYS_FIN(fin) || "").toLowerCase(), page = promo ? (promoInfo(num) || {}).url : physSnap && physSnap.urls[num];
+  if (!f || !page) return text;
+  return `<a class="oslink" href="${esc(page)}" data-physbuy="${num}|${f}" target="_blank" rel="noopener" title="Open the cheapest physical copy's listing${promo ? " (one price per promo: check whether it's Base or Foil)" : ""}">${text} ↗</a>`;
+}
+async function physBuyUrl(key) {
+  const [id, f] = key.split("|"), hit = physBuy.get(key); if (hit && Date.now() - hit.at < 600000) return hit.url;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
+  try {
+    const r = await fetch(`https://mudwatercards.com/api/v1/cards/${id}/prices?app=swamp-swap`, { headers: { accept: "application/json" }, signal: stop.signal }), j = r.ok ? await r.json() : null, d = j && (j.data || j);
+    const l = d && d.finishes && d.finishes[f] && d.finishes[f].physical && d.finishes[f].physical.lowest, url = l && typeof l.url === "string" && l.url.startsWith("https://mudwatercards.com/") ? l.url : null;
+    if (url) physBuy.set(key, { url, at: Date.now() }); return url;
+  } catch (e) { return null; } finally { clearTimeout(t); }
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[data-physbuy]"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); const w = window.open("", "_blank");   // opened now, while it still counts as his tap (Safari blocks it later)
+  if (!w) { location.href = a.href; return; }
+  try { w.opener = null; w.document.title = "Opening the listing…"; w.document.body.textContent = "Opening the listing…"; } catch (x) {}
+  physBuyUrl(a.dataset.physbuy).then(u => { w.location.href = u || a.href; });
+});
 // What the marked physical cards are worth: Base copies at the Base value, foil copies at the Foil value.
 function physWorth() {
   if (!physSnap) return null;
@@ -2964,8 +2991,9 @@ function goalDetail(g) {
 function estPick(x, attr = k => `data-gsrc="${x.num}|${k}"`) {
   const E = x.est, on = k => E.use === k, own = k => x.src === k;
   const btn = (k, label, price, tip) => `<button type="button" class="ep${on(k) ? " on" : ""}${own(k) ? " own" : ""}" ${attr(k)} aria-pressed="${on(k)}" title="${esc(tip)}"${price == null ? " disabled" : ""}>${label} ${price == null ? "—" : money(price)}</button>`;
-  if (isPromoNum(x.num)) return `<span class="epick">${btn("physical", "P", E.p, `Physical: cheapest copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""} (MudwaterCards gives one price per promo)`)}</span>`;
-  return `<span class="epick" role="group" aria-label="Price #${x.num} as">${btn("digital", "D", E.d, "Digital: OpenSea floor in USD")}${btn("physical", "P", E.p, `Physical: cheapest printed copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""}, incl. stated shipping`)}</span>${x.src ? `<small class="epnote">your pick</small>` : E.fell ? `<small class="epnote">no ${E.want} price</small>` : ""}`;
+  const venue = VENUE[E.pVenue] || E.pVenue || "listing";
+  if (isPromoNum(x.num)) return `<span class="epick eprom">${E.p == null ? "no listing" : `<b>${physLink(x.num, x.finish, money(E.p))}</b><small class="epnote">physical · ${esc(venue)}</small>`}</span>`;
+  return `<span class="epick" role="group" aria-label="Price #${x.num} as">${btn("digital", "D", E.d, "Digital: OpenSea floor in USD")}${btn("physical", "P", E.p, `Physical: cheapest printed copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""}, incl. stated shipping`)}${E.p == null ? "" : physLink(x.num, x.finish, esc(venue))}</span>${x.src ? `<small class="epnote">your pick</small>` : E.fell ? `<small class="epnote">no ${E.want} price</small>` : ""}`;
 }
 const estTotal = t => `<b>${money(t.usd)}</b>${t.dUsd && t.pUsd ? `<small class="esplit">${money(t.dUsd)} digital (${sol(t.dSol)}) + ${money(t.pUsd)} physical</small>` : t.pUsd ? `<small class="esplit">all physical</small>` : t.dUsd ? `<small class="esplit">all digital (${sol(t.dSol)})</small>` : ""}${t.none ? ` + ${t.none} with no price` : ""}`;
 // Selected cards (Dec 27): one shared list for the custom sets and the market report, "custom set id|card"

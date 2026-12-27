@@ -22,7 +22,7 @@ const LEDGER = { auto: [
   { id: "m4", date: "2026-12-20", type: "buy", kind: "digital", num: null, finish: null, qty: 1, price: 30, cur: "USD", usd: 30, fees: 0, goal: null, sets: 0, item: "Mudwater Pack", market: "OpenSea", note: "" }],
   assign: {}, updated: "2027-01-04T10:00:00.000Z" };   // Stephen's wallet: the only one with the Goals tab
 const PHYSICAL = (() => { const cards = {}, urls = {}; for (let n = 1; n <= 120; n++) { cards[n + "|Base"] = { v: 4 + (n % 7), low: 4 + (n % 7), venue: "grimys", basis: "lowest_listing" }; cards[n + "|Foil"] = n % 3 ? { v: 18 + (n % 11), low: 18 + (n % 11), venue: "ebay", basis: "few_sales" } : null; urls[n] = "https://mudwatercards.com/swamp-origins/" + n; }
-  const promos = { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: "https://mudwatercards.com/apefest-2026/prm-01-away-game", thumb: null }, "prm-05": { name: "Hall of Mirrors", v: 12000, low: 12000, venue: "ebay", url: null, thumb: null }, "prm-07": { name: "Fear & Loathing", v: 255.9, low: 280, venue: "ebay", url: null, thumb: null } };
+  const promos = { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: "https://mudwatercards.com/apefest-2026/prm-01-away-game", thumb: null }, "prm-05": { name: "Hall of Mirrors", v: 12000, low: 12000, venue: "ebay", url: "https://mudwatercards.com/apefest-2026/prm-05-hall-of-mirrors", thumb: null }, "prm-07": { name: "Fear & Loathing", v: 255.9, low: 280, venue: "p2p", url: "https://mudwatercards.com/apefest-2026/prm-07-fear-and-loathing", thumb: null } };
   return { updated: "2026-12-25T20:30:00Z", cards, urls, promos, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } }; })();
 const MOVES = [   // one redemption waiting for an answer, one on the way
   { id: "r2", to: "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", time: 1798390000, status: "new", redeemed: null, arrived: null, items: [{ id: "Xa", name: "Dead Calm", num: 5, finish: "Foil" }, { id: "Xb", name: "The Swamp", num: 108, finish: "Foil" }] },
@@ -168,6 +168,11 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10b-goals-list.png` });
     await pg.click('[data-gopen="arcana"]'); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10c-goal-detail.png` });
+    // A set of ApeFest promos: each price links to the cheapest copy's listing (Dec 27)
+    await pg.evaluate(() => { const g = { id: "promoset", name: "ApeFest promos", alerts: false, cards: ["prm-01", "prm-04", "prm-05", "prm-07"].map(num => ({ num, finish: "Foil", target: null })) }; gCopiesOf(g); state.g.list.push(g); state.g.open = g.id; renderGoals(); });
+    await pg.waitForTimeout(200); await pg.locator("#goals .clist").screenshot({ path: `${OUT}/${name}-10h-promo-set.png` });
+    r.noSidewaysP = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
+    await pg.evaluate(() => { state.g.list = state.g.list.filter(g => g.id !== "promoset"); state.g.open = "arcana"; renderGoals(); });
     r.noSidewaysG = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10d-goal-editor.png` });

@@ -13,7 +13,7 @@ const SAVE_WAIT = 900;
 (async () => {
   const st = await fakeStore("https://store.test");
   const physCards = {}; for (let n = 1; n <= 120; n++) { physCards[n + "|Base"] = { v: 1, low: 1, venue: "grimys", basis: "lowest_listing" }; physCards[n + "|Foil"] = { v: 10, low: 10, venue: "ebay", basis: "lowest_listing" }; }
-  const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, promos: { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: null, thumb: null }, "prm-08": { name: "Blissfully Unbothered", v: 70.48, low: 75, venue: "ebay", url: null, thumb: null } }, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } };
+  const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, promos: { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: "https://mudwatercards.com/apefest-2026/prm-01-away-game", thumb: null }, "prm-08": { name: "Blissfully Unbothered", v: 70.48, low: 75, venue: "ebay", url: null, thumb: null } }, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } };
   const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa, [A]: wa }, prices, items, physical })));
   const page = (opts = {}, addr = ME) => open(`https://x.test/swap/?c=${addr}`, { fetch, store: st.url, ...opts }).ready(1300);
   const G = p => p.d.querySelector("#goals");
@@ -286,7 +286,19 @@ const SAVE_WAIT = 900;
     check(sg && sg.cards.some(c => c.num === "prm-01" && c.finish === "Foil") && sg.cards.some(c => c.num === "prm-08" && c.finish === "Foil") && sg.missing.includes("prm-01"), "saved with PRM-01 Foil and PRM-08 Foil; both missing", sg);
     p.w.eval(`state.g.open = "${sg.id}"; renderGoals();`); await sleep(300);
     const prow = () => [...p.d.querySelectorAll("#goals .crow")].map(r => r.textContent.replace(/\s+/g, " ")).find(t => /PRM-01/.test(t));
-    check(/PRM-01 Away Game ApeFest promo/.test(prow()) && /Foil/.test(prow()) && /physical only/.test(prow()) && /P \$186\.99/.test(prow()) && !p.d.querySelector('[data-gsrc="prm-01|digital"]'), "set view: PRM-01 row, physical only, priced P $186.99 (no D)", prow());
+    check(/PRM-01 Away Game ApeFest promo/.test(prow()) && /Foil/.test(prow()) && /physical only/.test(prow()) && /\$186\.99 ↗/.test(prow()) && /physical · eBay/.test(prow()) && !p.d.querySelector('[data-gsrc="prm-01|digital"]'), "set view: PRM-01 row, physical only, priced $186.99 on eBay (no D)", prow());
+    {   // the price opens the listing: looked up on tap, the card's MudwaterCards page if that fails
+      const link = p.d.querySelector('[data-physbuy="prm-01|any"]'), f0 = p.w.fetch, asked = [], tabs = []; let answer = { finishes: { any: { physical: { lowest: { usd: 186.99, venue: "ebay", url: "https://mudwatercards.com/?go=ebay&card=prm-01" } } } } };
+      p.w.open = () => { const w = { opener: 1, document: { body: {} }, location: { href: "" } }; tabs.push(w); return w; };
+      p.w.fetch = async (u, o) => { if (String(u).startsWith("https://mudwatercards.com/")) { asked.push(String(u)); if (!answer) throw new Error("down"); return { ok: true, status: 200, json: async () => answer }; } return f0(u, o); };
+      const tap = async () => { link.dispatchEvent(new p.w.MouseEvent("click", { bubbles: true, cancelable: true })); await sleep(30); };
+      check(link.getAttribute("href") === "https://mudwatercards.com/apefest-2026/prm-01-away-game" && link.target === "_blank", "promo price is a link (its MudwaterCards page until tapped)");
+      await tap(); check(tabs.length === 1 && tabs[0].location.href === "https://mudwatercards.com/?go=ebay&card=prm-01" && tabs[0].opener === null && /\/cards\/prm-01\/prices/.test(asked[0]), "tapped: opens the cheapest copy's listing in a new tab", [tabs.map(t => t.location.href), asked]);
+      await tap(); check(asked.length === 1 && tabs[1].location.href.includes("go=ebay"), "again within 10 minutes: no second lookup");
+      p.w.eval("physBuy.clear()"); answer = null; await tap(); check(tabs[2].location.href === link.href, "lookup down: opens the card's page instead");
+      answer = { finishes: { any: { physical: { lowest: { url: "https://evil.test/x" } } } } }; await tap(); check(tabs[3].location.href === link.href, "a link to any other site is ignored");
+      p.w.fetch = f0; p.w.eval("physBuy.clear()");
+    }
     p.w.eval(`setPromo("prm-01", 1, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
     check(!/✓/.test(prow()), "1 foil PRM-01 is kept back (like the base set), so it doesn't count yet", prow());
     p.w.eval(`setPromo("prm-01", 2, "f"); setPromo("prm-08", 2, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
