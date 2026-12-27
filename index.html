@@ -2324,8 +2324,9 @@ const WHERES = ["Whatnot", "eBay", "In person", "OpenSea", "Magic Eden", "Social
 // Fee presets (checked Dec 25, 2026 on each marketplace's own pages; the % is adjustable under P/L → Fee rates):
 // Whatnot 8% commission on the sale price (drops to 3% with volume) + 2.9% + $0.30 processing on the whole order (incl.
 // buyer's shipping and tax); eBay trading cards / CCG 13.25% of the whole order + $0.40 per order ($0.30 up to $10);
-// OpenSea 1% (Solana; creator earnings are paid by the buyer); Magic Eden 2%; PayPal Goods & Services 2.99%; in person 0.
-const FEE_DEFAULTS = { Whatnot: 8, eBay: 13.25, OpenSea: 1, "Magic Eden": 2, "Social / direct": 2.99, "In person": 0 };
+// OpenSea 6% for Mudwater = 1% OpenSea + 5% creator, both taken out of the listed price (checked Dec 27, 2026 on two
+// on-chain sales: the buyer paid exactly the listed price, the seller got 94%); Magic Eden 2%; PayPal Goods & Services 2.99%; in person 0.
+const FEE_DEFAULTS = { Whatnot: 8, eBay: 13.25, OpenSea: 6, "Magic Eden": 2, "Social / direct": 2.99, "In person": 0 };
 const feeRate = w => { const r = state.g.ledger && state.g.ledger.rates; return r && w in r ? r[w] : w in FEE_DEFAULTS ? FEE_DEFAULTS[w] : 0; };
 function feeModel(w) {   // fee = a × price + c × (buyer's shipping + tax) + b
   const r = feeRate(w), p = r / 100;
