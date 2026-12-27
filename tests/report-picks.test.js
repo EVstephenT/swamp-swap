@@ -42,7 +42,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
 
   console.log("select opportunities");
   const bA = () => $(`[data-reppick="${A}|Foil"]`), bC = () => $(`[data-reppick="${C}|Foil"]`), bar = () => $("#repPickBar"), tick = b => b.click();
-  check(bA() && bC() && !bA().checked && bar().hidden && $("#repPickAll").textContent === "Select all", "a checkbox per opportunity, Select all, nothing selected yet");
+  check(bA() && bC() && !bA().checked && bar().hidden && $("#repPickAll").textContent === "Select all 2" && $("#repPickNone").disabled, "a checkbox per opportunity, Select all, nothing selected yet");
   tick(bA());
   check(!bar().hidden && /1 card selected/.test(txt(bar())) && /also selected in All Skulls/.test(txt(bar())) && /0\.4/.test(txt(bar())) && /20\.00/.test(txt(bar())), "one selected: 0.4 SOL ≈ $20, and it says All Skulls", txt(bar()));
   tick(bC());
@@ -58,7 +58,8 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   check(ev(`state.g.list[0].cards[0].src`) === "digital" && /\$35\.00/.test(txt(bar())), "D in the report changes it in All Skulls too");
   tick(bA());
   check(!ev(`[...state.g.picks]`).includes(`${gid}|${A}`) && ev(`[...state.g.picks]`).includes(`${gid}|${B}`), "unticked in the report: unticked in All Skulls, its other card untouched");
-  click("#repPickAll"); check(bA().checked && bC().checked && $("#repPickAll").textContent === "Select none", "Select all");
+  click("#repPickAll"); check(bA().checked && bC().checked && $("#repPickAll").disabled, "Select all");
+  click("#repPickNone"); check(!bA().checked && !bC().checked && $("#repPickNone").disabled && !$("#repPickAll").disabled, "Select none"); click("#repPickAll");
   click("#repPickClear"); check(!bA().checked && !bC().checked && bar().hidden, "Clear");
   check(ev(`askContext([]).customSets[0].cards[0]`).startsWith(`#${A} Foil (`), "Ask is told the finish too, not \"any\"");
 

@@ -316,6 +316,7 @@ body:not(.mode-c) #collection { display: none !important; }
 .cpick { width: 18px; height: 18px; margin: 0; accent-color: var(--you); cursor: pointer; }
 .cpick:disabled { opacity: .3; cursor: default; }
 .cpickbar { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 10px 14px; border: 1px solid var(--you); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); font-size: 14px; }
+.pickrow { display: flex; gap: 8px; margin: 10px 0; } .pickrow .btn[disabled] { cursor: default; }
 .cpickbar .cpact { display: flex; align-items: center; gap: 14px; }
 #buyBox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
 body.buying { overflow: hidden; }
@@ -2618,9 +2619,9 @@ function repPickBar() {
   return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span>${buyBal(buyFromReport())}<span class="cpact"><button type="button" class="linkish" id="repPickClear">Clear</button>${buyBtn(buyFromReport(), "repBuy")}</span>`;
 }
 function renderRepPick() {
-  const its = repItems(), can = its.filter(i => i.can), bar = $("#repPickBar"), all = $("#repPickAll");
+  const its = repItems(), can = its.filter(i => i.can), bar = $("#repPickBar");
   document.querySelectorAll("#goals input[data-reppick]").forEach(el => { const i = its.find(y => repKey(y.ref) === el.dataset.reppick); el.checked = !!(i && i.on); });
-  if (all) all.textContent = can.length && can.every(i => i.on) ? "Select none" : "Select all";
+  pickRowSync("rep", can.length, can.filter(i => i.on).length);
   if (bar) { bar.innerHTML = repPickBar(); bar.hidden = !bar.innerHTML; }
 }
 function reportHtml() {
@@ -2648,7 +2649,7 @@ function reportHtml() {
   return `<article class="set rep">${head}
     <p class="rephead">${esc(R.headline || "")}</p>
     <p class="pnote">${when.toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last 1, 7 and 30 full days · market data ${esc(age(rec.data && rec.data.marketUpdated))} · your cards as of ${esc(age(rec.data && rec.data.invAt))}</p>
-    <div class="repopp"><div class="set-head"><h5>Opportunities for you</h5>${canPick.length ? `<button type="button" class="linkish" id="repPickAll">${canPick.every(i => i.on) ? "Select none" : "Select all"}</button>` : ""}</div>${rows(R.opportunities, ["Card", "Why", "Price"], true)}
+    <div class="repopp"><div class="set-head"><h5>Opportunities for you</h5></div>${pickRow("rep", canPick.length, canPick.filter(i => i.on).length)}${rows(R.opportunities, ["Card", "Why", "Price"], true)}
     <div class="cpickbar" id="repPickBar" role="status" aria-live="polite"${bar ? "" : " hidden"}>${bar}</div></div>
     <h5>Whatnot</h5>${rows(ready, ["Ready to list", "Notes", "Start at"])}
     ${restock.length ? `<h6>Restock</h6>${rows(restock, ["Card", "For", "Price"])}` : ""}
@@ -2941,8 +2942,7 @@ function goalDetail(g) {
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
-      <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span>
-        <button type="button" class="linkish" id="gPickAll"${st.rows.some(gPickable) ? "" : " hidden"}>${st.rows.some(gPickable) && st.rows.filter(gPickable).every(x => state.g.picks.has(pickKey(g, x.num))) ? "Select none" : "Select all"}</button></div></div>
+      <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span></div></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
       <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while your ${st.target} cop${st.target === 1 ? "y" : "ies"} in progress need it, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
@@ -2951,6 +2951,7 @@ function goalDetail(g) {
     ${copiesHtml(g, st)}
     ${st.done ? "" : `<div class="gest"><span class="lbl">Estimate with</span><span class="seg" role="group" aria-label="Estimate with">${Object.entries(EST).map(([k, l]) => `<button type="button" data-gest="${k}" aria-pressed="${(g.est || "digital") === k}">${l}</button>`).join("")}</span>
       <span class="fxnote">${physSnap ? "Tap D or P on a card to price just that card differently. Physical = cheapest printed copy (eBay, BAYC P2P, Grimy's) incl. stated shipping." : "Physical prices aren't available right now, so estimates use OpenSea."}${g.cards.some(c => c.src) ? ` <button type="button" class="linkish" id="gEstReset">Clear card picks</button>` : ""}</span></div>`}
+    ${(() => { const can = st.rows.filter(gPickable); return pickRow("g", can.length, can.filter(x => state.g.picks.has(pickKey(g, x.num))).length); })()}
     ${rows}
     ${st.done ? `<div class="ctotal"><span>${gSetLabel(st, g)}</span><span>${st.complete > st.target ? `spares for ${st.complete - st.target} more` : ""}</span></div>` : (state.usd ? `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span>${estTotal(st.est)}</span></div>` : `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>`)}
     ${!st.done && st.target > st.cur ? (state.usd ? `<div class="ctotal"><span>All ${st.target} copies in progress (${st.allCopies} more cards)</span><span>${estTotal(st.estAll)}</span></div>` : `<div class="ctotal"><span>All ${st.target} copies in progress (${st.allCopies} more cards)</span><span><b>${solUsd(st.costAll)}</b>${st.unlAll ? ` + ${st.unlAll} with no listing` : ""}</span></div>`) : ""}
@@ -2968,6 +2969,9 @@ function estPick(x, attr = k => `data-gsrc="${x.num}|${k}"`) {
 }
 const estTotal = t => `<b>${money(t.usd)}</b>${t.dUsd && t.pUsd ? `<small class="esplit">${money(t.dUsd)} digital (${sol(t.dSol)}) + ${money(t.pUsd)} physical</small>` : t.pUsd ? `<small class="esplit">all physical</small>` : t.dUsd ? `<small class="esplit">all digital (${sol(t.dSol)})</small>` : ""}${t.none ? ` + ${t.none} with no price` : ""}`;
 // Selected cards (Dec 27): one shared list for the custom sets and the market report, "custom set id|card"
+// Select all / Select none, right above the cards (Stephen, Dec 27): ids "<pre>PickAll" and "<pre>PickNone"
+const pickRow = (pre, can, on) => can ? `<div class="pickrow" role="group" aria-label="Select cards"><button type="button" class="btn small" id="${pre}PickAll"${on === can ? " disabled" : ""}>Select all ${can}</button><button type="button" class="btn small" id="${pre}PickNone"${on ? "" : " disabled"}>Select none</button></div>` : "";
+function pickRowSync(pre, can, on) { const a = $(`#${pre}PickAll`), n = $(`#${pre}PickNone`); if (a) { a.textContent = `Select all ${can}`; a.disabled = on === can; } if (n) n.disabled = !on; }
 const pickKey = (g, num) => g.id + "|" + num;
 function pickSum(pk) {   // the total for selected cards, each priced as chosen (D or P)
   const s = pk.reduce((t, x) => t + (x.v || 0), 0), eu = pk.reduce((t, x) => t + (x.est.e || 0), 0);
@@ -2979,7 +2983,7 @@ const gPickable = x => (!x.have || x.left > 0) && (x.v != null || (x.est && x.es
 function renderGoalPick() {
   const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
   const st = gStats(g), can = st.rows.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
-  const all = $("#gPickAll"); if (all) { all.textContent = can.length && pk.length === can.length ? "Select none" : "Select all"; all.hidden = !can.length; }
+  pickRowSync("g", can.length, pk.length);
   bar.hidden = !pk.length;
   bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span>${buyBal(buyFromSet())}<span class="cpact"><button type="button" class="linkish" id="gPickClear">Clear</button>${buyBtn(buyFromSet(), "gBuy")}</span>` : "";
 }
@@ -3424,7 +3428,7 @@ document.addEventListener("click", e => {
   const G = state.g, at = sel => t.closest(sel);
   if (at("#askGo")) { askRun(); return; }
   if (at("#repRun")) { reportRun(); return; }
-  if (at("#repPickAll")) { const can = repItems().filter(i => i.can), on = can.every(i => i.on); can.forEach(i => repSetPick(i.ref, !on)); return renderRepPick(); }
+  if (at("#repPickAll") || at("#repPickNone")) { const on = !!at("#repPickAll"); repItems().filter(i => i.can).forEach(i => repSetPick(i.ref, on)); return renderRepPick(); }
   if (at("#repPickClear")) { repItems().forEach(i => repSetPick(i.ref, false)); return renderRepPick(); }
   if (at("[data-repsrc]")) {   // price as D or P: a custom set's card changes in the custom set too
     const v = at("[data-repsrc]").dataset.repsrc, k = v.slice(v.lastIndexOf("|") + 1), ref = repKeyRef(v.slice(0, v.lastIndexOf("|"))), links = repLinks(ref);
@@ -3638,10 +3642,10 @@ document.addEventListener("click", e => {
     if (!t.closest("#gDel").dataset.sure) { const b = t.closest("#gDel"); b.dataset.sure = "1"; b.textContent = `Delete "${g.name}"? Tap again`; return; }
     G.list = G.list.filter(x => x.id !== G.open); G.open = null; gSave(true); return renderGoals();
   }
-  if (at("#gPickAll")) {
+  if (at("#gPickAll") || at("#gPickNone")) {
     const g = G.list.find(x => x.id === G.open); if (!g) return;
-    const can = gStats(g).rows.filter(gPickable).map(x => x.num), on = can.length && can.every(n => G.picks.has(pickKey(g, n)));
-    can.forEach(n => on ? G.picks.delete(pickKey(g, n)) : G.picks.add(pickKey(g, n)));
+    const can = gStats(g).rows.filter(gPickable).map(x => x.num), on = !!at("#gPickAll");
+    can.forEach(n => on ? G.picks.add(pickKey(g, n)) : G.picks.delete(pickKey(g, n)));
     document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = G.picks.has(pickKey(g, i.dataset.gpick)); });
     return renderGoalPick();
   }

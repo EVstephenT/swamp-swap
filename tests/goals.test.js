@@ -374,13 +374,13 @@ const SAVE_WAIT = 900;
     click(p, '[data-gest="cheapest"]'); await sleep(200);
     const cheap = dig.reduce((a, d) => a + Math.min(d, 10), 0);
     check(tot().includes(fmt(cheap)), "Cheapest: each card at the lower of digital and physical", [tot(), cheap]);
-    const allBtn = () => p.d.querySelector("#gPickAll"), boxes = () => [...p.d.querySelectorAll("#goals input[data-gpick]")];
-    check(allBtn() && allBtn().textContent === "Select all" && boxes().length === 3, "Select all shown for the 3 cards to price");
+    const allBtn = () => p.d.querySelector("#gPickAll"), noneBtn = () => p.d.querySelector("#gPickNone"), boxes = () => [...p.d.querySelectorAll("#goals input[data-gpick]")];
+    check(allBtn() && allBtn().textContent === "Select all 3" && !allBtn().disabled && noneBtn().disabled && boxes().length === 3 && allBtn().closest(".pickrow").nextElementSibling.matches(".crow"), "Select all 3 and Select none, right above the cards");
     click(p, "#gPickAll");
-    check(boxes().every(b => b.checked) && /3 cards selected/.test(p.d.querySelector("#gPickBar").textContent) && allBtn().textContent === "Select none", "Select all ticks every card; button becomes Select none", p.d.querySelector("#gPickBar").textContent);
+    check(boxes().every(b => b.checked) && /3 cards selected/.test(p.d.querySelector("#gPickBar").textContent) && allBtn().disabled && !noneBtn().disabled, "Select all ticks every card; Select none lights up", p.d.querySelector("#gPickBar").textContent);
     boxes()[0].click(); 
-    check(allBtn().textContent === "Select all" && /2 cards selected/.test(p.d.querySelector("#gPickBar").textContent), "unticking one: back to Select all, 2 selected");
-    click(p, "#gPickAll"); click(p, "#gPickAll");
+    check(!allBtn().disabled && !noneBtn().disabled && /2 cards selected/.test(p.d.querySelector("#gPickBar").textContent), "unticking one: 2 selected, both buttons usable");
+    click(p, "#gPickNone");
     check(boxes().every(b => !b.checked) && p.d.querySelector("#gPickBar").hidden, "Select none clears them all");
     p.w.eval(`state.g.list = state.g.list.filter(g => g.id !== "estx"); state.g.open = null; gSave(true); renderGoals();`); await sleep(SAVE_WAIT);
   }
