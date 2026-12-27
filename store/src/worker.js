@@ -13,7 +13,7 @@ export class GoalsAPI extends WorkerEntrypoint {
   async watchCards() { return watchCards(this.env); }
   async physWatch() { return physWatch(this.env); }   // physical alerts: custom set cards + promos (Dec 25)
   async bigWatch() { return bigWatch(this.env); }     // big-move alerts: cards needed / held as spares (Dec 26)
-  async logBuy(b) { return logBuy(this.env, b); }   // one of Stephen's OpenSea purchases, for the P/L ledger
+  async logBuy(b) { return logBuy(this.env, b); }   // one of Stephen's OpenSea purchases, for the P/L ledger → { added, base }
   async logMove(m) { return logMove(this.env, m); } // cards that left his wallet (possible redemption)
 }
 // Daily market report: cron "30 13,14 * * *" (UTC); scheduledReport runs only in the 6 o'clock Pacific hour.

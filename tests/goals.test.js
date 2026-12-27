@@ -209,6 +209,7 @@ const SAVE_WAIT = 900;
   click(p, "#gNew"); p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, '[data-gtoggle="103"]');
   p.d.querySelector("#gName").value = "Tarot again"; click(p, "#gSaveGoal"); await sleep(300); click(p, "#gBack");
   const gid = name => st.goals().find(g => g.name === name).id, ARC = gid("Arcana foils"), TAR = gid("Tarot again");
+  { const rec = JSON.parse(st.kv.get("owner:goals")); delete rec.inv; st.kv.set("owner:goals", JSON.stringify(rec)); }   // base set gaps are tested in buy.test.js and store/test/ledger.test.js; here every buy is for a custom set
   await st.logBuy({ tx: "txA1", num: 103, finish: "Foil", sol: 1, usd: 120, time: 1798160000 });          // in both goals
   await st.logBuy({ tx: "txB2", num: 118, finish: "Serialized", sol: 5, usd: 600, time: 1798160100 });    // only Arcana wants Serialized #118
   await st.logBuy({ tx: "txC3", num: 50, finish: "Base", sol: 0.02, usd: 2.4, time: 1798160200 });       // in no goal

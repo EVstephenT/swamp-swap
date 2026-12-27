@@ -3,12 +3,16 @@
 // two can never overwrite each other:
 //   owner:ledger:auto  { auto: [...] }              OpenSea buys, appended by Swamp Watch only (logBuy, service binding)
 //   owner:ledger       { manual: [...], assign: {}, updated }   manual entries and goal choices, from the page only
+//   owner:ledger:page  { auto: [...] }              buys made with the site's Buy button (Dec 27), logged by the page the moment
+//                      they confirm; Swamp Watch's own entry for the same purchase replaces it (same id), keeping its `base`
 //
 //   GET /ledger  (signed in) -> { auto, manual, assign, updated }
 //   PUT /ledger  (signed in) { manual, assign } -> { updated }
+//   POST /ledger/buys  (signed in) { buys: [{ tx, num, finish, sol, usd, base }] } -> { auto: [the entries] }
 //
 // auto entry:   { id: "os-<tx>", date (ISO), num, finish ("Base"|"Foil"|"Serialized"|"Cracked Ice 1/1"), sol, usd|null,
-//                 tx, goals: [ids of goals that wanted this card/finish when it was bought] }
+//                 tx, goals: [ids of goals that wanted this card/finish when it was bought],
+//                 base: true if it filled a base set gap (his first copy of that finish), so no custom set got it (Dec 27) }
 // manual entry: { id, date "YYYY-MM-DD", type "buy"|"sell"|"cost" (fees, supplies, redemption), kind "physical"|"digital", num|null, finish|null, qty,
 //                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, copy (custom set copy id)|null,
 //                 sets (sales: how many sets), item (pack, box, … when not a card or a set), market, note,
@@ -81,28 +85,72 @@ export function cleanAssign(a) {
   return out;
 }
 
-// From Swamp Watch: one of Stephen's OpenSea purchases. Returns true if it was new.
-export async function logBuy(env, b) {
-  if (!b || typeof b !== "object") return false;
+// Base set first (Stephen's rule): his first copy of a card in a finish, digital or physical, belongs to the base set, so a
+// buy that fills such a gap isn't a custom set's cost. The page knows this exactly for its own buys; for buys made on
+// OpenSea itself it's worked out from the holdings the page last saved (inv, dated invAt) and the buys logged since.
+function filledBase(rec, others, n, finish, date) {
+  if (!rec.inv || !Array.isArray(rec.inv.cards) || !rec.invAt) return false;
+  const k = FIN.indexOf(finish), row = rec.inv.cards.find(r => r[0] === n);
+  let have = row ? (row[1][k] || 0) + (k < 2 ? row[2][k] || 0 : 0) : 0;
+  if (rec.invAt > date) have -= 1;   // saved after this buy: it already counts it
+  else have += others.filter(e => e.num === n && e.finish === finish && e.date > rec.invAt && e.date <= date).length;
+  return have <= 0;
+}
+const buyId = tx => "os-" + tx.replace(/[^A-Za-z0-9-]/g, "").slice(0, 90);
+const wantedBy = (rec, n, finish) => rec.goals.filter(g => g.cards.some(c => c.num === n && finishFits(finish, c.finish))).map(g => g.id);
+function cleanBuy(b) {
+  if (!b || typeof b !== "object") return null;
   const tx = str(b.tx, 120), n = num(b.num, 1, 120), sol = num(b.sol, 0, 1e7), usd = b.usd == null ? null : num(b.usd, 0, 1e9);
-  if (!/^[A-Za-z0-9:_-]{4,120}$/.test(tx) || n === null || !Number.isInteger(n) || sol === null || !FIN.includes(b.finish)) return false;
-  const date = new Date(Number(b.time) * 1000 || Date.now()).toISOString(), id = "os-" + tx.replace(/[^A-Za-z0-9-]/g, "").slice(0, 90);
+  return !/^[A-Za-z0-9:_-]{4,120}$/.test(tx) || n === null || !Number.isInteger(n) || sol === null || !FIN.includes(b.finish) ? null : { tx, n, sol, usd, finish: b.finish };
+}
+// From the page's Buy button. The page sends every buy of its session each time, because KV can serve a copy up to a minute old.
+export async function logPageBuys(env, list) {
+  if (!Array.isArray(list) || !list.length || list.length > 200) return null;
+  const clean = list.map(b => { const c = cleanBuy(b); return c && Object.assign(c, { base: !!b.base }); }); if (clean.some(c => !c)) return null;
+  const rec = (await env.PHYS.get("owner:ledger:page", "json")) || { auto: [] }, g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
+  const now = new Date().toISOString(), out = []; let added = false;
+  for (const c of clean) {
+    const id = buyId(c.tx); let e = rec.auto.find(x => x.id === id);
+    if (!e) { e = { id, date: now, num: c.n, finish: c.finish, sol: c.sol, usd: c.usd, tx: c.tx, goals: wantedBy(g, c.n, c.finish), base: c.base }; rec.auto.push(e); added = true; }
+    out.push(e);
+  }
+  if (rec.auto.length > MAX_AUTO) rec.auto = rec.auto.slice(-MAX_AUTO);
+  if (added) await env.PHYS.put("owner:ledger:page", JSON.stringify(rec));
+  return out;
+}
+// Swamp Watch's entries plus the page's: one per purchase; the page's `base` wins (it saw his holdings at that moment)
+export function mergeBuys(auto, page) {
+  const p = new Map(page.map(e => [e.id, e])), out = auto.map(e => p.has(e.id) ? Object.assign({}, e, { base: p.get(e.id).base }) : e), have = new Set(auto.map(e => e.id));
+  return out.concat(page.filter(e => !have.has(e.id)));
+}
+
+// From Swamp Watch: one of Stephen's OpenSea purchases. Returns { added (new), base (filled a base set gap) }.
+export async function logBuy(env, b) {
+  const c = cleanBuy(b); if (!c) return { added: false, base: false };
+  const date = new Date(Number(b.time) * 1000 || Date.now()).toISOString(), id = buyId(c.tx);
   const rec = (await env.PHYS.get("owner:ledger:auto", "json")) || { auto: [] };
-  if (rec.auto.some(e => e.id === id)) return false;
+  const old = rec.auto.find(e => e.id === id); if (old) return { added: false, base: !!old.base };
   const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
-  const goals = g.goals.filter(goal => goal.cards.some(c => c.num === n && finishFits(b.finish, c.finish))).map(goal => goal.id);
-  rec.auto.push({ id, date, num: n, finish: b.finish, sol, usd, tx, goals });
+  const page = ((await env.PHYS.get("owner:ledger:page", "json")) || { auto: [] }).auto, mine = page.find(e => e.id === id);
+  const base = mine ? !!mine.base : filledBase(g, mergeBuys(rec.auto, page), c.n, c.finish, date);
+  rec.auto.push({ id, date, num: c.n, finish: c.finish, sol: c.sol, usd: c.usd, tx: c.tx, goals: wantedBy(g, c.n, c.finish), base });
   if (rec.auto.length > MAX_AUTO) rec.auto = rec.auto.slice(-MAX_AUTO);
   await env.PHYS.put("owner:ledger:auto", JSON.stringify(rec));
-  return true;
+  return { added: true, base };
 }
 
 export async function handleLedger(req, env, json, readBody) {
   if (!(await signedIn(env, req))) return json({ error: "sign in" }, 401);
+  if (new URL(req.url).pathname === "/ledger/buys") {
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    const b = await readBody(req, 65536), auto = b && await logPageBuys(env, b.buys);
+    return auto ? json({ auto }) : json({ error: "bad buys" }, 400);
+  }
   if (req.method === "GET") {
     const a = (await env.PHYS.get("owner:ledger:auto", "json")) || { auto: [] };
     const m = (await env.PHYS.get("owner:ledger", "json")) || { manual: [], assign: {}, updated: null };
-    return json({ auto: a.auto, manual: m.manual, assign: m.assign, rates: m.rates || {}, updated: m.updated }, 200, { "Cache-Control": "no-store" });
+    const p = (await env.PHYS.get("owner:ledger:page", "json")) || { auto: [] };
+    return json({ auto: mergeBuys(a.auto, p.auto), manual: m.manual, assign: m.assign, rates: m.rates || {}, updated: m.updated }, 200, { "Cache-Control": "no-store" });
   }
   if (req.method === "PUT") {
     const b = await readBody(req, MAX_LEDGER_BODY); if (!b) return json({ error: "bad body" }, 400);

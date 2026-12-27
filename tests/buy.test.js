@@ -59,10 +59,11 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
   const [a, b, c, d2, e2] = ev(`DATA.cards.map(c => c.number).filter(n => gOwned({ num: n, finish: "any" }) === 0)`);
   p.w.eval(`{ const g = { id: gNewId(), alerts: false, name: "Skulls", cards: ${JSON.stringify([a, b, c, d2, e2])}.map(num => ({ num, finish: "any", target: null })) }; gCopiesOf(g); state.g.list.push(g); state.g.open = g.id; renderGoals(); }`); await sleep(100);
   const tick = (...n) => n.forEach(x => { const el = $(`[data-gpick="${x}"]`); if (!el.checked) el.click(); }), box = () => $("#buyBox"), row = n => [...p.d.querySelectorAll(".buyrow")].find(r => txt(r).includes(`#${n} `));
-  const openBuy = async () => { click("#gBuy"); await sleep(250); }, until = async f => { for (let i = 0; i < 60 && !f(); i++) await sleep(50); }, settled = () => until(() => !ev("state.buy && state.buy.busy"));
+  const openBuy = async () => { click("#gBuy"); await sleep(250); }, until = async f => { for (let i = 0; i < 60 && !f(); i++) await sleep(50); }, settled = () => until(() => !ev("!!(state.buy && state.buy.busy)"));
 
   console.log("review with live prices");
   list(a, "Foil", { price: 0.39, maker: ME }, { price: 0.4 }); list(b, "Foil", { price: 0.5 }); list(c, "Foil"); list(d2, "Foil", { price: 0.3 }); list(e2, "Foil", { price: 0.4 });
+  p.w.eval(`[${[a, b, c, d2, e2]}].forEach(n => { if (buyGap(n, "Foil")) state.C.cards.get(n) ? state.C.cards.get(n).Foil = 1 : state.C.cards.set(n, { Foil: 1 }); })`);   // base set covered for these; the gap case has its own part below
   tick(a, b, c, d2);
   check(txt($("#gBuy")) === "Buy 4 on OpenSea", "selected 4 cards: Buy 4 on OpenSea", txt($("#gPickBar")));
   await openBuy();
@@ -73,6 +74,9 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
   check(/0\.7000 SOL ≈ \$35/.test(txt($(".buytot"))), "total 0.70 SOL ≈ $35 for the two ticked", txt($(".buytot")));
   check($("#buyGo").disabled && /Phantom isn't in this browser/.test(txt($("#buyWhy"))), "no Phantom here: says so, button off");
   p.w.phantom = { solana: ph };
+
+  check(/Your wallet: 5\.00 SOL ≈ \$250/.test(txt($("#gPickBar"))), "total bar shows his SOL balance", txt($("#gPickBar")));
+  check(/In your wallet5\.00 SOL ≈ \$250/.test(txt($(".buybal"))), "so does the review", txt($(".buybal")));
 
   console.log("limits");
   const max = v => { $("#buyMax").value = v; $("#buyMax").dispatchEvent(new p.w.Event("input", { bubbles: true })); };
@@ -95,6 +99,25 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
   check(/Bought 1 card/.test(txt($("#buyTitle"))) && /✓ Bought/.test(txt(row(d2))) && /No longer for sale/.test(txt(row(a))) && /0\.3000 SOL/.test(txt($(".buytot"))), "result: 1 bought, 1 not, spent 0.30 SOL", txt(box()));
   const left = ev("[...state.g.picks]").map(k => +k.split("|")[1]); check(!left.includes(d2) && left.includes(a), "bought card unticked in the custom set; the missed one stays ticked");
   click("#buyClose"); await sleep(400); check(!box() && !p.d.body.classList.contains("buying"), "Done closes it");
+
+  const led = () => st.kv.get("owner:ledger:page") ? JSON.parse(st.kv.get("owner:ledger:page")).auto : [];
+  check(led().length === 1 && led()[0].num === d2 && led()[0].sol === 0.3 && led()[0].usd === 15 && led()[0].base === false && led()[0].goals.length === 1, "in P/L at once: right card, 0.30 SOL, $15, for the custom set", led());
+
+  console.log("base set gap");
+  p.w.eval(`state.g.picks.clear(); state.C.cards.get(${e2}).Foil = 0; renderGoals()`); list(e2, "Foil", { price: 0.4 }, { price: 0.45 }, { price: 0.5 }); await sleep(100); tick(e2); await openBuy();
+  check(/Fills your base set first\. Skulls will still need 1 more\./.test(txt(row(e2))) && /\+ Add another copy \(0\.4500 SOL\)/.test(txt(row(e2))), "his first Foil: says it fills the base set and Skulls still needs 1; offers another", txt(row(e2)));
+  click("[data-buymore]"); let two = [...p.d.querySelectorAll(".buyrow")];
+  check(two.length === 2 && /Fills a gap in your base set/.test(txt(two[0])) && /For Skulls/.test(txt(two[1])) && /0\.8500 SOL/.test(txt($(".buytot"))) && !$("[data-buymore]"), "second copy added at the next price: one for each, total 0.85", two.map(txt));
+  two[0].querySelector("input").click(); two = [...p.d.querySelectorAll(".buyrow")];
+  check(/Fills your base set first/.test(txt(two[1])) && !/base set/.test(txt(two[0])), "untick the first: the other one becomes the base set copy", two.map(txt)); two[0].querySelector("input").click();
+  check($("#buyGo").disabled && /over your \$40\.00 maximum/.test(txt($("#buyWhy"))), "adding a copy still respects his maximum ($42.50 > $40)"); max("");
+  world.gone.add(world.listings[e2 + "|Foil"][0].asset); click("#buyGo"); await settled();
+  check(led().length === 2 && led()[1].num === e2 && led()[1].base === true && led()[1].sol === 0.45, "first one sold meanwhile: the copy he got is logged as base set", led()[1]);
+  check(/Filled your base set first\. Skulls still needs 1 more/.test(txt(box())) && /Already in your P\/L/.test(txt(box())) && /Left in your wallet/.test(txt(box())), "result says so, and that P/L has it", txt(box()));
+  p.w.eval(`state.g.ledger = null; state.buy = null; renderBuy(); state.g.open = null; state.g.view = "pl"; renderGoals()`); await p.w.eval("plLoad()"); await sleep(150);
+  const plr = [...p.d.querySelectorAll(".plrow")].find(r => txt(r).includes(`#${e2} `)), sum = [...p.d.querySelectorAll(".pltable tr")].map(txt);
+  check(plr && plr.querySelector("[data-plgoal]").selectedOptions[0].textContent === "Base set" && sum.some(x => /^Base set1 bought.*\$22\.50/.test(x)) && sum.some(x => /^Skulls1 bought.*\$15\.00/.test(x)), "P/L: its own Base set line ($22.50); Skulls keeps only its $15.00", sum);
+  world.gone.clear(); p.w.eval(`state.C.cards.get(${e2}).Foil = 1; state.g.view = "goals"; state.g.open = state.g.list[0].id; renderGoals()`); await sleep(100);
 
   console.log("missed and unsure");
   p.w.eval("state.g.picks.clear(); renderGoals()"); list(a, "Foil", { price: 0.4 }); list(e2, "Foil", { price: 0.4 }); world.gone.clear(); await sleep(100); tick(a, e2); await openBuy();

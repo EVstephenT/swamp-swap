@@ -61,6 +61,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.route("https://store.test/**", r => { const req = r.request(), h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
       if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
       if (/\/ledger$/.test(req.url())) return r.fulfill({ headers: h, json: LEDGER });   // P/L, signed in
+      if (/\/ledger\/buys$/.test(req.url())) return r.fulfill({ headers: h, json: { auto: [] } });
       if (/\/report$/.test(req.url())) return r.fulfill({ headers: h, json: REPORT });
       if (/\/moves$/.test(req.url())) return r.fulfill({ headers: h, json: { list: MOVES } });   // redemptions, signed in
       if (/\/goals$/.test(req.url())) { if (req.method() === "PUT") goals = JSON.parse(req.postData()).goals; return r.fulfill({ headers: h, json: { goals, updated: new Date().toISOString() } }); }   // Goals, signed in
@@ -201,13 +202,12 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     const AS = ["9mzbHNSoQ5ESwP4pfqeynxjf1psix3PKbsVx2MtDZfhu", "7YLSSNsFG4J3QDTPUJNYo7WCjhReqDN1qrstmPrgie28", "7DD1cddnUv9ywTdc7AWAdzhgUHgPMwGdm6HWXhPwiY5x"], MK = "7Aru291A64wrTkUDaRv6HqxVBre6ivXWL94cUoCtQF9V", CBP = "ComputeBudget111111111111111111111111111111";
     await pg.click('[data-gview="goals"]'); if (await pg.$("#gBack")) await pg.click("#gBack"); await pg.click('[data-gopen="prest"]'); await pg.waitForTimeout(300);
     const picks = await pg.$$("[data-gpick]"); for (const b of picks.slice(0, 5)) await b.evaluate(e => { e.scrollIntoView({ block: "center" }); if (!e.checked) e.click(); });
-    await pg.screenshot({ path: `${OUT}/${name}-13a-buy-bar.png` });
     const sel = await pg.evaluate(() => buyFromSet().map(i => [i.key, i.x.v])), live = {}; sel.forEach(([k, v], i) => { live[k] = i === 1 ? v * 1.2 : i === 3 ? null : v; });
     const le = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b.toString("hex"); }, assetOf = i => AS[[0, 1, 2, 0, 2][i]], lam = {}; let bought = false;
     const A58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz", PublicKey = t => { let n = 0n; for (const c of t) n = n * 58n + BigInt(A58.indexOf(c)); return Buffer.from(n.toString(16).padStart(64, "0"), "hex"); };
     await pg.route("https://api.opensea.io/api/v2/listings/**", rt => { const u = new URL(rt.request().url());
       if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")), k = t[0].value + "|" + t[1].value, i = sel.findIndex(x => x[0] === k); if (live[k] == null) return rt.fulfill({ json: { listings: [] } }); const value = String(Math.round(live[k] * 1e9)); lam["o" + i] = value;
-        return rt.fulfill({ json: { listings: [{ protocol_address: MK, status: "ACTIVE", asset: { identifier: assetOf(i) }, svm_order: { id: "o" + i, maker: AS[0] }, price: { current: { currency: "SOL", decimals: 9, value } } }] } }); }
+        return rt.fulfill({ json: { listings: [{ protocol_address: MK, status: "ACTIVE", asset: { identifier: assetOf(i) }, svm_order: { id: "o" + i, maker: AS[0] }, price: { current: { currency: "SOL", decimals: 9, value } } }].concat(i === 0 ? [{ protocol_address: MK, status: "ACTIVE", asset: { identifier: AS[1] }, svm_order: { id: "o9", maker: AS[0] }, price: { current: { currency: "SOL", decimals: 9, value: String(Math.round(+value * 1.1)) } } }] : []) } }); }
       const o = JSON.parse(rt.request().postData()).listing.hash, i = +o.slice(1), key = (pubkey, S, W) => ({ pubkey, isSigner: !!S, isWritable: !!W });
       rt.fulfill({ json: { steps: [{ svmBuyItemsAction: { transaction: { from: { value: ME }, instructions: [{ programId: CBP, data: "0350c3000000000000" }, { programId: MK, data: "a9e357ff4c56ff19" + le(lam[o]), keys: [key(CBP), key(CBP), key(CBP), key(assetOf(i), 0, 1), key(ME, 1, 1)] }] } } }] } }); });
     const own = w => ({ lamports: 1, data: [Buffer.concat([Buffer.from([1]), Buffer.from(PublicKey(w)), Buffer.alloc(9)]).toString("base64"), "base64"] });
@@ -215,6 +215,8 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
       if (method === "getBalance") return R(4e9); if (method === "getLatestBlockhash") return R({ blockhash: AS[1] }); if (method === "getSignatureStatuses") return R(params[0].map(() => null));
       if (method === "simulateTransaction") return R({ err: null, accounts: [{ lamports: 4e9 }, own(ME)] }); return R(params[0].map(() => own(bought ? ME : AS[0]))); });
     await pg.evaluate(me => { window.phantom = { solana: { isPhantom: true, connect: async () => ({ publicKey: me }), signAndSendAllTransactions: async t => { window.__txs = t.map(x => x.serialize({ requireAllSignatures: false, verifySignatures: false }).length); await new Promise(r => { window.__approve = r; }); return { signatures: t.map(() => "s") }; } } }; }, ME);
+    await pg.evaluate(k => { const [n, f] = k.split("|"), c = state.C.cards.get(+n); if (c) delete c[f]; }, sel[0][0]);
+    await pg.evaluate(() => { solBal.at = 0; solBal.busy = false; renderGoalPick(); }); await pg.waitForSelector(".cpbal"); await pg.screenshot({ path: `${OUT}/${name}-13a-buy-bar.png` });
     await pg.click("#gBuy"); await pg.waitForSelector("#buyGo"); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/${name}-13b-buy-review.png` });
     r.noSidewaysBuy = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width && document.querySelector(".buycard").scrollWidth <= document.querySelector(".buycard").clientWidth);
     r.buyWhy = await pg.evaluate(() => document.querySelector("#buyWhy").textContent);

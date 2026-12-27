@@ -319,19 +319,22 @@ body:not(.mode-c) #collection { display: none !important; }
 .cpickbar .cpact { display: flex; align-items: center; gap: 14px; }
 #buyBox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
 body.buying { overflow: hidden; }
+.cpickbar .cpbal { font-size: 13px; color: var(--muted); } .cpickbar .cpbal b { font-family: var(--mono); color: var(--fg); } .cpickbar .cpbal.short, .cpickbar .cpbal.short b, .buybal.short { color: var(--warn); }
+.buybal { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
+.buyrow .linkish { padding: 2px 0; text-align: left; }
 .buyback { position: absolute; inset: 0; background: rgba(4, 8, 7, .78); }
 .buycard { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
 .buycard h3 { margin: 0 0 8px; outline: none; }
 .buycard ul { list-style: none; margin: 0; padding: 0; }
-.buyrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.buyrow label { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.buyrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.buyrow label { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; } .buynote { order: 3; flex-basis: 100%; padding-left: 76px; margin-top: -6px; } .nobox .buynote { padding-left: 48px; }
 .buyrow .cpick { flex: none; } .buyrow .thumb { width: 38px; flex: none; border-radius: 4px; }
 .buyrow small { display: block; color: var(--muted); font-size: 13px; } .buyrow small.up { color: var(--warn); }
 .buyrow .bp { text-align: right; white-space: nowrap; } .buyrow .bp b { font-family: var(--mono); } .buyrow em { display: block; font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
 .buyrow.off .bp, .buyrow.cant .bp b, .buyrow.missed .bp b { opacity: .55; } .buyrow.bought em { color: var(--good); } .buyrow.cant em, .buyrow.missed em { color: var(--bad); } .buyrow.unsure em { color: var(--warn); }
 .buytot { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; font-size: 16px; } .buytot b { font-family: var(--mono); }
 .buymax { display: block; margin: 10px 0; } .buymax input { width: 92px; background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 16px; }
-.buyline { font-weight: 600; } .buyact { position: sticky; bottom: -18px; display: flex; justify-content: flex-end; gap: 10px; margin: 6px -18px -18px; padding: 10px 18px 18px; background: var(--panel); } .buyact .btn[disabled] { cursor: default; }
+.buyline { font-weight: 600; } .buyfoot { position: sticky; bottom: -18px; margin: 8px -18px -18px; padding: 0 18px 18px; background: var(--panel); border-top: 1px solid var(--line); } .buyact { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; } .buyact .btn[disabled] { cursor: default; } @media (max-width: 360px) { .buyact .btn { padding: 10px 9px; font-size: 14px; } }
 .cpickbar .cpsum b { font-family: var(--mono); font-size: 16px; }
 .cpickbar .usd { color: var(--muted); font-family: var(--mono); font-size: 13px; }
 .cdone { margin: 0; padding: 14px; text-align: center; color: var(--good); font-weight: 600; }
@@ -2140,7 +2143,7 @@ const GOALS_WALLET = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
 const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1" };
 const PFIN = { Base: "Base", Foil: "Foil" };   // promo cards in custom sets
 const finLabel = f => GFIN[f] || PFIN[f] || f;
-Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, setup: false, backup: false, newKey: "" } });
+Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, justBought: [], justLogged: [], setup: false, backup: false, newKey: "" } });
 const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
 
 // base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
@@ -2162,7 +2165,7 @@ async function gApi(path, method = "GET", body) {
   if (r.status === 401) { gSignedOut(); }
   return { ok: r.ok, status: r.status, j };
 }
-function gSignedOut(msg = "") { state.g.moves = null; state.g.ledger = null; state.g.plForm = null; state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
+function gSignedOut(msg = "") { state.g.moves = null; state.g.justBought = []; state.g.justLogged = []; state.g.ledger = null; state.g.plForm = null; state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
 function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
 const passkeysOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
 const gErr = e => e && e.name === "NotAllowedError" ? "Cancelled, or that passkey isn't saved on this device." : "Something went wrong. Try again.";
@@ -2612,7 +2615,7 @@ function repItems() {   // the opportunity rows that are cards, each card once
 function repPickBar() {
   const pk = repItems().filter(i => i.on); if (!pk.length) return "";
   const sets = [...new Set(pk.flatMap(i => i.links.map(l => l.g.name)))];
-  return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span><span class="cpact"><button type="button" class="linkish" id="repPickClear">Clear</button>${buyBtn(buyFromReport(), "repBuy")}</span>`;
+  return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span>${buyBal(buyFromReport())}<span class="cpact"><button type="button" class="linkish" id="repPickClear">Clear</button>${buyBtn(buyFromReport(), "repBuy")}</span>`;
 }
 function renderRepPick() {
   const its = repItems(), can = its.filter(i => i.can), bar = $("#repPickBar"), all = $("#repPickAll");
@@ -2978,7 +2981,7 @@ function renderGoalPick() {
   const st = gStats(g), can = st.rows.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
   const all = $("#gPickAll"); if (all) { all.textContent = can.length && pk.length === can.length ? "Select none" : "Select all"; all.hidden = !can.length; }
   bar.hidden = !pk.length;
-  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span><span class="cpact"><button type="button" class="linkish" id="gPickClear">Clear</button>${buyBtn(buyFromSet(), "gBuy")}</span>` : "";
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span>${buyBal(buyFromSet())}<span class="cpact"><button type="button" class="linkish" id="gPickClear">Clear</button>${buyBtn(buyFromSet(), "gBuy")}</span>` : "";
 }
 // ---------- Buy on OpenSea (Stephen, Dec 27, 2026) ----------
 // "when I select cards in a custom set I'd like to be able to click buy and our agent goes and buys them." Signed-in private
@@ -3001,9 +3004,28 @@ function buySplit(list) {   // list: [{ x, key, picks }]
 }
 function buyFromSet() {
   const g = state.g.list.find(x => x.id === state.g.open); if (!g) return [];
-  return gStats(g).rows.filter(x => gPickable(x) && state.g.picks.has(pickKey(g, x.num))).map(x => ({ x, key: x.key, picks: [pickKey(g, x.num)] }));
+  return gStats(g).rows.filter(x => gPickable(x) && state.g.picks.has(pickKey(g, x.num))).map(x => ({ x, key: x.key, picks: [pickKey(g, x.num)], sets: [{ name: g.name, left: x.left }] }));
 }
-const buyFromReport = () => repItems().filter(i => i.on).map(i => ({ x: i.x, key: i.x.key || repKey(i.ref), picks: i.links.map(l => pickKey(l.g, i.ref.num)), rep: i.links.length ? null : repKey(i.ref) }));
+const buyFromReport = () => repItems().filter(i => i.on).map(i => ({ x: i.x, key: i.x.key || repKey(i.ref), picks: i.links.map(l => pickKey(l.g, i.ref.num)), sets: i.links.map(l => ({ name: l.g.name, left: l.x.left })), rep: i.links.length ? null : repKey(i.ref) }));
+// His SOL balance, shown next to the total wherever he can buy (Stephen, Dec 27). Read at most once a minute, and again
+// after a purchase or ↻ Refresh.
+const solBal = { addr: "", lam: null, at: 0, busy: false };
+function balNow() {
+  const a = state.C && state.C.addr; if (!a) return null;
+  if (solBal.addr !== a) Object.assign(solBal, { addr: a, lam: null, at: 0 });
+  if (!solBal.busy && Date.now() - solBal.at > 60000) {
+    solBal.busy = true;
+    buyRpc("getBalance", [a, { commitment: "confirmed" }]).then(r => { if (solBal.addr === a) solBal.lam = r.value; }, () => {}).then(() => { solBal.busy = false; solBal.at = Date.now(); if (state.g.status === "in") { renderGoalPick(); renderRepPick(); } });
+  }
+  return solBal.lam;
+}
+const balText = lam => `${sol(buySol(lam))}${state.usd ? ` ≈ ${usd(buySol(lam))}` : ""}`;
+function buyBal(list) {   // for the total bars: "Wallet 3.44 SOL ≈ $208", amber when the digital cards cost more than that
+  const { can } = buySplit(list); if (!can.length) return "";
+  const lam = balNow(); if (lam == null) return "";
+  const short = can.reduce((t, i) => t + i.x.v, 0) > buySol(lam);
+  return `<span class="cpbal${short ? " short" : ""}">Your wallet: <b>${sol(buySol(lam))}</b>${state.usd ? ` <span class="usd">≈ ${usd(buySol(lam))}</span>` : ""}${short ? " · not enough for these" : ""}</span>`;
+}
 const buyBtn = (list, id) => { const n = buySplit(list).can.length; return n && state.C ? `<button type="button" class="btn small primary" id="${id}">Buy ${n} on OpenSea</button>` : ""; };
 
 async function buyRpc(method, params) {
@@ -3026,15 +3048,49 @@ function buyLib() {
 function buyOpen(list) {
   if (state.buy && state.buy.busy) return;
   const { can, not } = buySplit(list); if (!can.length || !state.C) return;
-  state.buy = { addr: state.C.addr, phase: "loading", not, back: document.activeElement && document.activeElement.id, max: store.get("buymax", ""), balance: null, msg: "",
-    items: can.map(i => { const [num, fin] = i.key.split("|"); return { num: +num, fin, was: Math.round(i.x.v * 1e9), picks: i.picks, rep: i.rep, on: false, st: "", note: "" }; }) };
+  state.buy = { addr: state.C.addr, phase: "loading", not, back: document.activeElement && document.activeElement.id, max: store.get("buymax", ""), balance: null, msg: "", gaps: new Set(), more: new Map(),
+    items: can.map(i => { const [num, fin] = i.key.split("|"); return { num: +num, fin, key: i.key, sets: i.sets || [], was: Math.round(i.x.v * 1e9), picks: i.picks, rep: i.rep, on: false, st: "", note: "" }; }) };
+  for (const i of state.buy.items) if (buyGap(i.num, i.fin)) state.buy.gaps.add(i.key);
   renderBuy(); buyLook();
 }
+// Base set first (Dec 27): his first copy of a card in a finish, digital or physical, is kept for the base set. Buying it
+// doesn't bring a custom set closer, so the review says so and offers a second copy (his #116 for All Skulls was that case).
+function buyGap(num, fin) { const p = physOf(num); return !(digCount(num, fin) + (fin === "Base" ? p.b : fin === "Foil" ? p.f : 0)); }
+// Of the copies of one card being bought, the first fills the gap; the rest go to the custom set
+const buyLive = (B, key) => B.items.filter(x => x.key === key && (B.phase === "done" ? x.st === "bought" : x.on && x.st !== "cant" && x.st !== "missed"));
+const buyIsBase = (B, i) => B.gaps.has(i.key) && buyLive(B, i.key)[0] === i;
+function buyNote(B, i) {
+  if (!B.gaps.has(i.key) || !buyLive(B, i.key).includes(i)) return "";
+  const names = i.sets.map(s => esc(s.name)), done = B.phase === "done";
+  if (!buyIsBase(B, i)) return `<small>${done ? "Went to" : "For"} ${names[0] || "your spares"}</small>`;
+  const extra = buyLive(B, i.key).length - 1, left = i.sets.length ? Math.max(...i.sets.map(s => s.left)) - extra : 0;
+  if (!names.length || left <= 0) return `<small>${done ? "Filled" : "Fills"} a gap in your base set</small>`;
+  const need = names.length === 1 ? `${names[0]} ${done ? "still needs" : "will still need"} ${left} more` : `${names.join(" and ")} ${done ? "still need" : "will still need"} this card`;
+  const next = B.phase === "review" && (B.more.get(i.key) || [])[0];
+  return `<small class="up">${done ? "Filled your base set first" : "Fills your base set first"}. ${need}.</small>${next ? `<button type="button" class="linkish" data-buymore="${esc(i.key)}">+ Add another copy (${sol(buySol(Number(next.price.current.value)))})</button>` : ""}`;
+}
+function buyMore(key) {   // one more copy of a card, at its next cheapest listing
+  const B = state.buy, list = B && B.more.get(key); if (!B || B.phase !== "review" || !list || !list.length) return;
+  const l = list.shift(), at = B.items.map(i => i.key).lastIndexOf(key), i = B.items[at], price = Number(l.price.current.value);
+  B.items.splice(at + 1, 0, { num: i.num, fin: i.fin, key, sets: i.sets, picks: i.picks, rep: i.rep, was: price, price, asset: l.asset.identifier, order: l.svm_order.id, on: true, st: "", note: "" });
+  B.msg = ""; renderBuy(); const b = $(`[data-buymore="${CSS.escape(key)}"]`) || $(`[data-buy="${at + 1}"]`); if (b) b.focus();
+}
+// P/L right away (Dec 27): the page logs its own confirmed buys instead of waiting for Swamp Watch, which stays the backup
+// (same id, so nothing is counted twice). All of this visit's buys are sent each time, and kept here too: the store's
+// storage can answer with a copy up to a minute old.
+async function buyLog(B, list, sigs) {
+  list.forEach((i, n) => { if (i.st === "bought" && typeof sigs[n] === "string") state.g.justBought.push({ tx: sigs[n], num: i.num, finish: i.fin, sol: buySol(i.price), usd: state.usd ? Math.round(buySol(i.price) * state.usd.rate * 100) / 100 : null, base: i.base }); });
+  if (!state.g.justBought.length) return;
+  const r = await gApi("/ledger/buys", "POST", { buys: state.g.justBought.slice(-200) }).catch(() => ({}));
+  B.logged = !!(r.ok && r.j && Array.isArray(r.j.auto)); if (!B.logged) return;
+  state.g.justLogged = r.j.auto; plJust(state.g.ledger);
+}
+function plJust(L) { if (L) { const have = new Set(L.auto.map(e => e.id)); L.auto.push(...state.g.justLogged.filter(e => !have.has(e.id))); } }
 // The live listing for each card: cheapest one that isn't his own, each listing used once
 async function buyLook() {
   const B = state.buy, found = new Map();
   await Promise.all([
-    buyRpc("getBalance", [B.addr]).then(r => { B.balance = r.value; }).catch(() => {}),
+    buyRpc("getBalance", [B.addr, { commitment: "confirmed" }]).then(r => { B.balance = r.value; Object.assign(solBal, { addr: B.addr, lam: r.value, at: Date.now() }); }).catch(() => {}),
     buyEach([...new Set(B.items.map(i => i.num + "|" + i.fin))], async k => {
       const [num, fin] = k.split("|");
       const tr = [{ traitType: "Card Number", value: num }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }]);
@@ -3052,7 +3108,7 @@ async function buyLook() {
     Object.assign(i, { asset: x.asset.identifier, order: x.svm_order.id, price: Number(x.price.current.value) });
     if (i.price > i.was) { i.note = `Went up from ${sol(buySol(i.was))}`; i.up = true; } else { i.on = true; if (i.price < i.was) i.note = `Down from ${sol(buySol(i.was))}`; }
   }
-  B.phase = "review"; renderBuy();
+  B.more = found; B.phase = "review"; renderBuy();
 }
 const buyOn = B => B.items.filter(i => i.on && !i.st);
 function buyBlock(B) {   // why the Approve button is off, or ""
@@ -3123,15 +3179,18 @@ async function buyGo() {
       let sigs = [], sent = true;
       try { ready.forEach(i => { i.st = "sent"; i.note = ""; }); const out = await wal.signAndSendAllTransactions(txs); sigs = (out && out.signatures) || []; }
       catch (e) { if (e && e.code === 4001) { sent = false; ready.forEach(i => { i.st = ""; }); B.msg = "You cancelled in Phantom. Nothing was bought" + (at ? " in this group." : "."); } stopped = true; }
-      if (sent) { step("working", `Waiting for Solana to confirm${part}…`); await buyConfirm(W3, B, ready, sigs); }
+      if (sent) { step("working", `Waiting for Solana to confirm${part}…`); await buyConfirm(W3, B, ready, sigs); buyFixBase(B, ready); await buyLog(B, ready, sigs); }
     }
     B.phase = B.items.some(i => i.st === "bought" || i.st === "unsure") || !buyOn(B).length ? "done" : "review";
   } catch (e) {
     B.msg = e && e.code === 4001 ? "You cancelled in Phantom. Nothing was bought." : (e && e.message) || "Something went wrong before anything was sent.";
     B.phase = B.items.some(i => i.st === "bought" || i.st === "unsure") ? "done" : "review";
   }
+  if (B.items.some(i => i.st === "bought")) { solBal.at = 0; try { B.balance = solBal.lam = (await buyRpc("getBalance", [B.addr, { commitment: "confirmed" }])).value; solBal.at = Date.now(); } catch (e) { B.balance = null; } }
   B.busy = false; renderBuy();
 }
+// The first copy actually bought fills the base set gap (if the first was missed, the next one does)
+function buyFixBase(B, list) { for (const key of B.gaps) { const got = B.items.filter(i => i.key === key && i.st === "bought"); got.forEach((i, n) => { if (list.includes(i)) i.base = n === 0; }); } }
 // Bought = the card's owner on Solana is his wallet (not just "Phantom said so"). Anything not seen in time is reported as
 // unsure, never as failed, so nothing gets bought twice by trying again too soon.
 async function buyConfirm(W3, B, list, sigs) {
@@ -3162,25 +3221,26 @@ function renderBuy() {
   const first = !el; if (first) { el = document.createElement("div"); el.id = "buyBox"; document.body.appendChild(el); document.body.classList.add("buying"); }
   const on = B.phase === "done" ? B.items.filter(i => i.st === "bought") : buyOn(B).concat(B.items.filter(i => i.st === "sent" || i.st === "bought")), lam = on.reduce((t, i) => t + i.price, 0), why = B.phase === "review" ? buyBlock(B) : "";
   const tag = { cant: "Can't buy", missed: "Missed", bought: "✓ Bought", unsure: "Not confirmed", sent: "Sent…" };
-  const row = (i, n) => { const c = CARD[i.num], art = cardArt(i.num, i.fin, 256);
-    return `<li class="buyrow ${i.st || (i.on ? "on" : "off")}"><label>${B.phase === "review" ? `<input type="checkbox" class="cpick" data-buy="${n}"${i.st ? " disabled" : i.on ? " checked" : ""} aria-label="Buy ${cardNo(i.num)} ${esc(c.name)}">` : ""}${art ? `<img class="thumb" src="${esc(art)}" alt="">` : ""}<span class="bn">${cardNo(i.num)} ${esc(c.name)} ${finishChip(i.fin)}${i.note ? `<small${i.up ? ' class="up"' : ""}>${esc(i.note)}</small>` : ""}</span></label>
+  const row = (i, n) => { const c = CARD[i.num], art = cardArt(i.num, i.fin, 256), nt = buyNote(B, i), note = nt ? `<div class="buynote">${nt}</div>` : "";
+    return `<li class="buyrow ${i.st || (i.on ? "on" : "off")}"><label>${B.phase === "review" ? `<input type="checkbox" class="cpick" data-buy="${n}"${i.st ? " disabled" : i.on ? " checked" : ""} aria-label="Buy ${cardNo(i.num)} ${esc(c.name)}">` : ""}${art ? `<img class="thumb" src="${esc(art)}" alt="">` : ""}<span class="bn">${cardNo(i.num)} ${esc(c.name)} ${finishChip(i.fin)}${i.note ? `<small${i.up ? ' class="up"' : ""}>${esc(i.note)}</small>` : ""}</span></label>${note}
       <span class="bp">${i.price ? `<b>${sol(buySol(i.price))}</b>${state.usd ? `<small>≈ ${usd(buySol(i.price))}</small>` : ""}` : ""}${tag[i.st] || B.phase === "done" ? `<em>${tag[i.st] || "Skipped"}</em>` : ""}</span></li>`; };
   const title = B.phase === "done" ? (on.length ? `Bought ${on.length} card${on.length === 1 ? "" : "s"}` : "Nothing bought") : "Buy on OpenSea";
   el.innerHTML = `<div class="buyback"></div><section class="buycard" role="dialog" aria-modal="true" aria-labelledby="buyTitle"><h3 id="buyTitle" tabindex="-1">${title}</h3>
-    ${B.phase === "loading" ? `<p class="pnote" role="status">Checking today's listings…</p>` : `<ul>${B.items.map(row).join("")}</ul>`}
+    ${B.phase === "loading" ? `<p class="pnote" role="status">Checking today's listings…</p>` : `<ul${B.phase === "review" ? "" : ' class="nobox"'}>${B.items.map(row).join("")}</ul>`}
     ${B.not ? `<p class="pnote">${B.not} selected card${B.not === 1 ? " isn't" : "s aren't"} included: priced as physical, or not listed on OpenSea.</p>` : ""}
-    ${B.phase === "loading" ? "" : `<div class="buytot"><span>${B.phase === "done" ? "Spent" : "Total"}</span><span><b>${sol(buySol(lam))}</b>${state.usd ? ` ≈ ${usd(buySol(lam))}` : ""}</span></div><p class="pnote">Creator and OpenSea fees are already in the price. Solana's network fee is extra, usually under a cent.</p>`}
+    ${B.phase === "loading" ? "" : `<p class="pnote">Creator and OpenSea fees are already in the price. Solana's network fee is extra, usually under a cent.</p>`}
     ${B.phase === "review" ? `<label class="buymax">Never spend more than $ <input id="buyMax" inputmode="decimal" value="${esc(B.max)}" placeholder="no limit"> in one go</label>` : ""}
     ${B.phase === "working" ? `<p class="buyline" role="status">${esc(B.line)}</p>` : ""}
     <p class="psync err" id="buyWhy" role="alert"${B.msg || why ? "" : " hidden"}>${esc(B.msg || why)}</p>
-    ${B.phase === "done" && on.length ? `<p class="pnote">They show up in P/L by themselves within a few minutes.</p>` : ""}
-    <div class="buyact"><button type="button" class="btn" id="buyClose"${B.busy ? " disabled" : ""}>${B.phase === "done" ? "Done" : "Cancel"}</button>${B.phase === "review" ? `<button type="button" class="btn primary" id="buyGo"${why ? " disabled" : ""}>Approve in Phantom</button>` : ""}</div></section>`;
+    ${B.phase === "done" && on.length ? `<p class="pnote">${B.logged ? "Already in your P/L." : "They show up in P/L by themselves within a few minutes."}</p>` : ""}
+    <div class="buyfoot">${B.phase === "loading" ? "" : `<div class="buytot"><span>${B.phase === "done" ? "Spent" : "Total"}</span><span><b>${sol(buySol(lam))}</b>${state.usd ? ` ≈ ${usd(buySol(lam))}` : ""}</span></div>${B.balance != null ? `<div class="buybal${B.phase === "review" && lam > B.balance ? " short" : ""}"><span>${B.phase === "done" ? "Left in your wallet" : "In your wallet"}</span><span>${balText(B.balance)}</span></div>` : ""}`}<div class="buyact"><button type="button" class="btn" id="buyClose"${B.busy ? " disabled" : ""}>${B.phase === "done" ? "Done" : "Cancel"}</button>${B.phase === "review" ? `<button type="button" class="btn primary" id="buyGo"${why ? " disabled" : ""}>Approve in Phantom</button>` : ""}</div></div></section>`;
   if (first) $("#buyTitle").focus();
 }
 document.addEventListener("click", e => {
   const t = e.target; if (!t.closest) return;
   if (t.closest("#gBuy")) return buyOpen(buyFromSet());
   if (t.closest("#repBuy")) return buyOpen(buyFromReport());
+  const bm = t.closest("[data-buymore]"); if (bm) return buyMore(bm.dataset.buymore);
   if (t.closest("#buyClose")) return buyClose();
   if (t.closest("#buyGo")) return buyGo();
 });
@@ -3203,7 +3263,7 @@ async function plLoad() {
   ensureUsd();
   const r = await gApi("/ledger");
   if (!r.ok) { if (state.g.status !== "out") { G.plStatus = "error"; renderGoals(); } return; }
-  G.ledger = { auto: r.j.auto || [], manual: r.j.manual || [], assign: r.j.assign || {}, rates: r.j.rates || {} }; G.plStatus = "in"; renderGoals();
+  G.ledger = { auto: r.j.auto || [], manual: r.j.manual || [], assign: r.j.assign || {}, rates: r.j.rates || {} }; plJust(G.ledger); G.plStatus = "in"; renderGoals();
 }
 let plSaveTimer = null, plSaving = null, plDirty = false;
 function plSave(now) {
@@ -3216,9 +3276,9 @@ async function plFlush() { if (plDirty) { clearTimeout(plSaveTimer); await plSav
 function plEntries() {
   const L = state.g.ledger || { auto: [], manual: [], assign: {} }, rate = state.usd && state.usd.rate;
   const auto = L.auto.map(e => {
-    const a = L.assign[e.id], pick = a && "goal" in a ? a.goal : e.goals.length === 1 ? e.goals[0] : null;
+    const a = L.assign[e.id], pick = a && "goal" in a ? a.goal : e.base ? null : e.goals.length === 1 ? e.goals[0] : null;
     const usdV = e.usd != null ? e.usd : rate ? e.sol * rate : null;
-    return { id: e.id, auto: true, date: e.date.slice(0, 10), time: e.date, type: "buy", kind: "digital", num: e.num, finish: e.finish, qty: 1, sol: e.sol, usd: usdV, est: e.usd == null, fees: 0, goal: pick, sets: 0, market: "OpenSea", note: "", tx: e.tx, choices: e.goals, needsPick: !a && e.goals.length > 1, hidden: !!(a && a.hidden), copy: (a && a.copy) || null };
+    return { id: e.id, auto: true, date: e.date.slice(0, 10), time: e.date, type: "buy", kind: "digital", num: e.num, finish: e.finish, qty: 1, sol: e.sol, usd: usdV, est: e.usd == null, fees: 0, goal: pick, sets: 0, market: "OpenSea", note: "", tx: e.tx, choices: e.goals, needsPick: !a && !e.base && e.goals.length > 1, base: !!e.base && !pick, hidden: !!(a && a.hidden), copy: (a && a.copy) || null };
   });
   const man = L.manual.map(e => Object.assign({}, e, { auto: false, time: e.date, sol: e.cur === "SOL" ? e.price : null, est: false, hidden: false }));
   return auto.concat(man).sort((a, b) => (b.time > a.time ? 1 : b.time < a.time ? -1 : 0));
@@ -3236,13 +3296,14 @@ function plTotals(list) {
   t.profit = t.sold - t.saleFees - t.spent;
   return t;
 }
-const plGoalName = id => { const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted custom set)" : "Not in a custom set"; };
+const PL_BASE = "~base", plKey = e => e.goal || (e.base ? PL_BASE : null);   // buys that filled a base set gap get their own line
+const plGoalName = id => { if (id === PL_BASE) return "Base set"; const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted custom set)" : "Not in a custom set"; };
 function renderPL() {
   const G = state.g;
   if (G.plStatus !== "in") return G.plStatus === "error" ? `<p class="psync err">Couldn't load your P/L. <button type="button" class="linkish" id="plRetry">Try again</button></p>` : `<p class="pnote">Loading your P/L…</p>`;
   const all = plEntries(), shown = all.filter(e => G.plShowHidden || !e.hidden), t = plTotals(all), hiddenN = all.filter(e => e.hidden).length;
-  const goalIds = [...new Set([...G.list.map(g => g.id), ...all.map(e => e.goal)])];
-  const per = goalIds.map(id => ({ id, t: plTotals(all.filter(e => e.goal === id)) })).filter(x => x.t.copies || x.t.sold || x.t.spent || G.list.some(g => g.id === x.id));
+  const goalIds = [...new Set([...G.list.map(g => g.id), ...all.map(plKey)])];
+  const per = goalIds.map(id => ({ id, t: plTotals(all.filter(e => plKey(e) === id)) })).filter(x => x.t.copies || x.t.sold || x.t.spent || G.list.some(g => g.id === x.id));
   const opt = (sel, ids, extra = "") => `<option value=""${!sel ? " selected" : ""}>${extra || "Not in a custom set"}</option>` + ids.map(id => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(plGoalName(id))}</option>`).join("");
   const F = G.plForm;
   const whereOpts = sel => [...WHERES, "Other"].map(w => `<option${sel === w ? " selected" : ""}>${w}</option>`).join("");
@@ -3280,7 +3341,7 @@ function renderPL() {
       <span class="plwhat"><span class="pltag ${e.trade ? "trade" : e.type}">${e.trade ? (e.type === "sell" ? "Trade · gave" : "Trade · got") : e.type === "sell" ? "Sell" : e.type === "cost" ? "Cost" : "Buy"}</span> ${e.num ? `${cardNo(e.num)} ${esc(CARD[e.num].name)}` : e.item ? esc(e.item) : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}${e.copy && e.goal ? (() => { const g = state.g.list.find(x => x.id === e.goal), c = g && gCopiesOf(g).find(x => x.id === e.copy); return c ? " · copy " + copyLabel(g, c) : ""; })() : ""}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
         <small>${e.auto ? "OpenSea (automatic)" : e.type === "cost" ? "Cost" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.trade ? `${e.who ? " · with " + esc(e.who) : ""}${e.val != null ? " · worth " + money(e.val) + " at the time" : ""}` : e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
       <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>fees ${money(e.fees)}</small>` : ""}</span>
-      <span class="plgoal">${e.item && e.type !== "cost" ? "" : `${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []))}</select>`}</span>
+      <span class="plgoal">${e.item && e.type !== "cost" ? "" : `${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []), e.base ? "Base set" : "")}</select>`}</span>
       <span class="plact">${e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
     </div>`).join("");
   return `${tradeFormHtml()}${G.trDone ? `<p class="psync ok" role="status">${esc(G.trDone)}</p>` : ""}${form}
@@ -3315,7 +3376,7 @@ function plCopySel(e) {
 function plCsv() {
   const q = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ["Date", "Type", "Source", "Where", "Kind", "Item", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Custom set", "Sets sold", "Note", "Transaction", "Hidden"];
-  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.type === "cost" ? "" : e.kind, e.item || "", e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(e.goal), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
+  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.type === "cost" ? "" : e.kind, e.item || "", e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(plKey(e)), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
   const blob = new Blob([[head.join(",")].concat(lines).join("\n")], { type: "text/csv" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `swamp-swap-pl-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove();
   return lines.length;
@@ -3671,7 +3732,7 @@ async function refreshCollection() {
     if (!state.C || state.C.addr !== a) return;
     const before = state.C.total;
     state.C = inv;
-    prices.clear(); items.clear(); physP.clear();
+    prices.clear(); items.clear(); physP.clear(); solBal.at = 0;
     await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
     const G = state.g;
     if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.open) await plLoad(); }

@@ -31,11 +31,11 @@ check(finishFits("Foil", "any") && finishFits("Serialized", "any") && finishFits
 check(finishFits("Serialized", "Serialized") && !finishFits("Cracked Ice 1/1", "Serialized") && finishFits("Cracked Ice 1/1", "Ice") && !finishFits("Serialized", "Ice"), "Serialized and Cracked Ice goals");
 
 console.log("auto buys (from Swamp Watch)");
-check(await logBuy(env, { tx: "5xTx1abc", num: 103, finish: "Foil", sol: 0.5, usd: 61.2, time: 1798160000 }) === true, "logs a buy");
-check(await logBuy(env, { tx: "5xTx1abc", num: 103, finish: "Foil", sol: 0.5, usd: 61.2, time: 1798160000 }) === false, "the same transaction twice is logged once");
+check((await logBuy(env, { tx: "5xTx1abc", num: 103, finish: "Foil", sol: 0.5, usd: 61.2, time: 1798160000 })).added === true, "logs a buy");
+check((await logBuy(env, { tx: "5xTx1abc", num: 103, finish: "Foil", sol: 0.5, usd: 61.2, time: 1798160000 })).added === false, "the same transaction twice is logged once");
 await logBuy(env, { tx: "5xTx2def", num: 118, finish: "Serialized", sol: 3, usd: 367.5, time: 1798160100 });
 await logBuy(env, { tx: "5xTx3ghi", num: 50, finish: "Base", sol: 0.02, usd: null, time: 1798160200 });
-check(await logBuy(env, { tx: "bad tx!", num: 5, finish: "Foil", sol: 1 }) === false && await logBuy(env, { tx: "5xTx4", num: 121, finish: "Foil", sol: 1 }) === false && await logBuy(env, { tx: "5xTx5", num: 5, finish: "Gold", sol: 1 }) === false, "bad buys refused (transaction, card, finish)");
+check(!(await logBuy(env, { tx: "bad tx!", num: 5, finish: "Foil", sol: 1 })).added && !(await logBuy(env, { tx: "5xTx4", num: 121, finish: "Foil", sol: 1 })).added && !(await logBuy(env, { tx: "5xTx5", num: 5, finish: "Gold", sol: 1 })).added, "bad buys refused (transaction, card, finish)");
 const auto = JSON.parse(env.PHYS.m.get("owner:ledger:auto")).auto;
 check(auto.length === 3 && auto[0].id === "os-5xTx1abc" && auto[0].date === new Date(1798160000 * 1000).toISOString() && auto[0].sol === 0.5 && auto[0].usd === 61.2, "auto entry: id from the transaction, date, SOL and USD", auto[0]);
 check(JSON.stringify(auto[0].goals) === JSON.stringify(["tarot", "arcana"]) && JSON.stringify(auto[1].goals) === JSON.stringify(["arcana"]) && !auto[2].goals.length, "goals that wanted the card/finish are noted (#103 foil: both; #118 Serialized: Arcana; #50 Base: none)");
@@ -82,6 +82,34 @@ check((await call("PUT", "/ledger", { manual: [sale], assign: {}, rates: { Whatn
 check(cleanManual([{ ...sale, copy: "c2" }])[0].copy === "c2" && cleanManual([sale])[0].copy === null && cleanManual([{ ...sale, copy: "Copy 2" }]) === null, "manual entries can name a copy (c…), or none");
 check((await call("PUT", "/ledger", { manual: [{ ...sale, type: "trade" }], assign: {} }, tok)).status === 400, "bad ledger → 400");
 check(cleanManual([{ ...sale, market: "x".repeat(80), note: "y".repeat(300) }])[0].market.length === 40, "long text is trimmed");
+
+console.log("base set first (Dec 27)");
+{
+  const e2 = { PHYS: kv(), RP_ID: env.RP_ID, ORIGIN: env.ORIGIN }; e2.PHYS.m.set("owner:signkey", env.PHYS.m.get("owner:signkey"));
+  const T0 = 1798390000, iso = t => new Date(t * 1000).toISOString();
+  const skulls = { id: "skulls", name: "All Skulls", cards: [{ num: 116, finish: "any" }, { num: 50, finish: "any" }, { num: 23, finish: "any" }] };
+  e2.PHYS.m.set("owner:goals", JSON.stringify({ goals: [skulls], invAt: iso(T0), inv: { cards: [[116, [7, 0, 0, 0], [0, 0], [6, 0, 0, 0]], [50, [1, 1, 0, 0], [0, 0], [0, 0, 0, 0]], [23, [1, 0, 0, 0], [0, 1], [0, 0, 0, 0]]] } }));
+  const buy = (tx, num, finish, t) => logBuy(e2, { tx, num, finish, sol: 0.3463, usd: 20.97, time: t });
+  let b = await buy("skull116a", 116, "Foil", T0 + 60);
+  check(b.added && b.base === true, "his first #116 Foil (7 Base, no Foil): fills the base set", b);
+  check((await buy("skull116a", 116, "Foil", T0 + 60)).base === true, "asked again: same answer");
+  check((await buy("skull116b", 116, "Foil", T0 + 120)).base === false, "a second one: for the custom set");
+  check((await buy("x50aaaa", 50, "Foil", T0 + 60)).base === false && (await buy("x23aaaa", 23, "Foil", T0 + 60)).base === false, "he already has a digital Foil, or a physical one: not a gap");
+  check((await buy("x50ssss", 50, "Serialized", T0 + 60)).base === true, "first Serialized of a card: base set too");
+  const G = JSON.parse(e2.PHYS.m.get("owner:goals")); G.invAt = iso(T0 + 500); G.inv.cards = [[50, [1, 1, 0, 0], [0, 0], [0, 0, 0, 0]], [116, [7, 3, 0, 0], [0, 0], [6, 2, 0, 0]]]; e2.PHYS.m.set("owner:goals", JSON.stringify(G));
+  check((await buy("late116", 116, "Foil", T0 + 400)).base === false, "holdings saved after the buy already count it (3 Foils: not a gap)");
+  const call2 = async (m, path, body, token) => { const r = await handle(new Request("https://store.example" + path, { method: m, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body && JSON.stringify(body) }), e2); return { status: r.status, body: await r.json() }; };
+  const pb = (tx, base, num = 23) => ({ tx, num, finish: "Foil", sol: 0.2, usd: 12, base });
+  check((await call2("POST", "/ledger/buys", { buys: [pb("page1", true)] })).status === 401, "Buy button log: needs signing in");
+  let q = await call2("POST", "/ledger/buys", { buys: [pb("page1", true)] }, tok);
+  check(q.status === 200 && q.body.auto[0].id === "os-page1" && q.body.auto[0].base === true && q.body.auto[0].goals.join() === "skulls", "the page logs its own buy at once", q);
+  const raw = e2.PHYS.m.get("owner:ledger:page"); await call2("POST", "/ledger/buys", { buys: [pb("page1", true)] }, tok); check(raw === e2.PHYS.m.get("owner:ledger:page"), "sent twice: saved once");
+  check((await buy("page1", 23, "Foil", T0 + 900)).base === true, "Swamp Watch logs the same buy later: the page's answer wins");
+  const g2 = (await call2("GET", "/ledger", undefined, tok)).body.auto.filter(x => x.id === "os-page1");
+  check(g2.length === 1 && g2[0].base === true && g2[0].sol === 0.3463, "shown once, with Swamp Watch's price");
+  await call2("POST", "/ledger/buys", { buys: [{ ...pb("skull116a", true, 116) }] }, tok);
+  check((await call2("POST", "/ledger/buys", { buys: [{ ...pb("page9", true), num: 500 }] }, tok)).status === 400 && (await call2("POST", "/ledger/buys", { buys: [] }, tok)).status === 400, "bad buys → 400");
+}
 
 console.log(fails ? `${fails} FAILED` : "all passed");
 process.exit(fails ? 1 : 0);

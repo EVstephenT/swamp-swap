@@ -44,7 +44,7 @@ export default {
 export async function handle(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
-  if (url.pathname === "/ledger") return handleLedger(req, env, json, readBody);
+  if (url.pathname === "/ledger" || url.pathname === "/ledger/buys") return handleLedger(req, env, json, readBody);
   if (url.pathname === "/moves") return handleMoves(req, env, json, readBody);
   if (url.pathname === "/ask") return handleAsk(req, env, json);
   if (url.pathname === "/report" || url.pathname === "/report/run") return handleReport(req, env, url, json);
