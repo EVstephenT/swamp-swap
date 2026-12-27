@@ -316,6 +316,22 @@ body:not(.mode-c) #collection { display: none !important; }
 .cpick { width: 18px; height: 18px; margin: 0; accent-color: var(--you); cursor: pointer; }
 .cpick:disabled { opacity: .3; cursor: default; }
 .cpickbar { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 10px 14px; border: 1px solid var(--you); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); font-size: 14px; }
+.cpickbar .cpact { display: flex; align-items: center; gap: 14px; }
+#buyBox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
+body.buying { overflow: hidden; }
+.buyback { position: absolute; inset: 0; background: rgba(4, 8, 7, .78); }
+.buycard { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.buycard h3 { margin: 0 0 8px; outline: none; }
+.buycard ul { list-style: none; margin: 0; padding: 0; }
+.buyrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.buyrow label { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.buyrow .cpick { flex: none; } .buyrow .thumb { width: 38px; flex: none; border-radius: 4px; }
+.buyrow small { display: block; color: var(--muted); font-size: 13px; } .buyrow small.up { color: var(--warn); }
+.buyrow .bp { text-align: right; white-space: nowrap; } .buyrow .bp b { font-family: var(--mono); } .buyrow em { display: block; font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
+.buyrow.off .bp, .buyrow.cant .bp b, .buyrow.missed .bp b { opacity: .55; } .buyrow.bought em { color: var(--good); } .buyrow.cant em, .buyrow.missed em { color: var(--bad); } .buyrow.unsure em { color: var(--warn); }
+.buytot { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; font-size: 16px; } .buytot b { font-family: var(--mono); }
+.buymax { display: block; margin: 10px 0; } .buymax input { width: 92px; background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 16px; }
+.buyline { font-weight: 600; } .buyact { position: sticky; bottom: -18px; display: flex; justify-content: flex-end; gap: 10px; margin: 6px -18px -18px; padding: 10px 18px 18px; background: var(--panel); } .buyact .btn[disabled] { cursor: default; }
 .cpickbar .cpsum b { font-family: var(--mono); font-size: 16px; }
 .cpickbar .usd { color: var(--muted); font-family: var(--mono); font-size: 13px; }
 .cdone { margin: 0; padding: 14px; text-align: center; color: var(--good); font-weight: 600; }
@@ -2596,7 +2612,7 @@ function repItems() {   // the opportunity rows that are cards, each card once
 function repPickBar() {
   const pk = repItems().filter(i => i.on); if (!pk.length) return "";
   const sets = [...new Set(pk.flatMap(i => i.links.map(l => l.g.name)))];
-  return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span><button type="button" class="linkish" id="repPickClear">Clear</button>`;
+  return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span><span class="cpact"><button type="button" class="linkish" id="repPickClear">Clear</button>${buyBtn(buyFromReport(), "repBuy")}</span>`;
 }
 function renderRepPick() {
   const its = repItems(), can = its.filter(i => i.can), bar = $("#repPickBar"), all = $("#repPickAll");
@@ -2962,8 +2978,220 @@ function renderGoalPick() {
   const st = gStats(g), can = st.rows.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
   const all = $("#gPickAll"); if (all) { all.textContent = can.length && pk.length === can.length ? "Select none" : "Select all"; all.hidden = !can.length; }
   bar.hidden = !pk.length;
-  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span><span class="cpact"><button type="button" class="linkish" id="gPickClear">Clear</button>${buyBtn(buyFromSet(), "gBuy")}</span>` : "";
 }
+// ---------- Buy on OpenSea (Stephen, Dec 27, 2026) ----------
+// "when I select cards in a custom set I'd like to be able to click buy and our agent goes and buys them." Signed-in private
+// area only (Custom sets + the report's opportunities); visitors never see it and no key is ever held here: OpenSea's API
+// writes each purchase, this page checks it, and Stephen approves in Phantom. Checked Dec 27 against live listings: the
+// purchase is one "buy_core" instruction whose data ends with the price, and the marketplace refuses any other price.
+// Every purchase is rehearsed on the network first (simulateTransaction, nothing spent): it must cost the listed price plus
+// a tiny network fee and end with the card in his wallet, or it isn't offered to Phantom.
+const BUY = {
+  rpc: "https://solana-rpc.publicnode.com", market: "7Aru291A64wrTkUDaRv6HqxVBre6ivXWL94cUoCtQF9V", budget: "ComputeBudget111111111111111111111111111111",
+  buyCore: "a9e357ff4c56ff19", feeMax: 1000000 /* lamports: 0.001 SOL */, batch: 10, wait: 75000, poll: 2500,
+  lib: "solana-web3.js", libHash: "sha384-DjHoHg45N+L5RZPO5p+uK874TyHExfoonwFDUKKpozAERZGg+SY8y+ntxvWd672b"   // @solana/web3.js 1.99.0, unmodified
+};
+const buySol = lam => lam / 1e9, buyShort = a => a.slice(0, 4) + "…" + a.slice(-4);
+const buyWallet = () => (window.phantom && window.phantom.solana && window.phantom.solana.isPhantom ? window.phantom.solana : null);
+// Selected rows → what can be bought on OpenSea (D price, listed) and what can't (P = physical, promos, no listing)
+function buySplit(list) {   // list: [{ x, key, picks }]
+  const can = list.filter(i => i.x.v != null && i.key && !isPromoNum(i.x.num) && i.x.est.use !== "physical");
+  return { can, not: list.length - can.length };
+}
+function buyFromSet() {
+  const g = state.g.list.find(x => x.id === state.g.open); if (!g) return [];
+  return gStats(g).rows.filter(x => gPickable(x) && state.g.picks.has(pickKey(g, x.num))).map(x => ({ x, key: x.key, picks: [pickKey(g, x.num)] }));
+}
+const buyFromReport = () => repItems().filter(i => i.on).map(i => ({ x: i.x, key: i.x.key || repKey(i.ref), picks: i.links.map(l => pickKey(l.g, i.ref.num)), rep: i.links.length ? null : repKey(i.ref) }));
+const buyBtn = (list, id) => { const n = buySplit(list).can.length; return n && state.C ? `<button type="button" class="btn small primary" id="${id}">Buy ${n} on OpenSea</button>` : ""; };
+
+async function buyRpc(method, params) {
+  let err;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(BUY.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+      const j = await r.json(); if (r.ok && !j.error) return j.result; err = (j.error && j.error.message) || "status " + r.status;
+    } catch (e) { err = e.message; }
+    await sleep(500 * (i + 1));
+  }
+  throw new Error("The Solana network didn't answer (" + err + ").");
+}
+async function buyEach(list, fn, n = 3) { const q = list.slice(); await Promise.all(Array.from({ length: n }, async () => { while (q.length) await fn(q.shift()); })); }
+function buyLib() {
+  if (window.solanaWeb3) return Promise.resolve(window.solanaWeb3);
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = BUY.lib; s.integrity = BUY.libHash; s.onload = () => window.solanaWeb3 ? ok(window.solanaWeb3) : no(new Error("lib")); s.onerror = () => { s.remove(); no(new Error("Couldn't load the purchase code. Try again.")); }; document.head.appendChild(s); });
+}
+
+function buyOpen(list) {
+  if (state.buy && state.buy.busy) return;
+  const { can, not } = buySplit(list); if (!can.length || !state.C) return;
+  state.buy = { addr: state.C.addr, phase: "loading", not, back: document.activeElement && document.activeElement.id, max: store.get("buymax", ""), balance: null, msg: "",
+    items: can.map(i => { const [num, fin] = i.key.split("|"); return { num: +num, fin, was: Math.round(i.x.v * 1e9), picks: i.picks, rep: i.rep, on: false, st: "", note: "" }; }) };
+  renderBuy(); buyLook();
+}
+// The live listing for each card: cheapest one that isn't his own, each listing used once
+async function buyLook() {
+  const B = state.buy, found = new Map();
+  await Promise.all([
+    buyRpc("getBalance", [B.addr]).then(r => { B.balance = r.value; }).catch(() => {}),
+    buyEach([...new Set(B.items.map(i => i.num + "|" + i.fin))], async k => {
+      const [num, fin] = k.split("|");
+      const tr = [{ traitType: "Card Number", value: num }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }]);
+      try {
+        const j = await os(`/listings/collection/${SLUG}/best?limit=10&traits=${encodeURIComponent(JSON.stringify(tr))}`);
+        found.set(k, !j || !Array.isArray(j.listings) ? null : j.listings.filter(l => l.svm_order && l.svm_order.id && l.svm_order.maker !== B.addr && l.asset && l.asset.identifier && l.protocol_address === BUY.market
+          && (!l.status || l.status === "ACTIVE") && l.price && l.price.current && l.price.current.currency === "SOL" && /^\d+$/.test(l.price.current.value)).sort((a, b) => a.price.current.value - b.price.current.value));
+      } catch (e) { found.set(k, null); }
+    })]);
+  if (state.buy !== B) return;
+  for (const i of B.items) {
+    const l = found.get(i.num + "|" + i.fin);
+    if (!l) { i.st = "cant"; i.note = "Couldn't check this one just now"; continue; }
+    const x = l.shift(); if (!x) { i.st = "cant"; i.note = "No longer listed"; continue; }
+    Object.assign(i, { asset: x.asset.identifier, order: x.svm_order.id, price: Number(x.price.current.value) });
+    if (i.price > i.was) { i.note = `Went up from ${sol(buySol(i.was))}`; i.up = true; } else { i.on = true; if (i.price < i.was) i.note = `Down from ${sol(buySol(i.was))}`; }
+  }
+  B.phase = "review"; renderBuy();
+}
+const buyOn = B => B.items.filter(i => i.on && !i.st);
+function buyBlock(B) {   // why the Approve button is off, or ""
+  const on = buyOn(B), lam = on.reduce((t, i) => t + i.price, 0), max = parseFloat(B.max);
+  if (!on.length) return "Nothing is ticked.";
+  if (max > 0 && !state.usd) return "Can't check your maximum: no SOL price right now.";
+  if (max > 0 && buySol(lam) * state.usd.rate > max) return `This is over your ${money(max)} maximum. Untick a card or raise it.`;
+  if (B.balance != null && lam + on.length * BUY.feeMax > B.balance) return `Not enough SOL: your wallet has ${sol(buySol(B.balance))}.`;
+  if (!buyWallet()) return window.matchMedia && matchMedia("(pointer: coarse)").matches ? "Buying works on a computer with the Phantom extension for now." : "Phantom isn't in this browser. Open Swamp Swap in the browser that has your Phantom extension.";
+  return "";
+}
+
+// OpenSea's purchase for one card, refused unless it is exactly the purchase that was reviewed
+function buyCheckStep(j, i, addr) {
+  const bad = why => { throw new Error("Not bought: OpenSea's answer didn't match what you reviewed (" + why + ")."); };
+  const steps = j && j.steps; if (!Array.isArray(steps) || steps.length !== 1 || !steps[0].svmBuyItemsAction) bad("steps");
+  const a = steps[0].svmBuyItemsAction, t = a.transaction || {};
+  for (const o of [a, t]) if (o.partiallySignedTransaction || o.requiresJitoBundle || o.sponsoredFeePayer) bad("special purchase type");
+  if (!t.from || t.from.value !== addr) bad("buyer");
+  const ins = t.instructions || [], m = ins.filter(x => x.programId === BUY.market);
+  if (m.length !== 1 || ins.some(x => x.programId !== BUY.market && x.programId !== BUY.budget)) bad("programs");
+  const keys = m[0].keys || [];
+  if (!keys[3] || keys[3].pubkey !== i.asset) bad("card");
+  if (ins.some(x => (x.keys || []).some(k => k.isSigner && k.pubkey !== addr))) bad("signer");
+  let hex = "", n = BigInt(i.price); for (let b = 0; b < 8; b++) { hex += Number(n & 255n).toString(16).padStart(2, "0"); n >>= 8n; }
+  if (m[0].data !== BUY.buyCore + hex) bad("price");
+  return ins;
+}
+const buyBytes = hex => Uint8Array.from((hex.match(/../g) || []).map(h => parseInt(h, 16)));
+const buyB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+// Metaplex Core card account: 1 byte type, then the 32-byte owner
+const buyOwner = (W3, acc) => { const d = acc && acc.data && buyB64(acc.data[0]); return d && d.length > 33 && d[0] === 1 ? new W3.PublicKey(d.slice(1, 33)).toBase58() : null; };
+async function buyBuild(W3, B, i, blockhash) {
+  const r = await fetch(API + "/listings/fulfillment/actions", { method: "POST", headers: { accept: "application/json", "content-type": "application/json", "x-api-key": KEY },
+    body: JSON.stringify({ listing: { hash: i.order, chain: "solana", protocol_address: BUY.market }, fulfiller: { address: B.addr } }) });
+  if (!r.ok) throw new Error(r.status === 429 ? "OpenSea is busy. Try this one again in a minute." : "No longer for sale at this price");
+  const ins = buyCheckStep(await r.json(), i, B.addr), me = new W3.PublicKey(B.addr), tx = new W3.Transaction();
+  tx.feePayer = me; tx.recentBlockhash = blockhash;
+  for (const x of ins) tx.add(new W3.TransactionInstruction({ programId: new W3.PublicKey(x.programId), data: buyBytes(x.data), keys: (x.keys || []).map(k => ({ pubkey: new W3.PublicKey(k.pubkey), isSigner: !!k.isSigner, isWritable: !!k.isWritable })) }));
+  const raw = tx.serialize({ requireAllSignatures: false, verifySignatures: false }), b64 = btoa(String.fromCharCode(...raw));
+  const before = (await buyRpc("getBalance", [B.addr, { commitment: "confirmed" }])).value;
+  const sim = (await buyRpc("simulateTransaction", [b64, { encoding: "base64", sigVerify: false, commitment: "confirmed", accounts: { encoding: "base64", addresses: [B.addr, i.asset] } }])).value;
+  if (sim.err) throw new Error("No longer for sale at this price");
+  const [w, c] = sim.accounts || [];
+  if (!w || before - w.lamports > i.price + BUY.feeMax) throw new Error("Not bought: the rehearsal cost more than the listed price");
+  if (buyOwner(W3, c) !== B.addr) throw new Error("Not bought: in the rehearsal the card didn't reach your wallet");
+  return tx;
+}
+
+async function buyGo() {
+  const B = state.buy; if (!B || B.busy || B.phase !== "review" || buyBlock(B)) return;
+  const wal = buyWallet(), todo = buyOn(B); B.busy = true; B.msg = "";
+  const step = (phase, line) => { B.phase = phase; B.line = line; renderBuy(); };
+  let stopped = false;
+  try {
+    step("working", "Connecting to Phantom…");
+    const res = await wal.connect(), who = String((res && res.publicKey) || wal.publicKey);
+    if (who !== B.addr) throw Object.assign(new Error(`Phantom is on ${buyShort(who)}. Switch it to ${buyShort(B.addr)}, then try again.`), { back: true });
+    const W3 = await buyLib();
+    for (let at = 0; at < todo.length && !stopped; at += BUY.batch) {
+      const group = todo.slice(at, at + BUY.batch), part = todo.length > BUY.batch ? ` (${at + 1}–${at + group.length} of ${todo.length})` : "";
+      step("working", `Checking each purchase${part}…`);
+      const { blockhash } = (await buyRpc("getLatestBlockhash", [{ commitment: "confirmed" }])).value, txs = [];
+      await buyEach(group, async i => { try { i.tx = await buyBuild(W3, B, i, blockhash); } catch (e) { i.st = "cant"; i.note = e.message; } });
+      const ready = group.filter(i => i.tx); ready.forEach(i => { txs.push(i.tx); delete i.tx; });
+      if (!ready.length) continue;
+      step("working", `Approve ${ready.length === 1 ? "the purchase" : `the ${ready.length} purchases`} in Phantom${part}: ${sol(buySol(ready.reduce((t, i) => t + i.price, 0)))}.`);
+      let sigs = [], sent = true;
+      try { ready.forEach(i => { i.st = "sent"; i.note = ""; }); const out = await wal.signAndSendAllTransactions(txs); sigs = (out && out.signatures) || []; }
+      catch (e) { if (e && e.code === 4001) { sent = false; ready.forEach(i => { i.st = ""; }); B.msg = "You cancelled in Phantom. Nothing was bought" + (at ? " in this group." : "."); } stopped = true; }
+      if (sent) { step("working", `Waiting for Solana to confirm${part}…`); await buyConfirm(W3, B, ready, sigs); }
+    }
+    B.phase = B.items.some(i => i.st === "bought" || i.st === "unsure") || !buyOn(B).length ? "done" : "review";
+  } catch (e) {
+    B.msg = e && e.code === 4001 ? "You cancelled in Phantom. Nothing was bought." : (e && e.message) || "Something went wrong before anything was sent.";
+    B.phase = B.items.some(i => i.st === "bought" || i.st === "unsure") ? "done" : "review";
+  }
+  B.busy = false; renderBuy();
+}
+// Bought = the card's owner on Solana is his wallet (not just "Phantom said so"). Anything not seen in time is reported as
+// unsure, never as failed, so nothing gets bought twice by trying again too soon.
+async function buyConfirm(W3, B, list, sigs) {
+  const end = Date.now() + (sigs.length ? BUY.wait : BUY.wait / 4);   // Phantom gave no receipt: a shorter look
+  for (;;) {
+    const open = list.filter(i => i.st === "sent"); if (!open.length) return;
+    try {
+      const acc = (await buyRpc("getMultipleAccounts", [open.map(i => i.asset), { encoding: "base64", commitment: "confirmed" }])).value;
+      open.forEach((i, n) => { if (buyOwner(W3, acc[n]) === B.addr) { i.st = "bought"; i.note = ""; for (const k of i.picks) state.g.picks.delete(k); if (i.rep) state.g.repPicks.delete(i.rep); } });
+      const left = list.map((i, n) => [i, sigs[n]]).filter(([i, s]) => i.st === "sent" && typeof s === "string");
+      if (left.length) { const st = (await buyRpc("getSignatureStatuses", [left.map(l => l[1])])).value; left.forEach(([i], n) => { if (st[n] && st[n].err) { i.st = "missed"; i.note = "Not bought: someone else got it first, or the price changed"; } }); }
+    } catch (e) { /* network hiccup: keep looking until the time is up */ }
+    renderBuy();
+    if (Date.now() > end) break;
+    if (list.some(i => i.st === "sent")) await sleep(BUY.poll);
+  }
+  list.forEach(i => { if (i.st === "sent") { i.st = "unsure"; i.note = "Not confirmed yet. Check your wallet before trying this one again"; } });
+}
+function buyClose() {
+  const B = state.buy; if (!B || B.busy) return;
+  const got = B.items.some(i => i.st === "bought" || i.st === "unsure"); state.buy = null; renderBuy();
+  const b = B.back && document.getElementById(B.back); if (b) b.focus();
+  if (got) { renderGoals(); refreshCollection(); }
+}
+function renderBuy() {
+  let el = $("#buyBox"); const B = state.buy;
+  if (!B) { if (el) el.remove(); document.body.classList.remove("buying"); return; }
+  const first = !el; if (first) { el = document.createElement("div"); el.id = "buyBox"; document.body.appendChild(el); document.body.classList.add("buying"); }
+  const on = B.phase === "done" ? B.items.filter(i => i.st === "bought") : buyOn(B).concat(B.items.filter(i => i.st === "sent" || i.st === "bought")), lam = on.reduce((t, i) => t + i.price, 0), why = B.phase === "review" ? buyBlock(B) : "";
+  const tag = { cant: "Can't buy", missed: "Missed", bought: "✓ Bought", unsure: "Not confirmed", sent: "Sent…" };
+  const row = (i, n) => { const c = CARD[i.num], art = cardArt(i.num, i.fin, 256);
+    return `<li class="buyrow ${i.st || (i.on ? "on" : "off")}"><label>${B.phase === "review" ? `<input type="checkbox" class="cpick" data-buy="${n}"${i.st ? " disabled" : i.on ? " checked" : ""} aria-label="Buy ${cardNo(i.num)} ${esc(c.name)}">` : ""}${art ? `<img class="thumb" src="${esc(art)}" alt="">` : ""}<span class="bn">${cardNo(i.num)} ${esc(c.name)} ${finishChip(i.fin)}${i.note ? `<small${i.up ? ' class="up"' : ""}>${esc(i.note)}</small>` : ""}</span></label>
+      <span class="bp">${i.price ? `<b>${sol(buySol(i.price))}</b>${state.usd ? `<small>≈ ${usd(buySol(i.price))}</small>` : ""}` : ""}${tag[i.st] || B.phase === "done" ? `<em>${tag[i.st] || "Skipped"}</em>` : ""}</span></li>`; };
+  const title = B.phase === "done" ? (on.length ? `Bought ${on.length} card${on.length === 1 ? "" : "s"}` : "Nothing bought") : "Buy on OpenSea";
+  el.innerHTML = `<div class="buyback"></div><section class="buycard" role="dialog" aria-modal="true" aria-labelledby="buyTitle"><h3 id="buyTitle" tabindex="-1">${title}</h3>
+    ${B.phase === "loading" ? `<p class="pnote" role="status">Checking today's listings…</p>` : `<ul>${B.items.map(row).join("")}</ul>`}
+    ${B.not ? `<p class="pnote">${B.not} selected card${B.not === 1 ? " isn't" : "s aren't"} included: priced as physical, or not listed on OpenSea.</p>` : ""}
+    ${B.phase === "loading" ? "" : `<div class="buytot"><span>${B.phase === "done" ? "Spent" : "Total"}</span><span><b>${sol(buySol(lam))}</b>${state.usd ? ` ≈ ${usd(buySol(lam))}` : ""}</span></div><p class="pnote">Creator and OpenSea fees are already in the price. Solana's network fee is extra, usually under a cent.</p>`}
+    ${B.phase === "review" ? `<label class="buymax">Never spend more than $ <input id="buyMax" inputmode="decimal" value="${esc(B.max)}" placeholder="no limit"> in one go</label>` : ""}
+    ${B.phase === "working" ? `<p class="buyline" role="status">${esc(B.line)}</p>` : ""}
+    <p class="psync err" id="buyWhy" role="alert"${B.msg || why ? "" : " hidden"}>${esc(B.msg || why)}</p>
+    ${B.phase === "done" && on.length ? `<p class="pnote">They show up in P/L by themselves within a few minutes.</p>` : ""}
+    <div class="buyact"><button type="button" class="btn" id="buyClose"${B.busy ? " disabled" : ""}>${B.phase === "done" ? "Done" : "Cancel"}</button>${B.phase === "review" ? `<button type="button" class="btn primary" id="buyGo"${why ? " disabled" : ""}>Approve in Phantom</button>` : ""}</div></section>`;
+  if (first) $("#buyTitle").focus();
+}
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest) return;
+  if (t.closest("#gBuy")) return buyOpen(buyFromSet());
+  if (t.closest("#repBuy")) return buyOpen(buyFromReport());
+  if (t.closest("#buyClose")) return buyClose();
+  if (t.closest("#buyGo")) return buyGo();
+});
+document.addEventListener("change", e => { const n = e.target.dataset && e.target.dataset.buy, B = state.buy; if (n == null || !B || B.busy) return; B.items[n].on = e.target.checked; B.msg = ""; renderBuy(); const b = $(`[data-buy="${n}"]`); if (b) b.focus(); });
+document.addEventListener("input", e => { const B = state.buy; if (e.target.id !== "buyMax" || !B) return; B.max = e.target.value.replace(/[^\d.]/g, ""); B.msg = ""; store.set("buymax", B.max); const w = buyBlock(B), p = $("#buyWhy"); p.textContent = w; p.hidden = !w; $("#buyGo").disabled = !!w; });
+document.addEventListener("keydown", e => {
+  if (!state.buy) return;
+  if (e.key === "Escape") return buyClose();
+  if (e.key === "Tab") { const f = [...document.querySelectorAll("#buyBox input, #buyBox button")].filter(x => !x.disabled); if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+});
+
 // ---------- P/L: profit and loss for goal sets (Stephen, Dec 24, 2026) ----------
 // OpenSea buys arrive by themselves (Swamp Watch logs every buy by his wallet, with SOL and the USD value at the time);
 // physical buys elsewhere and sales are entered here. Totals are in USD (cash basis: sold minus spent, fees included).

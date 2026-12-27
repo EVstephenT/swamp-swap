@@ -50,7 +50,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
   for (const [name, opts] of [["desktop", { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 }], ["iphone", devices["iPhone 13"]], ["w320", { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
     const ctx = await br.newContext(opts), pg = await ctx.newPage(), errs = [];
     pg.on("pageerror", e => errs.push(e.message));
-    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (u.pathname.endsWith("physical.json")) return r.fulfill({ json: PHYSICAL }); if (u.pathname.endsWith("qrcode.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "qrcode.js")) }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
+    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (u.pathname.endsWith("physical.json")) return r.fulfill({ json: PHYSICAL }); if (u.pathname.endsWith("solana-web3.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "solana-web3.js")) }); if (u.pathname.endsWith("qrcode.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "qrcode.js")) }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
     await pg.route("https://api.opensea.io/**", r => { const u = new URL(r.request().url());
       if (u.pathname.includes("/account/")) return r.fulfill({ json: { nfts: u.pathname.includes(A) ? wa : wb, next: null } });
       if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value]; return r.fulfill({ json: { listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] } }); }
@@ -196,6 +196,31 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.locator("#goals .rep").screenshot({ path: `${OUT}/${name}-12-report.png` });
     r.noSidewaysRep = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     r.repBar = await pg.evaluate(() => document.querySelector("#repPickBar").textContent);
+    // Buy on OpenSea (Dec 27): review, then a pretend purchase with the real solana-web3.js (its fingerprint is checked by the
+    // browser) and a pretend Phantom, OpenSea and Solana network. One price went up, one card isn't listed any more.
+    const AS = ["9mzbHNSoQ5ESwP4pfqeynxjf1psix3PKbsVx2MtDZfhu", "7YLSSNsFG4J3QDTPUJNYo7WCjhReqDN1qrstmPrgie28", "7DD1cddnUv9ywTdc7AWAdzhgUHgPMwGdm6HWXhPwiY5x"], MK = "7Aru291A64wrTkUDaRv6HqxVBre6ivXWL94cUoCtQF9V", CBP = "ComputeBudget111111111111111111111111111111";
+    await pg.click('[data-gview="goals"]'); if (await pg.$("#gBack")) await pg.click("#gBack"); await pg.click('[data-gopen="prest"]'); await pg.waitForTimeout(300);
+    const picks = await pg.$$("[data-gpick]"); for (const b of picks.slice(0, 5)) await b.evaluate(e => { e.scrollIntoView({ block: "center" }); if (!e.checked) e.click(); });
+    await pg.screenshot({ path: `${OUT}/${name}-13a-buy-bar.png` });
+    const sel = await pg.evaluate(() => buyFromSet().map(i => [i.key, i.x.v])), live = {}; sel.forEach(([k, v], i) => { live[k] = i === 1 ? v * 1.2 : i === 3 ? null : v; });
+    const le = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b.toString("hex"); }, assetOf = i => AS[[0, 1, 2, 0, 2][i]], lam = {}; let bought = false;
+    const A58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz", PublicKey = t => { let n = 0n; for (const c of t) n = n * 58n + BigInt(A58.indexOf(c)); return Buffer.from(n.toString(16).padStart(64, "0"), "hex"); };
+    await pg.route("https://api.opensea.io/api/v2/listings/**", rt => { const u = new URL(rt.request().url());
+      if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")), k = t[0].value + "|" + t[1].value, i = sel.findIndex(x => x[0] === k); if (live[k] == null) return rt.fulfill({ json: { listings: [] } }); const value = String(Math.round(live[k] * 1e9)); lam["o" + i] = value;
+        return rt.fulfill({ json: { listings: [{ protocol_address: MK, status: "ACTIVE", asset: { identifier: assetOf(i) }, svm_order: { id: "o" + i, maker: AS[0] }, price: { current: { currency: "SOL", decimals: 9, value } } }] } }); }
+      const o = JSON.parse(rt.request().postData()).listing.hash, i = +o.slice(1), key = (pubkey, S, W) => ({ pubkey, isSigner: !!S, isWritable: !!W });
+      rt.fulfill({ json: { steps: [{ svmBuyItemsAction: { transaction: { from: { value: ME }, instructions: [{ programId: CBP, data: "0350c3000000000000" }, { programId: MK, data: "a9e357ff4c56ff19" + le(lam[o]), keys: [key(CBP), key(CBP), key(CBP), key(assetOf(i), 0, 1), key(ME, 1, 1)] }] } } }] } }); });
+    const own = w => ({ lamports: 1, data: [Buffer.concat([Buffer.from([1]), Buffer.from(PublicKey(w)), Buffer.alloc(9)]).toString("base64"), "base64"] });
+    await pg.route("https://solana-rpc.publicnode.com/**", rt => { const { method, params } = JSON.parse(rt.request().postData()), R = value => rt.fulfill({ json: { result: { value } } });
+      if (method === "getBalance") return R(4e9); if (method === "getLatestBlockhash") return R({ blockhash: AS[1] }); if (method === "getSignatureStatuses") return R(params[0].map(() => null));
+      if (method === "simulateTransaction") return R({ err: null, accounts: [{ lamports: 4e9 }, own(ME)] }); return R(params[0].map(() => own(bought ? ME : AS[0]))); });
+    await pg.evaluate(me => { window.phantom = { solana: { isPhantom: true, connect: async () => ({ publicKey: me }), signAndSendAllTransactions: async t => { window.__txs = t.map(x => x.serialize({ requireAllSignatures: false, verifySignatures: false }).length); await new Promise(r => { window.__approve = r; }); return { signatures: t.map(() => "s") }; } } }; }, ME);
+    await pg.click("#gBuy"); await pg.waitForSelector("#buyGo"); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/${name}-13b-buy-review.png` });
+    r.noSidewaysBuy = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width && document.querySelector(".buycard").scrollWidth <= document.querySelector(".buycard").clientWidth);
+    r.buyWhy = await pg.evaluate(() => document.querySelector("#buyWhy").textContent);
+    await pg.click("#buyGo"); await pg.waitForFunction(() => window.__approve || (window.state === undefined && document.querySelector("#buyWhy") && document.querySelector("#buyWhy").textContent), null, { timeout: 15000 }); await pg.screenshot({ path: `${OUT}/${name}-13c-buy-approve.png` });
+    bought = true; await pg.evaluate(() => window.__approve && window.__approve()); await pg.waitForFunction(() => /^Done$/.test(document.querySelector("#buyClose").textContent)); await pg.screenshot({ path: `${OUT}/${name}-13d-buy-done.png` });
+    r.buy = await pg.evaluate(() => document.querySelector("#buyTitle").textContent + " | tx bytes " + window.__txs);
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();

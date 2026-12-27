@@ -34,6 +34,7 @@ To test another copy of the page, set `PAGE`: `PAGE=/path/to/index.html npm test
 | `my-collection.test.js` | My Collection: cost to complete (Any finish, Base, Foil) in SOL and USD with CoinGecko → Coinbase fallback; Primary/Secondary/… collections and their costs; the collection Binder; physical cards; switching between Compare and My Collection, the Duplicates tab (per track, Count rules, sorts, Copy list) |
 | `trade-physical.test.js` | "Include physical cards" on the trade board: both sides' physical cards (from the store) change gaps and spares, Physical / Digital or physical labels, digital-floor estimates, Copy as text, offer links with `p=1`, switching off |
 | `physical-sync.test.js` | Physical cards saved online (uses the real `store/` code in memory): old browser marks moved online, the edit code, other browsers (read-only until the code is entered), wrong codes, an unreachable store, Try again, and edit links + the QR code (decoded with jsQR to check it scans) |
+| `buy.test.js` | Buy on OpenSea: live prices in the review, limits, wrong wallet, altered or failed purchases refused, cancel, double tap, missed / not confirmed, groups of 10 (pretend OpenSea, Solana and Phantom; the real `solana-web3.js`) |
 | `recent-wallets.test.js` | Remembering my wallet and the last 5 trade partners; what gets saved when someone opens a shared link |
 
 When a feature changes on purpose, update the matching check in the same commit.
