@@ -61,5 +61,18 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   click("#repPickAll"); check(bA().checked && bC().checked && $("#repPickAll").textContent === "Select none", "Select all");
   click("#repPickClear"); check(!bA().checked && !bC().checked && bar().hidden, "Clear");
   check(ev(`askContext([]).customSets[0].cards[0]`).startsWith(`#${A} Foil (`), "Ask is told the finish too, not \"any\"");
+
+  console.log("later copies (only when that copy exists)");
+  // A card he has exactly one spare foil of: enough for copy #1
+  const S1 = ev(`DATA.cards.map(c => c.number).find(n => gOwned({ num: n, finish: "any" }) === 1)`);
+  p.w.eval(`{ const g = state.g.list[0]; g.cards.push({ num: ${S1}, finish: "any", target: null }); state.g.report.report.opportunities.push({ num: "${S1}", finish: "Foil", card: "#${S1} x · Foil", detail: "d", price: "" }); Object.assign(g, gMissing(g)); state.g.view = "goals"; state.g.open = g.id; renderGoals(); }`); await sleep(100);
+  check(!$(`[data-gpick="${S1}"]`) && ev(`repLinks({ num: ${S1}, fin: "Foil" }).length`) === 0, "one copy, enough of the card: no checkbox, not tied");
+  p.w.eval(`{ const g = state.g.list[0]; g.copies.push(gNewCopy()); Object.assign(g, gMissing(g)); renderGoals(); }`); await sleep(100);
+  const r1 = $(`[data-gpick="${S1}"]`);
+  check(r1 && /✓ #1/.test(r1.closest(".crow").textContent) && /needed for #2/.test(r1.closest(".crow").textContent) && r1.closest(".crow").querySelector("[data-gsrc]"), "copy #2 created: checkbox and price choice, \"✓ #1 · needed for #2\"", r1 && txt(r1.closest(".crow")));
+  click('[data-gview="ask"]'); await sleep(100); tick($(`[data-reppick="${S1}|Foil"]`));
+  check(/also selected in All Skulls/.test(txt(bar())) && ev(`[...state.g.picks]`).includes(`${gid}|${S1}`), "ticked in the report: ticked in All Skulls");
+  p.w.eval(`{ const g = state.g.list[0]; g.copies.pop(); Object.assign(g, gMissing(g)); renderGoals(); }`);
+  check(ev(`repLinks({ num: ${S1}, fin: "Foil" }).length`) === 0, "copy #2 removed: no longer tied");
   done("report-picks");
 })();

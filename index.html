@@ -2565,14 +2565,14 @@ function repWanted(ref) {
   return !digCount(ref.num, ref.fin) && !ph;
 }
 // Selecting opportunities (Stephen, Dec 27): "select cards and see the estimated cost just as I would do in the custom
-// sets section… tie those together". A row whose card a custom set is collecting right now shares that set's selection
+// sets section… tie those together". A row whose card a custom set still needs (any copy he has created) shares that set's selection
 // and price choice (D / P); any other row (a base set gap) keeps its own here, priced at the cheapest copy by default.
 const repKey = ref => ref.num + "|" + ref.fin, repKeyRef = k => { const i = k.indexOf("|"); return { num: parseNum(k.slice(0, i)), fin: k.slice(i + 1) }; };
 function repLinks(ref) {
   const out = [];
   for (const g of state.g.list || []) {
     if (!g.cards.some(c => c.num === ref.num && fitsWanted(ref.fin, c.finish))) continue;
-    const x = gStats(g).miss.find(m => m.num === ref.num); if (x && gPickable(x)) out.push({ g, x });
+    const x = gStats(g).rows.find(m => m.num === ref.num); if (x && gPickable(x)) out.push({ g, x });
   }
   return out;
 }
@@ -2911,18 +2911,18 @@ function goalDetail(g) {
   const order = st.rows.slice().sort((a, b) => (a.have - b.have) || (by === "num" ? nk(a, b) : by === "rarity" ? rk(a, b) : (a.v == null) - (b.v == null) || (by === "desc" ? (b.v || 0) - (a.v || 0) : (a.v || 0) - (b.v || 0)) || nk(a, b)));
   const rows = order.map(x => {
     const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
-    const promo = isPromoNum(x.num);
-    return `<div class="crow pick${x.have ? " ghave" : ""}">${gPickable(x) ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(pickKey(g, x.num)) ? " checked" : ""} aria-label="Select ${cardNo(x.num)} ${esc(c.name)}">` : `<span></span>`}
+    const promo = isPromoNum(x.num), later = x.have && x.left > 0, off = x.have && !later;   // later: enough for this copy, a later copy still needs it
+    return `<div class="crow pick${off ? " ghave" : ""}">${gPickable(x) ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(pickKey(g, x.num)) ? " checked" : ""} aria-label="Select ${cardNo(x.num)} ${esc(c.name)}">` : `<span></span>`}
       <img class="thumb" src="${esc(cardArt(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">${cardNo(x.num)} ${esc(c.name)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
-          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>` : promo ? `<span class="gpnote">physical only</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
-      <span class="cprice${x.have || x.v == null ? " na" : ""}">${x.have || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${x.have ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span></div>`;
+          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
+      <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span></div>`;
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
       <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span>
-        <button type="button" class="linkish" id="gPickAll"${st.miss.some(gPickable) ? "" : " hidden"}>${st.miss.some(gPickable) && st.miss.filter(gPickable).every(x => state.g.picks.has(pickKey(g, x.num))) ? "Select none" : "Select all"}</button></div></div>
+        <button type="button" class="linkish" id="gPickAll"${st.rows.some(gPickable) ? "" : " hidden"}>${st.rows.some(gPickable) && st.rows.filter(gPickable).every(x => state.g.picks.has(pickKey(g, x.num))) ? "Select none" : "Select all"}</button></div></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
       <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while your ${st.target} cop${st.target === 1 ? "y" : "ies"} in progress need it, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
@@ -2953,10 +2953,12 @@ function pickSum(pk) {   // the total for selected cards, each priced as chosen 
   const s = pk.reduce((t, x) => t + (x.v || 0), 0), eu = pk.reduce((t, x) => t + (x.est.e || 0), 0);
   return state.usd && pk.some(x => x.est.use === "physical" || x.v == null) ? `<b>${money(eu)}</b> <span class="usd">as picked</span>` : `<b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}`;
 }
-const gPickable = x => !x.have && (x.v != null || (x.est && x.est.e != null));
+// A card can be selected while any copy he has created (and not sold) still needs it, not just the copy being collected
+// now (Stephen, Dec 27): with one copy, a card he has enough of has no checkbox; add a copy #2 and it gets one.
+const gPickable = x => (!x.have || x.left > 0) && (x.v != null || (x.est && x.est.e != null));
 function renderGoalPick() {
   const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
-  const st = gStats(g), can = st.miss.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
+  const st = gStats(g), can = st.rows.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
   const all = $("#gPickAll"); if (all) { all.textContent = can.length && pk.length === can.length ? "Select none" : "Select all"; all.hidden = !can.length; }
   bar.hidden = !pk.length;
   bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
@@ -3348,7 +3350,7 @@ document.addEventListener("click", e => {
   }
   if (at("#gPickAll")) {
     const g = G.list.find(x => x.id === G.open); if (!g) return;
-    const can = gStats(g).miss.filter(gPickable).map(x => x.num), on = can.length && can.every(n => G.picks.has(pickKey(g, n)));
+    const can = gStats(g).rows.filter(gPickable).map(x => x.num), on = can.length && can.every(n => G.picks.has(pickKey(g, n)));
     can.forEach(n => on ? G.picks.delete(pickKey(g, n)) : G.picks.add(pickKey(g, n)));
     document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = G.picks.has(pickKey(g, i.dataset.gpick)); });
     return renderGoalPick();
