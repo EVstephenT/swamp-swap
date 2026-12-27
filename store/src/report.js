@@ -34,16 +34,22 @@ custom sets from spares and sells copies, mostly physical, on Whatnot (fees: com
 
 You get: market stats per card+finish (current OpenSea floor in SOL, floor 1 and 7 days ago when known, sales count and
 average / low / high price over 1, 7 and 30 days), market totals, MudwaterCards.com physical values in USD (value, cheapest
-copy, where, basis), his holdings and spares (as of his last Swamp Swap visit: invAt), cards he needs (base set gaps and
-custom set cards still needed), his custom sets with copies, and the SOL to USD rate.
+copy, where, basis), his holdings and spares (as of his last Swamp Swap visit: invAt), needs (baseSet = cards missing from
+his whole collection; customSets = cards his custom sets still need, with the finish), his custom sets (cards with the
+finish each needs, stillNeeds, copiesInProgress, completeCopies), and the SOL to USD rate.
 
 Rules:
 - Use only this data; never invent prices, sales or cards. Market history may be shorter than 30 days (historyFrom /
   floorsFrom): say so where it limits a conclusion. Few sales = thin data: say so.
-- opportunities: cards he needs listed at or below normal (floor vs 7/30-day averages, physical cheapest vs value), most
+- Custom sets are built from the finish shown for each card. "Foil" there means Foil, Serialized or Cracked Ice; a BASE COPY
+  NEVER COUNTS toward it, digital or physical, spare or not. stillNeeds and completeCopies are already worked out: use
+  them as they are. Never say a set copy is ready, buildable or close unless completeCopies / stillNeeds show it.
+- opportunities: only cards in needs, in the finish listed there; at or below normal (floor vs 7/30-day averages, physical cheapest vs value), most
   useful first, max 6.
-- whatnot.ready: complete custom set copies not yet sold and his biggest spare values, with a suggested start price and the
-  market value; whatnot.restock: cheapest way to finish the next copy of a set; whatnot.priceCheck: anything priced oddly.
+- whatnot.ready: complete custom set copies (only when completeCopies > 0) and his biggest spare values, with a suggested start price and the
+  market value; whatnot.restock: the cheapest cards to buy to finish his custom sets, one single card per row, only from
+  needs.customSets in that finish (a Base card only if it's in needs.baseSet), saying which set it's for;
+  whatnot.priceCheck: anything priced oddly.
   There's no Whatnot sales data yet: don't claim any.
 - selling: spares whose price is rising or high vs history. moves: the biggest floor or price moves (max 8).
 - trends: 2-5 short points (tribes, rarities, finishes, volume). numbers: 3-4 headline figures.
@@ -79,6 +85,39 @@ async function solUsd() {
   return b && b.data ? Number(b.data.amount) || null : null;
 }
 
+// What he needs, worked out here so Claude doesn't have to (Dec 27: custom sets were sent as "any" + bare numbers, and
+// Claude took "any" to include Base). Returns { sets (for Claude), setNeeds (for Claude), wanted(num, finish) } (tested).
+const cardLabel = n => typeof n === "number" ? "#" + n : String(n).toUpperCase();
+const finOf = f => f === "any" ? "Foil" : f === "Ice" ? "Cracked Ice 1/1" : f;
+const FITS = { any: ["Foil", "Serialized", "Cracked Ice 1/1"], Ice: ["Cracked Ice 1/1"] };
+export function needsOf(g) {
+  const want = new Set(), setNeeds = [], sets = [];
+  for (const s of g.goals || []) {
+    const active = (s.copies || []).filter(c => c.status !== "sold").length, miss = s.cards.filter(c => (s.missing || []).includes(c.num)), left = c => (s.left && s.left[c.num]) || 1;
+    for (const c of miss) { for (const f of FITS[c.finish] || [c.finish]) want.add(c.num + "|" + f); setNeeds.push({ card: `${cardLabel(c.num)} ${finOf(c.finish)}`, for: s.name, copies: left(c) }); }
+    sets.push({ name: s.name, cards: s.cards.map(c => `${cardLabel(c.num)} ${finOf(c.finish)}`), stillNeeds: miss.map(c => `${cardLabel(c.num)} ${finOf(c.finish)}`), copiesInProgress: active, completeCopies: Math.max(0, active - Math.max(0, ...miss.map(left))) });
+  }
+  const base = new Set((g.cares && g.cares.need) || []), inv = g.inv;
+  const wanted = (num, fin) => {
+    const n = String(num).toLowerCase(), k = n + "|" + (fin === "Cracked Ice" ? "Cracked Ice 1/1" : fin);
+    if (want.has(k) || base.has(k)) return true;
+    if (!inv || !g.cares) return true;   // holdings not synced yet: can't tell
+    if (n.startsWith("prm-")) { const r = inv.promos.find(p => p[0] === n); return !(r && r[fin === "Foil" ? 2 : 1] > 0); }
+    if (fin === "Base" || fin === "Foil") return false;
+    const r = inv.cards.find(c => c[0] === Number(n)); return !(r && r[1][fin === "Serialized" ? 2 : 3] > 0);
+  };
+  return { sets, setNeeds, want, wanted };
+}
+// Last check on Claude's rows: opportunities and restock only hold cards he needs in that finish; restock rows are single
+// cards; a set copy is "ready" only when one is complete. Returns how many rows were dropped.
+export function checkReport(rep, need) {
+  let dropped = 0; const keep = (a, ok) => (a || []).filter(x => ok(x) || (dropped++, false));
+  rep.opportunities = keep(rep.opportunities, x => !x.num || need.wanted(x.num, x.finish));
+  rep.whatnot.restock = keep(rep.whatnot.restock, x => !!x.num && need.wanted(x.num, x.finish));
+  rep.whatnot.ready = keep(rep.whatnot.ready, x => !!x.num || need.sets.some(s => s.completeCopies > 0));
+  return dropped;
+}
+
 // Gather, ask Claude, save. Returns the saved record or { error }.
 export async function writeReport(env, now = new Date()) {
   if (!env.ANTHROPIC_API_KEY) return { error: "not set up" };
@@ -88,18 +127,17 @@ export async function writeReport(env, now = new Date()) {
   const today = pacificDay(now), m = market && market.cards ? market : { cards: {}, totals: null, historyFrom: null, floorsFrom: null };
   const inv = g.inv || { cards: [], promos: [], sealed: [] };
   const held = new Set(inv.cards.map(r => r[0]));
-  const needs = (g.cares && g.cares.need) || [];
+  const needs = (g.cares && g.cares.need) || [], need = needsOf(g);
   // Keep the data small: only cards with sales in 30 days, or that he holds or needs
   const cards = {};
-  for (const [k, v] of Object.entries(m.cards)) { const num = Number(k.split("|")[0]); if (v.d30 || held.has(num) || needs.includes(k)) cards[k] = v; }
+  for (const [k, v] of Object.entries(m.cards)) { const num = Number(k.split("|")[0]); if (v.d30 || held.has(num) || needs.includes(k) || need.want.has(k)) cards[k] = v; }
   const phys = {};
   for (const [k, v] of Object.entries((physical && physical.cards) || {})) if (v && (v.v != null || v.low != null)) phys[k] = [v.v, v.low, v.venue || null, v.basis || null];
-  const sets = g.goals.map(s => ({ name: s.name, cards: s.cards.map(c => (typeof c.num === "number" ? "#" + c.num : String(c.num).toUpperCase()) + " " + c.finish), missing: s.missing, copies: (s.copies || []).map(c => ({ label: c.label || null, status: c.status || null })) }));
   const context = {
     date: today, cardNames: Object.fromEntries(NAMES.map((n, i) => [i + 1, n])), solUsd: rate, marketUpdated: market && market.updated, historyFrom: m.historyFrom, floorsFrom: m.floorsFrom,
     totals: m.totals, market: cards, physicalUSD: { legend: "[value, cheapest copy, where, basis]", cards: phys, promos: (physical && physical.promos) || {}, sealed: (physical && physical.sealed) || {} },
     holdings: { invAt: g.invAt || null, legend: "cards: [number, digital [B,F,S,Ice], physical [B,F], spare beyond base set [B,F,S,Ice]]; promos: [id, B, F]; sealed: [id, count]", ...inv },
-    needs, customSets: sets
+    needs: { baseSet: needs.map(k => "#" + k.replace("|", " ")), customSets: need.setNeeds }, customSets: need.sets
   };
   let r, j;
   try {
@@ -110,8 +148,8 @@ export async function writeReport(env, now = new Date()) {
   if (!r.ok) return { error: r.status === 402 || (j && j.error && j.error.type) === "billing_error" ? "out of credits" : "claude error", status: r.status, message: String((j && j.error && j.error.message) || "").slice(0, 300) };
   const text = (j.content || []).filter(c => c && c.type === "text").map(c => c.text).pop();
   let report; try { report = JSON.parse(text); } catch { return { error: j.stop_reason === "max_tokens" ? "report too long" : "bad report" }; }
-  const u = j.usage || {};
-  const rec = { report, at: now.toISOString(), day: today, model: j.model || MODEL, usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 }, data: { marketUpdated: context.marketUpdated || null, historyFrom: m.historyFrom || null, invAt: context.holdings.invAt } };
+  const dropped = checkReport(report, need), u = j.usage || {};
+  const rec = { report, at: now.toISOString(), day: today, model: j.model || MODEL, usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 }, data: { marketUpdated: context.marketUpdated || null, historyFrom: m.historyFrom || null, invAt: context.holdings.invAt, dropped } };
   await env.PHYS.put("owner:report", JSON.stringify(rec));
   return rec;
 }

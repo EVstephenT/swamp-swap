@@ -31,6 +31,9 @@ const MOVES = [   // one redemption waiting for an answer, one on the way
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, est: "cheapest", sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null, ...(n === 111 ? { src: "digital" } : {}) })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
+const REPORT = { at: "2026-12-27T14:30:46Z", usage: { input: 36854, output: 8112 }, data: {}, report: { headline: "Quiet day; two cheap Foils you need.", numbers: [], selling: [], moves: [], trends: [], dataNotes: [],
+  opportunities: [[105, "Foil"], [61, "Foil"], [80, "Foil"]].map(([n, f]) => ({ num: String(n), finish: f, card: `#${n} · ${f}`, detail: "Floor under its 7-day and 30-day averages. Only 3 sales, so thin data.", price: "0.47 SOL ($28.40)" })),
+  whatnot: { ready: [], priceCheck: [], restock: [{ num: "105", finish: "Base", card: "wrong Base row", detail: "", price: "" }, { num: "61", finish: "Foil", card: "#61 The Lowrider · Foil", detail: "For Club Prestige.", price: "$14.00" }] } } };
 const snap = { updated: new Date(Date.now() - 6e5).toISOString(), finishes: ["Base", "Foil", "Serialized"], prices: {} };
 for (let n = 1; n <= 120; n++) { snap.prices[n + "|Base"] = +(0.01 + n / 2000).toFixed(4); snap.prices[n + "|Foil"] = n === 84 || n === 106 ? null : +(0.08 + n / 400).toFixed(4); snap.prices[n + "|Serialized"] = null; }
 snap.items = Object.fromEntries(Object.entries(snap.prices).filter(([, v]) => v != null).map(([k]) => [k, "Mint" + k.replace("|", "x")]));
@@ -58,6 +61,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.route("https://store.test/**", r => { const req = r.request(), h = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Edit-Code", "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS" };
       if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h });
       if (/\/ledger$/.test(req.url())) return r.fulfill({ headers: h, json: LEDGER });   // P/L, signed in
+      if (/\/report$/.test(req.url())) return r.fulfill({ headers: h, json: REPORT });
       if (/\/moves$/.test(req.url())) return r.fulfill({ headers: h, json: { list: MOVES } });   // redemptions, signed in
       if (/\/goals$/.test(req.url())) { if (req.method() === "PUT") goals = JSON.parse(req.postData()).goals; return r.fulfill({ headers: h, json: { goals, updated: new Date().toISOString() } }); }   // Goals, signed in
       if (req.url().endsWith("/verify")) return r.fulfill({ status: 403, headers: h, json: { error: "wrong code" } });
@@ -97,7 +101,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     r.physRow = pr ? await pr.evaluate(e => e.innerText.replace(/\s+/g, " ")) : "none";
     await pg.click("[data-physx]"); await pg.waitForTimeout(300);
     r.tradeUsd = await pg.evaluate(() => (document.querySelector("#laneGet .item .price small") || {}).textContent + " | " + document.querySelector("#trayGet").textContent + " | " + document.querySelector("#trayGive").textContent);
-    r.noSideways = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.noSideways = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     // My Collection
     await pg.goto(`https://site.test/?c=${A}&cn=Alex`); await pg.waitForTimeout(1500);
     r.ctabsFit = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth; });
@@ -126,7 +130,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click("#ctab-dupes"); await pg.click('[data-dsort="desc"]'); await pg.waitForTimeout(300);
     await pg.screenshot({ path: `${OUT}/${name}-8b-duplicates.png` });
     r.dupesHead = await pg.evaluate(() => document.querySelector("#dupes h4").textContent);
-    r.noSidewaysD = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.noSidewaysD = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     await pg.click("#ctab-cbinder"); await pg.waitForTimeout(200);
     await pg.screenshot({ path: `${OUT}/${name}-9-collection-binder.png` });
     await pg.click('[data-cfilter="all"]'); await pg.waitForTimeout(200);
@@ -146,7 +150,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.waitForSelector("#cbinder .phonecard"); if (await pg.$("#cbinder #qrBox")) await pg.waitForSelector("#cbinder #qrBox svg");
     await pg.locator("#cbinder .phonecard").screenshot({ path: `${OUT}/${name}-9d-done-phone-qr.png` });
     r.qrAfterDone = await pg.evaluate(() => document.querySelector("#cbinder .phonecard svg") ? "QR code" : document.querySelector("#cbinder .phonecard.touch") ? "touch: share/copy link" : "missing");
-    r.noSidewaysC = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.noSidewaysC = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     // Another browser: same marks, asks for the edit code
     await pg.evaluate(() => localStorage.removeItem("swampswap.physcodes")); await pg.reload(); await pg.waitForTimeout(1500);
     await pg.click("#ctab-cbinder"); await pg.click("#physEdit"); await pg.waitForTimeout(200);
@@ -163,13 +167,13 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10b-goals-list.png` });
     await pg.click('[data-gopen="arcana"]'); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10c-goal-detail.png` });
-    r.noSidewaysG = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.noSidewaysG = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10d-goal-editor.png` });
-    r.noSidewaysE = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.noSidewaysE = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     await pg.click("#gCancel"); await pg.click('[data-gview="pl"]'); await pg.waitForTimeout(400);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-11a-pl.png` });
-    r.noSidewaysPL = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.noSidewaysPL = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     r.plProfit = await pg.evaluate(() => [...document.querySelectorAll("#goals .plcards b")].map(b => b.textContent).join(" | "));
     await pg.click("#plAddSell"); await pg.waitForTimeout(200);
     await pg.fill("#plPrice", "120"); await pg.fill("#plYours", "4.5"); await pg.waitForTimeout(100);
@@ -186,6 +190,12 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.selectOption("#gSet", "1"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10e-editor-picked-set.png` });
     r.pickedSet = await pg.evaluate(() => document.querySelectorAll("#goals .gtile").length);
+    // Market report with two opportunities selected (Dec 27)
+    await pg.click("#gCancel"); await pg.click('[data-gview="ask"]'); await pg.waitForTimeout(500);
+    for (const b of (await pg.$$("[data-reppick]")).slice(0, 2)) await b.evaluate(e => { e.scrollIntoView({ block: "center" }); e.click(); });   // the floating total can cover a row at 320px until scrolled
+    await pg.locator("#goals .rep").screenshot({ path: `${OUT}/${name}-12-report.png` });
+    r.noSidewaysRep = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
+    r.repBar = await pg.evaluate(() => document.querySelector("#repPickBar").textContent);
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();

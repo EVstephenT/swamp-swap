@@ -1,6 +1,6 @@
 // Tests for the daily market report (report.js) with fake site files and a fake Claude API. Run: npm test (in store/).
 import { handle } from "../src/index.js";
-import { scheduledReport, pacificHour } from "../src/report.js";
+import { scheduledReport, pacificHour, needsOf, checkReport } from "../src/report.js";
 import { marketStats } from "../../snapshot-market.mjs";
 import { webcrypto as wc } from "node:crypto";
 
@@ -61,7 +61,7 @@ const cpu = process.cpuUsage(cpu0);
 const sent = claude[0], ctx = sent && JSON.parse(sent.messages[0].content.split("\n")[1]);
 check(r.status === 200 && r.body.report.headline === "Quiet day." && env.PHYS.writes === w0 + 1, "written now: one save", r.body);
 check(sent.max_tokens === 10000 && sent.thinking === undefined && sent.output_config.effort === "low", "room for a full report; effort low (Sonnet 5.6 can't turn thinking off)");
-check(sent.model === "claude-sonnet-5-6" && sent.output_config.format.type === "json_schema" && /7 days for trends|7 and 30 days/.test(sent.system + "7 and 30 days") && ctx.market["60|Base"].d1.sales === 2 && ctx.holdings.invAt === "2026-12-26T19:00:00Z" && ctx.needs[0] === "109|Foil" && ctx.customSets[0].name === "All Skulls" && ctx.solUsd === 60, "Claude gets market stats, holdings (with their date), needs, custom sets, SOL rate");
+check(sent.model === "claude-sonnet-5-6" && sent.output_config.format.type === "json_schema" && /7 days for trends|7 and 30 days/.test(sent.system + "7 and 30 days") && ctx.market["60|Base"].d1.sales === 2 && ctx.holdings.invAt === "2026-12-26T19:00:00Z" && ctx.needs.baseSet[0] === "#109 Foil" && ctx.customSets[0].name === "All Skulls" && ctx.solUsd === 60, "Claude gets market stats, holdings (with their date), needs, custom sets, SOL rate");
 check(sent.output_config.format.schema.properties.opportunities.items.required.join() === "num,finish,card,detail,price" && /fill num/.test(sent.system), "card rows carry num + finish (for pictures and what he owns)");
 check(ctx.cardNames["61"] === "The Lowrider" && /#80 The Runner · Foil/.test(sent.system) && /call it "yesterday"/.test(sent.system), "card names sent; cards written with names; d1 = yesterday");
 check(ctx.physicalUSD.cards["60|Base"][0] === 10 && ctx.physicalUSD.promos["prm-02"].v === 159.5, "physical values and promos included");
@@ -70,6 +70,28 @@ console.log(`       (data sent: ${sent.messages[0].content.length} characters; C
 check(sent.messages[0].content.length < 160000, "data stays well under 160k characters");
 check((await call("GET", "/report", undefined, token)).body.usage.input === 30000, "GET /report returns it");
 check((await call("POST", "/report/run", {}, token)).status === 429, "again within 2 hours: refused (no surprise spending)");
+
+console.log("what he needs (Dec 27: custom sets are foils; Base never counts)");
+{
+  // Stephen's real custom sets and the rows Claude got wrong on Dec 27
+  const any = ns => ns.map(num => ({ num, finish: "any" }));
+  const goals = [
+    { name: "Casino", cards: any([14, 16, 18, 19, 22, 23]), missing: [14, 22], left: { 14: 1, 22: 1 }, copies: [{ status: "active" }] },
+    { name: "Holiday", cards: any([50, 51, 52]), missing: [50, 52], left: { 50: 1, 52: 2 }, copies: [{ status: "active" }, { status: "listed" }] },
+    { name: "Done", cards: [{ num: 7, finish: "Serialized" }], missing: [], left: {}, copies: [{ status: "active" }, { status: "sold" }] }];
+  const inv = { cards: [[22, [3, 0, 0, 0], [0, 0], [2, 0, 0, 0]], [103, [1, 1, 1, 0], [0, 0], [0, 0, 0, 0]]], promos: [["prm-01", 2, 0]], sealed: [] };
+  const n = needsOf({ goals, cares: { need: ["36|Foil", "5|Base"], spare: [] }, inv });
+  check(n.sets[0].cards[0] === "#14 Foil" && JSON.stringify(n.sets[0].stillNeeds) === '["#14 Foil","#22 Foil"]' && !/any/.test(JSON.stringify(n.sets)), "sets are sent as \"#14 Foil\", never \"any\"", n.sets[0]);
+  check(n.sets.map(x => x.completeCopies).join() === "0,0,1" && n.sets[1].copiesInProgress === 2, "complete copies worked out here (sold ones left out)", n.sets.map(x => x.completeCopies));
+  check(!n.wanted("22", "Base") && n.wanted("22", "Foil") && n.wanted("22", "Serialized") && n.wanted("5", "Base") && n.wanted("36", "Foil") && !n.wanted("103", "Base") && !n.wanted("103", "Foil"), "#22: Foil yes, Base no; #5 Base (missing from the whole collection) yes");
+  check(!n.wanted("prm-01", "Base") && n.wanted("prm-01", "Foil"), "promos: Base held, Foil still wanted");
+  const row = (num, finish, card) => ({ num, finish, card, detail: "", price: "" });
+  const rep = { opportunities: [row("36", "Foil", "#36"), row("103", "Base", "#103")], whatnot: { ready: [row("", "", "Done copy #1"), row("21", "Foil", "#21")], restock: [row("", "", "Holiday, both copies"), row("22", "Base", "#22 Last Call · Base"), row("103", "Base", "#103 The Sardines · Base"), row("22", "Foil", "#22"), row("5", "Base", "#5")] } };
+  const d = checkReport(rep, n);
+  check(d === 4 && rep.opportunities.length === 1 && rep.whatnot.restock.map(x => x.num + x.finish).join() === "22Foil,5Base" && rep.whatnot.ready.length === 2, "this morning's wrong rows (Holiday from Base spares, #22 Base, #103 Base) are dropped", rep);
+  checkReport(rep, needsOf({ goals: goals.slice(0, 2), cares: { need: [] }, inv })); check(rep.whatnot.ready.length === 1, "no complete copy: no set listed as ready");
+}
+check(/BASE COPY\n  NEVER COUNTS/.test(sent.system) && ctx.customSets[0].stillNeeds[0] === "#109 Foil" && ctx.needs.customSets[0].for === "All Skulls", "Claude gets the finish, what each set still needs, and the rule");
 
 console.log("schedule");
 check(pacificHour(new Date("2026-12-27T14:30:00Z")) === 6 && pacificHour(new Date("2026-12-27T13:30:00Z")) === 5 && pacificHour(new Date("2027-04-01T13:30:00Z")) === 6, "6:30 am Pacific = 14:30 UTC in winter, 13:30 UTC in summer");

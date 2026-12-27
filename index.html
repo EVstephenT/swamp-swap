@@ -387,13 +387,24 @@ body:not(.mode-c) #collection { display: none !important; }
 .trform .trrow select:disabled { opacity: .6; }
 .trform label.gcheck { display: flex; font-size: 13px; color: var(--fg); } .trform label.gcheck input { width: auto; }
 @media (max-width: 640px) { .trform .trrow { grid-template-columns: 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .trform .trrow > label:first-child { grid-column: 1 / -1; } }
+.repopp .set-head { margin-top: 16px; } .repopp .set-head h5 { margin: 0; }
+.rep td.repcard .cpick { flex: none; margin-top: 2px; }
+.repopp .cpickbar .repalso { color: var(--muted); font-size: 13px; }
+/* Phones: card and price on one line, the why underneath */
+@media (max-width: 640px) {
+  .rep table, .rep tbody { display: block; } .rep tr:has(th) { display: none; }
+  .rep tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rep td { border: 0; padding: 2px 0; } .rep td.repcard { min-width: 0; } .rep td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; color: var(--muted); padding-top: 6px; }
+  .rep td.n { white-space: normal; max-width: 110px; padding-left: 8px; }
+}
 .repnotes { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
-.rep td.repcard { display: flex; gap: 10px; align-items: flex-start; min-width: 220px; }
+.rep td.repcard { min-width: 220px; } .rep td.repcard .rc { display: flex; gap: 10px; align-items: flex-start; }
 .rep td.repcard .thumb { width: 52px; flex: none; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 5px; background: var(--panel-2); }
 .rep .own { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
 .rep .own span { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 .rep .own span.on { border-color: var(--you); color: var(--fg); } .rep .own span.no b { color: #f08a8a; font-weight: 500; }
 .rep .own b { font-weight: 600; color: var(--fg); } .rep .own.need { color: var(--club); }
+.ask .row > *, .rep .own span { max-width: 100%; } .ask .chip { text-align: left; }
 .gviews button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 -2px 0 var(--you); }
 .gplbtns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .plcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
@@ -2113,7 +2124,7 @@ const GOALS_WALLET = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
 const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1" };
 const PFIN = { Base: "Base", Foil: "Foil" };   // promo cards in custom sets
 const finLabel = f => GFIN[f] || PFIN[f] || f;
-Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), setup: false, backup: false, newKey: "" } });
+Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, setup: false, backup: false, newKey: "" } });
 const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
 
 // base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
@@ -2343,9 +2354,9 @@ const copyLabel = (g, c) => "#" + (gCopiesOf(g).indexOf(c) + 1);
 // chooses Digital / Physical / Cheapest (g.est), and any card can override it (c.src). A card with no price on the chosen
 // side falls back to the other. Serialized and Cracked Ice have no physical prices.
 const EST = { digital: "Digital", physical: "Physical", cheapest: "Cheapest" };
-function gEstimate(g, c, v) {
+function gEstimate(g, c, v, pe = isPromoNum(c.num) ? promoInfo(c.num) : c.finish === "any" && physP.get(c.num + "|Foil")) {
   const d = v != null && state.usd ? v * state.usd.rate : null;
-  const pe = isPromoNum(c.num) ? promoInfo(c.num) : c.finish === "any" && physP.get(c.num + "|Foil"), p = pe && pe.low != null ? pe.low : null;
+  const p = pe && pe.low != null ? pe.low : null;
   const want = c.src || g.est || "digital";
   let use = want === "cheapest" ? (d == null ? "physical" : p == null ? "digital" : p < d ? "physical" : "digital") : want;
   if (use === "physical" && p == null) use = "digital"; else if (use === "digital" && d == null && p != null) use = "physical";
@@ -2442,6 +2453,8 @@ function askMentions(question) {
   });
   return out;
 }
+// "any" on its own was read as "any copy, Base too" (Dec 27): spell the finish out for Claude
+const askFin = c => c.finish === "any" ? "Foil (Serialized or Cracked Ice also count, Base never)" : c.finish === "Ice" ? "Cracked Ice 1/1" : c.finish;
 function askContext(mentions) {
   const fl = k => { const v = prices.get(k); return v == null ? null : Math.round(v * 10000) / 10000; };
   const pv = (n, f) => { const e = physP.get(n + "|" + f); return e ? { value: e.v, cheapest: e.low, where: e.venue ? VENUE[e.venue] || e.venue : null, basis: e.basis || null } : null; };
@@ -2454,7 +2467,7 @@ function askContext(mentions) {
   });
   const promos = PROMOS.map(p => { const i = promoInfo(p.id) || {}, b = promoCount(p.id, "b"), f = promoCount(p.id, "f"); return { id: p.id.toUpperCase(), name: p.name, rarity: p.rarity, held: { B: b, F: f }, spare: { B: Math.max(0, b - 1), F: Math.max(0, f - 1) }, foilOnly: PROMO_FOIL_ONLY.has(p.id), value: i.v ?? null, cheapest: i.low ?? null, where: i.venue ? VENUE[i.venue] || i.venue : null, basis: i.basis || null }; });
   const sealed = SEALED.map(x => { const i = (physSnap && physSnap.sealed && physSnap.sealed[x.id]) || {}; return { name: x.name, held: promoCount(x.key), value: i.v ?? null }; });
-  const sets = (state.g.list || []).map(g => ({ name: g.name, cards: g.cards.map(c => cardNo(c.num) + " " + c.finish), missing: (g.missing || []).map(cardNo), copiesInProgress: (g.copies || []).filter(c => !c.sold).length, copiesSold: (g.copies || []).filter(c => c.sold).length }));
+  const sets = (state.g.list || []).map(g => ({ name: g.name, cards: g.cards.map(c => cardNo(c.num) + " " + askFin(c)), missing: g.cards.filter(c => (g.missing || []).includes(c.num)).map(c => cardNo(c.num) + " " + askFin(c)), copiesInProgress: (g.copies || []).filter(c => !c.sold).length, copiesSold: (g.copies || []).filter(c => c.sold).length }));
   return {
     legend: "cards rows: [number, name, rarity, set, digital {B Base, F Foil, S Serialized, I Cracked Ice}, physical {B, F}, spare beyond base set {B, F, S, I}, OpenSea floor SOL {B, F, S} (null = no listing), physical USD {B, F} from MudwaterCards.com (value, cheapest copy, where, basis)]",
     solUsd: state.usd ? Math.round(state.usd.rate * 100) / 100 : null,
@@ -2531,15 +2544,64 @@ function repRef(x) {
 // What Stephen owns of a card, from this page's live data (not the report's snapshot), plus what still needs it
 function repOwn(ref) {
   if (!ref) return "";
-  if (isPromoNum(ref.num)) { const b = promoCount(ref.num, "b"), f = promoCount(ref.num, "f"); return `<div class="own"><span${ref.fin === "Base" ? ' class="on"' : ""}>Base <b>${b}</b></span><span${ref.fin === "Foil" ? ' class="on"' : ""}>Foil <b>${f}</b></span></div>`; }
+  // Custom sets that still need this card in this finish ("any foil" never means Base; Stephen, Dec 27)
+  const needSets = repNeedSets(ref).map(g => g.name), need = needSets.length ? `<div class="own need">Needed for: ${needSets.map(esc).join(", ")}</div>` : "";
+  if (isPromoNum(ref.num)) { const b = promoCount(ref.num, "b"), f = promoCount(ref.num, "f"); return `<div class="own"><span${ref.fin === "Base" ? ' class="on"' : ""}>Base <b>${b}</b></span><span${ref.fin === "Foil" ? ' class="on"' : ""}>Foil <b>${f}</b></span></div>${need}`; }
   if (!state.C) return `<div class="own pnote">Loading your cards…</div>`;
   const n = ref.num, d = state.C.cards.get(n) || {}, p = physOf(n);
   const part = (label, fin, dig, phys, spare) => {
     const have = dig + phys, txt = have ? [dig ? `${dig} digital` : "", phys ? `${phys} physical` : ""].filter(Boolean).join(" + ") : "none";
     return `<span class="${[fin === ref.fin ? "on" : "", have ? "" : "no"].join(" ").trim()}">${label} <b>${txt}</b>${spare ? ` · ${spare} spare` : ""}</span>`;
   };
-  const needSets = (state.g.list || []).filter(g => (g.missing || []).includes(n)).map(g => g.name);
-  return `<div class="own">${part("Base", "Base", d.Base || 0, p.b, spareEither(d.Base || 0, p.b, true, true))}${part("Foil", "Foil", d.Foil || 0, p.f, spareEither(d.Foil || 0, p.f, true, true))}${part("Serialized", "Serialized", d.Serialized || 0, 0, spareDigital(n, "Serialized"))}${d[ICE] || ref.fin === ICE ? part("Cracked Ice", ICE, d[ICE] || 0, 0, spareDigital(n, ICE)) : ""}</div>${needSets.length ? `<div class="own need">Needed for: ${needSets.map(esc).join(", ")}</div>` : ""}`;
+  return `<div class="own">${part("Base", "Base", d.Base || 0, p.b, spareEither(d.Base || 0, p.b, true, true))}${part("Foil", "Foil", d.Foil || 0, p.f, spareEither(d.Foil || 0, p.f, true, true))}${part("Serialized", "Serialized", d.Serialized || 0, 0, spareDigital(n, "Serialized"))}${d[ICE] || ref.fin === ICE ? part("Cracked Ice", ICE, d[ICE] || 0, 0, spareDigital(n, ICE)) : ""}</div>${need}`;
+}
+const repNeedSets = ref => (state.g.list || []).filter(g => (g.missing || []).includes(ref.num) && g.cards.some(c => c.num === ref.num && fitsWanted(ref.fin, c.finish)));
+// Does he need this card in this finish: a base set gap, or a custom set still missing it? (Restock shows only these.)
+function repWanted(ref) {
+  if (!ref) return false;
+  if (!state.C || repNeedSets(ref).length) return true;
+  if (isPromoNum(ref.num)) return !promoCount(ref.num, ref.fin === "Foil" ? "f" : "b");
+  const p = physOf(ref.num), ph = ref.fin === "Base" ? p.b : ref.fin === "Foil" ? p.f : 0;
+  return !digCount(ref.num, ref.fin) && !ph;
+}
+// Selecting opportunities (Stephen, Dec 27): "select cards and see the estimated cost just as I would do in the custom
+// sets section… tie those together". A row whose card a custom set is collecting right now shares that set's selection
+// and price choice (D / P); any other row (a base set gap) keeps its own here, priced at the cheapest copy by default.
+const repKey = ref => ref.num + "|" + ref.fin, repKeyRef = k => { const i = k.indexOf("|"); return { num: parseNum(k.slice(0, i)), fin: k.slice(i + 1) }; };
+function repLinks(ref) {
+  const out = [];
+  for (const g of state.g.list || []) {
+    if (!g.cards.some(c => c.num === ref.num && fitsWanted(ref.fin, c.finish))) continue;
+    const x = gStats(g).miss.find(m => m.num === ref.num); if (x && gPickable(x)) out.push({ g, x });
+  }
+  return out;
+}
+function repItem(ref) {   // { links, x (price + estimate, as in custom sets), on (selected), can (has a price) }
+  const links = repLinks(ref), key = repKey(ref);
+  if (links.length) return { ref, links, x: links[0].x, can: true, on: links.every(l => state.g.picks.has(pickKey(l.g, ref.num))) };
+  const promo = isPromoNum(ref.num), v = promo ? null : prices.has(key) ? prices.get(key) : undefined, c = { num: ref.num, finish: ref.fin, src: state.g.repSrc[key] };
+  const x = Object.assign(c, { v, est: gEstimate({ est: "cheapest" }, c, v, promo ? promoInfo(ref.num) : physP.get(key)) }), can = v != null || x.est.e != null;
+  return { ref, links, x, can, on: can && state.g.repPicks.has(key) };
+}
+function repSetPick(ref, on) {
+  const links = repLinks(ref), G = state.g;
+  if (links.length) links.forEach(l => { const k = pickKey(l.g, ref.num); if (on) G.picks.add(k); else G.picks.delete(k); });
+  else if (on) G.repPicks.add(repKey(ref)); else G.repPicks.delete(repKey(ref));
+}
+function repItems() {   // the opportunity rows that are cards, each card once
+  const rec = state.g.report, a = rec && rec.report && rec.report.opportunities, seen = new Set(); if (!state.C || !Array.isArray(a)) return [];
+  return a.map(repRef).filter(r => r && !seen.has(repKey(r)) && seen.add(repKey(r))).map(repItem);
+}
+function repPickBar() {
+  const pk = repItems().filter(i => i.on); if (!pk.length) return "";
+  const sets = [...new Set(pk.flatMap(i => i.links.map(l => l.g.name)))];
+  return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span><button type="button" class="linkish" id="repPickClear">Clear</button>`;
+}
+function renderRepPick() {
+  const its = repItems(), can = its.filter(i => i.can), bar = $("#repPickBar"), all = $("#repPickAll");
+  document.querySelectorAll("#goals input[data-reppick]").forEach(el => { const i = its.find(y => repKey(y.ref) === el.dataset.reppick); el.checked = !!(i && i.on); });
+  if (all) all.textContent = can.length && can.every(i => i.on) ? "Select none" : "Select all";
+  if (bar) { bar.innerHTML = repPickBar(); bar.hidden = !bar.innerHTML; }
 }
 function reportHtml() {
   const G = state.g, rec = G.report, st = G.reportStatus;
@@ -2549,19 +2611,27 @@ function reportHtml() {
   if (!rec) return `<article class="set rep">${head}<p class="pnote">${st === "error" ? "Couldn't load the report." : "No report yet. The first one arrives at 6:30 am Pacific, or write one now (≈ 15¢)."}</p></article>`;
   const R = rec.report || {}, list = a => Array.isArray(a) ? a : [];
   // Card rows: picture + name + what he owns of it (live), then why, then price (Stephen, Dec 26)
-  const rows = (a, cols) => list(a).length ? `<table><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${list(a).map(x => {
+  const rows = (a, cols, pick) => list(a).length ? `<table><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${list(a).map(x => {
     const ref = repRef(x), img = ref ? cardArt(ref.num, ref.fin, 256) : "";
-    return `<tr><td class="repcard">${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : ""}<div><div>${esc(x.card)}</div>${repOwn(ref)}</div></td><td>${esc(x.detail)}</td><td class="n">${esc(x.price)}</td></tr>`;
+    const it = pick && ref && state.C ? repItem(ref) : null, k = it && repKey(ref);
+    const box = !it ? "" : it.can ? `<input type="checkbox" class="cpick" data-reppick="${esc(k)}"${it.on ? " checked" : ""} aria-label="Select ${esc(x.card)}">` : `<input type="checkbox" class="cpick" disabled aria-label="${esc(x.card)}: no price">`;
+    return `<tr><td class="repcard"><div class="rc">${box}${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : ""}<div><div>${esc(x.card)}</div>${repOwn(ref)}</div></div></td><td>${esc(x.detail)}</td><td class="n">${esc(x.price)}${it && it.can ? estPick(it.x, s => `data-repsrc="${esc(k)}|${s}"`) : ""}</td></tr>`;
   }).join("")}</table>` : `<p class="pnote">Nothing today.</p>`;
+  // Checked against his live cards: restock = single cards he really needs (Base only when missing from the whole
+  // collection); a custom set copy is "ready" only if one is complete
+  const restock = list(R.whatnot && R.whatnot.restock).filter(x => repWanted(repRef(x)));
+  const setReady = !state.C || (G.list || []).some(g => gStats(g).complete > 0), ready = list(R.whatnot && R.whatnot.ready).filter(x => repRef(x) || setReady);
+  const canPick = repItems().filter(i => i.can), bar = repPickBar();
   const bullets = a => list(a).length ? `<ul>${list(a).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="pnote">Nothing today.</p>`;
   const when = new Date(rec.at), cost = rec.usage ? (rec.usage.input * ASK_PRICE.in + rec.usage.output * ASK_PRICE.out) / 1e6 : null;
   const age = t => t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unknown";
   return `<article class="set rep">${head}
     <p class="rephead">${esc(R.headline || "")}</p>
     <p class="pnote">${when.toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last 1, 7 and 30 full days · market data ${esc(age(rec.data && rec.data.marketUpdated))} · your cards as of ${esc(age(rec.data && rec.data.invAt))}</p>
-    <h5>Opportunities for you</h5>${rows(R.opportunities, ["Card", "Why", "Price"])}
-    <h5>Whatnot</h5>${rows(R.whatnot && R.whatnot.ready, ["Ready to list", "Notes", "Start at"])}
-    ${list(R.whatnot && R.whatnot.restock).length ? `<h6>Restock</h6>${rows(R.whatnot.restock, ["Card", "For", "Price"])}` : ""}
+    <div class="repopp"><div class="set-head"><h5>Opportunities for you</h5>${canPick.length ? `<button type="button" class="linkish" id="repPickAll">${canPick.every(i => i.on) ? "Select none" : "Select all"}</button>` : ""}</div>${rows(R.opportunities, ["Card", "Why", "Price"], true)}
+    <div class="cpickbar" id="repPickBar" role="status" aria-live="polite"${bar ? "" : " hidden"}>${bar}</div></div>
+    <h5>Whatnot</h5>${rows(ready, ["Ready to list", "Notes", "Start at"])}
+    ${restock.length ? `<h6>Restock</h6>${rows(restock, ["Card", "For", "Price"])}` : ""}
     ${list(R.whatnot && R.whatnot.priceCheck).length ? `<h6>Price check</h6>${bullets(R.whatnot.priceCheck)}` : ""}
     <h5>Selling signals</h5>${bullets(R.selling)}
     ${list(R.numbers).length ? `<div class="repnums">${list(R.numbers).map(x => `<div><b>${esc(x.value)}</b><span>${esc(x.label)}</span></div>`).join("")}</div>` : ""}
@@ -2842,7 +2912,7 @@ function goalDetail(g) {
   const rows = order.map(x => {
     const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
     const promo = isPromoNum(x.num);
-    return `<div class="crow pick${x.have ? " ghave" : ""}">${gPickable(x) ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(x.num) ? " checked" : ""} aria-label="Select ${cardNo(x.num)} ${esc(c.name)}">` : `<span></span>`}
+    return `<div class="crow pick${x.have ? " ghave" : ""}">${gPickable(x) ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(pickKey(g, x.num)) ? " checked" : ""} aria-label="Select ${cardNo(x.num)} ${esc(c.name)}">` : `<span></span>`}
       <img class="thumb" src="${esc(cardArt(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">${cardNo(x.num)} ${esc(c.name)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
@@ -2852,7 +2922,7 @@ function goalDetail(g) {
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
       <div class="ctools"><span class="sorts" role="group" aria-label="Sort">${[["asc", "Price ↑"], ["desc", "Price ↓"], ["num", "Card #"], ["rarity", "Rarity"]].map(([k, l]) => `<button type="button" data-gsort="${k}" aria-pressed="${by === k}">${l}</button>`).join("")}</span>
-        <button type="button" class="linkish" id="gPickAll"${st.miss.some(gPickable) ? "" : " hidden"}>${st.miss.some(gPickable) && st.miss.filter(gPickable).every(x => state.g.picks.has(x.num)) ? "Select none" : "Select all"}</button></div></div>
+        <button type="button" class="linkish" id="gPickAll"${st.miss.some(gPickable) ? "" : " hidden"}>${st.miss.some(gPickable) && st.miss.filter(gPickable).every(x => state.g.picks.has(pickKey(g, x.num))) ? "Select none" : "Select all"}</button></div></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-galerts role="switch" aria-checked="${g.alerts}"><span class="track" aria-hidden="true"></span><span>Telegram alerts</span></button>
       <span class="fxnote">${g.alerts ? `Swamp Watch pings you on every listing of a card's finish while your ${st.target} cop${st.target === 1 ? "y" : "ies"} in progress need it, 🎯 when it's at or under your target price.` : "Off: no Telegram messages for this custom set."}</span>
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
@@ -2870,21 +2940,26 @@ function goalDetail(g) {
 }
 // Per-card choice for estimates: D / P buttons; the one used is lit; tapping the card's own choice again goes back to the
 // custom set's choice. Shows the cheapest physical copy's price (what the estimate uses for physical).
-function estPick(x) {
+function estPick(x, attr = k => `data-gsrc="${x.num}|${k}"`) {
   const E = x.est, on = k => E.use === k, own = k => x.src === k;
-  const btn = (k, label, price, tip) => `<button type="button" class="ep${on(k) ? " on" : ""}${own(k) ? " own" : ""}" data-gsrc="${x.num}|${k}" aria-pressed="${on(k)}" title="${esc(tip)}"${price == null ? " disabled" : ""}>${label} ${price == null ? "—" : money(price)}</button>`;
+  const btn = (k, label, price, tip) => `<button type="button" class="ep${on(k) ? " on" : ""}${own(k) ? " own" : ""}" ${attr(k)} aria-pressed="${on(k)}" title="${esc(tip)}"${price == null ? " disabled" : ""}>${label} ${price == null ? "—" : money(price)}</button>`;
   if (isPromoNum(x.num)) return `<span class="epick">${btn("physical", "P", E.p, `Physical: cheapest copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""} (MudwaterCards gives one price per promo)`)}</span>`;
   return `<span class="epick" role="group" aria-label="Price #${x.num} as">${btn("digital", "D", E.d, "Digital: OpenSea floor in USD")}${btn("physical", "P", E.p, `Physical: cheapest printed copy${E.pVenue ? " on " + (VENUE[E.pVenue] || E.pVenue) : ""}, incl. stated shipping`)}</span>${x.src ? `<small class="epnote">your pick</small>` : E.fell ? `<small class="epnote">no ${E.want} price</small>` : ""}`;
 }
 const estTotal = t => `<b>${money(t.usd)}</b>${t.dUsd && t.pUsd ? `<small class="esplit">${money(t.dUsd)} digital (${sol(t.dSol)}) + ${money(t.pUsd)} physical</small>` : t.pUsd ? `<small class="esplit">all physical</small>` : t.dUsd ? `<small class="esplit">all digital (${sol(t.dSol)})</small>` : ""}${t.none ? ` + ${t.none} with no price` : ""}`;
+// Selected cards (Dec 27): one shared list for the custom sets and the market report, "custom set id|card"
+const pickKey = (g, num) => g.id + "|" + num;
+function pickSum(pk) {   // the total for selected cards, each priced as chosen (D or P)
+  const s = pk.reduce((t, x) => t + (x.v || 0), 0), eu = pk.reduce((t, x) => t + (x.est.e || 0), 0);
+  return state.usd && pk.some(x => x.est.use === "physical" || x.v == null) ? `<b>${money(eu)}</b> <span class="usd">as picked</span>` : `<b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}`;
+}
 const gPickable = x => !x.have && (x.v != null || (x.est && x.est.e != null));
 function renderGoalPick() {
   const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
-  const st = gStats(g), can = st.miss.filter(gPickable), pk = can.filter(x => state.g.picks.has(x.num)), s = pk.reduce((t, x) => t + (x.v || 0), 0);
+  const st = gStats(g), can = st.miss.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
   const all = $("#gPickAll"); if (all) { all.textContent = can.length && pk.length === can.length ? "Select none" : "Select all"; all.hidden = !can.length; }
   bar.hidden = !pk.length;
-  const eu = pk.reduce((t, x) => t + (x.est.e || 0), 0), phys = pk.some(x => x.est.use === "physical");
-  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${state.usd && (phys || pk.some(x => x.v == null)) ? `<b>${money(eu)}</b> <span class="usd">as picked</span>` : `<b>${sol(s)}</b>${state.usd ? ` <span class="usd">≈ ${usd(s)}</span>` : ""}`}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
+  bar.innerHTML = pk.length ? `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected</span><span class="cpsum">${pickSum(pk)}</span><button type="button" class="linkish" id="gPickClear">Clear</button>` : "";
 }
 // ---------- P/L: profit and loss for goal sets (Stephen, Dec 24, 2026) ----------
 // OpenSea buys arrive by themselves (Swamp Watch logs every buy by his wallet, with SOL and the USD value at the time);
@@ -3057,6 +3132,16 @@ document.addEventListener("click", e => {
   const G = state.g, at = sel => t.closest(sel);
   if (at("#askGo")) { askRun(); return; }
   if (at("#repRun")) { reportRun(); return; }
+  if (at("#repPickAll")) { const can = repItems().filter(i => i.can), on = can.every(i => i.on); can.forEach(i => repSetPick(i.ref, !on)); return renderRepPick(); }
+  if (at("#repPickClear")) { repItems().forEach(i => repSetPick(i.ref, false)); return renderRepPick(); }
+  if (at("[data-repsrc]")) {   // price as D or P: a custom set's card changes in the custom set too
+    const v = at("[data-repsrc]").dataset.repsrc, k = v.slice(v.lastIndexOf("|") + 1), ref = repKeyRef(v.slice(0, v.lastIndexOf("|"))), links = repLinks(ref);
+    if (links.length) {
+      const cs = links.map(l => l.g.cards.find(c => c.num === ref.num)), off = cs[0].src === k;
+      cs.forEach(c => { if (off) delete c.src; else c.src = k; }); gSave();
+    } else if (G.repSrc[repKey(ref)] === k) delete G.repSrc[repKey(ref)]; else G.repSrc[repKey(ref)] = k;
+    return renderGoals();
+  }
   if (at("[data-askq]")) { const ta = $("#askQ"); if (ta) { ta.value = at("[data-askq]").dataset.askq; G.askQ = ta.value; ta.focus(); } return; }
   if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plForm = null; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
   if (at("#plRetry")) return plLoad();
@@ -3248,7 +3333,7 @@ document.addEventListener("click", e => {
     return;
   }
   if (at("#gNew")) { G.edit = { id: null, name: "", cards: [], tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }
-  const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.picks = new Set(); return renderGoals(); }
+  const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; return renderGoals(); }
   if (at("#gBack")) { G.open = null; return renderGoals(); }
   const gs = at("[data-gsort]"); if (gs) { G.sort = gs.dataset.gsort; return renderGoals(); }
   if (at("[data-gphysalerts]")) { const g = G.list.find(x => x.id === G.open); g.physAlerts = !g.physAlerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
@@ -3263,12 +3348,12 @@ document.addEventListener("click", e => {
   }
   if (at("#gPickAll")) {
     const g = G.list.find(x => x.id === G.open); if (!g) return;
-    const can = gStats(g).miss.filter(gPickable).map(x => x.num), on = can.length && can.every(n => G.picks.has(n));
-    can.forEach(n => on ? G.picks.delete(n) : G.picks.add(n));
-    document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = G.picks.has(parseNum(i.dataset.gpick)); });
+    const can = gStats(g).miss.filter(gPickable).map(x => x.num), on = can.length && can.every(n => G.picks.has(pickKey(g, n)));
+    can.forEach(n => on ? G.picks.delete(pickKey(g, n)) : G.picks.add(pickKey(g, n)));
+    document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = G.picks.has(pickKey(g, i.dataset.gpick)); });
     return renderGoalPick();
   }
-  if (at("#gPickClear")) { G.picks.clear(); document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = false; }); return renderGoalPick(); }
+  if (at("#gPickClear")) { for (const k of [...G.picks]) if (k.startsWith(G.open + "|")) G.picks.delete(k); document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = false; }); return renderGoalPick(); }
   // editor
   const tg = at("[data-gtoggle]"); if (tg && G.edit) { const n = parseNum(tg.dataset.gtoggle), i = G.edit.cards.findIndex(c => c.num === n); if (i >= 0) G.edit.cards.splice(i, 1); else gAddCards([n]); G.edit.name = $("#gName").value; return renderGoals(); }
   const et = at("[data-getribe]"); if (et) { G.edit.name = $("#gName").value; G.edit.tribe = et.dataset.getribe; G.edit.set = "all"; return renderGoals(); }
@@ -3296,7 +3381,8 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   const G = state.g;
-  if (t.dataset.gpick) { if (t.checked) G.picks.add(parseNum(t.dataset.gpick)); else G.picks.delete(parseNum(t.dataset.gpick)); return renderGoalPick(); }
+  if (t.dataset.gpick) { const k = G.open + "|" + t.dataset.gpick; if (t.checked) G.picks.add(k); else G.picks.delete(k); return renderGoalPick(); }
+  if (t.dataset.reppick) { repSetPick(repKeyRef(t.dataset.reppick), t.checked); return renderRepPick(); }
   if (t.dataset.gtarget) {
     const g = G.list.find(x => x.id === G.open), c = g && g.cards.find(x => x.num === parseNum(t.dataset.gtarget)); if (!c) return;
     const v = t.value === "" ? null : Number(t.value); c.target = v != null && v > 0 && v < 100000 ? Math.round(v * 10000) / 10000 : null;

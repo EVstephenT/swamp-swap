@@ -85,7 +85,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   await sleep(900);
   const rq = claude[0], rctx = rq && JSON.parse(rq.messages[0].content.split("\n")[1]);
   check(rctx && rctx.holdings.cards.length === inv.cards.length && rctx.market["60|Base"].d1.sales === 2, "the report gets his holdings and the market summary");
-  check(/Prestige floors firmed up/.test(G().textContent) && /Opportunities for you/.test(G().textContent) && /#109 Fossil Record/.test(G().textContent) && /All Skulls copy #1/.test(G().textContent) && /Selling signals/.test(G().textContent) && /Cosmic led the week/.test(G().textContent), "report shows: headline, opportunities, Whatnot, selling, trends");
+  check(/Prestige floors firmed up/.test(G().textContent) && /Opportunities for you/.test(G().textContent) && /#109 Fossil Record/.test(G().textContent) && !/All Skulls copy #1/.test(G().textContent) && /Selling signals/.test(G().textContent) && /Cosmic led the week/.test(G().textContent), "report shows: headline, opportunities, Whatnot, selling, trends (a set copy isn't listed as ready when none is complete)");
   const repText = p.d.querySelector(".rep").textContent, order = ["Opportunities for you", "Whatnot", "Selling signals", "Price moves", "Trends"].map(t => repText.indexOf(t));
   check(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), "sections in the agreed order: Opportunities first, then Whatnot", order);
   const opp = p.d.querySelector(".rep table tr:nth-child(2)");
