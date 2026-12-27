@@ -49,9 +49,12 @@ Rules:
 - trends: 2-5 short points (tribes, rarities, finishes, volume). numbers: 3-4 headline figures.
 - Write every card as number, name and finish, e.g. "#80 The Runner · Foil" (names are in cardNames; promos as
   "PRM-02 The Joyride"). The "d1" window is yesterday (a full day), not the last 24 hours: call it "yesterday".
+- In every card row also fill num (the card number as text, e.g. "80", or a promo id, e.g. "prm-02") and finish
+  ("Base", "Foil", "Serialized" or "Cracked Ice 1/1"); for a row that isn't one card (a set copy), use "" for both.
 - Keep each detail under 20 words. Money as $12.34, SOL as 0.54 SOL. Short, plain, practical. Not financial advice.`;
 
-const row = { type: "object", properties: { card: { type: "string" }, detail: { type: "string" }, price: { type: "string" } }, required: ["card", "detail", "price"], additionalProperties: false };
+// num / finish let Swamp Swap show the card's picture and what Stephen owns of it next to each row (Dec 26)
+const row = { type: "object", properties: { num: { type: "string" }, finish: { type: "string" }, card: { type: "string" }, detail: { type: "string" }, price: { type: "string" } }, required: ["num", "finish", "card", "detail", "price"], additionalProperties: false };
 const SCHEMA = {
   type: "object",
   properties: {

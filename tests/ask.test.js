@@ -88,6 +88,13 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   check(/Prestige floors firmed up/.test(G().textContent) && /Opportunities for you/.test(G().textContent) && /#109 Fossil Record/.test(G().textContent) && /All Skulls copy #1/.test(G().textContent) && /Selling signals/.test(G().textContent) && /Cosmic led the week/.test(G().textContent), "report shows: headline, opportunities, Whatnot, selling, trends");
   const repText = p.d.querySelector(".rep").textContent, order = ["Opportunities for you", "Whatnot", "Selling signals", "Price moves", "Trends"].map(t => repText.indexOf(t));
   check(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), "sections in the agreed order: Opportunities first, then Whatnot", order);
+  const opp = p.d.querySelector(".rep table tr:nth-child(2)");
+  const exp109 = p.w.eval(`(() => { const d = state.C.cards.get(109) || {}, ph = physOf(109); return { f: (d.Foil || 0) + ph.f, b: (d.Base || 0) + ph.b }; })()`);
+  check(opp && opp.querySelector("img.thumb") && /109/.test(p.w.eval(`artFor(109, "Foil", 256)`) ? opp.querySelector("img.thumb").getAttribute("src") === p.w.eval(`artFor(109, "Foil", 256)`) && "109" : ""), "opportunity row: the card's Foil picture (read from \"#109 … · Foil\" in an older report)");
+  const own = opp && opp.querySelector(".own").textContent;
+  check(own && /Base/.test(own) && /Foil/.test(own) && opp.querySelector(".own span.on").textContent.startsWith("Foil") && (exp109.f ? !/Foil none/.test(own) : /Foil none/.test(own)), "what you own of it, live, with the report's finish highlighted", own);
+  check(p.w.eval(`JSON.stringify([repRef({ num: "prm-02", finish: "Base", card: "x" }), repRef({ num: "61", finish: "Serialized", card: "x" }), repRef({ card: "All Skulls copy #1" }), repRef({ card: "#61 The Lowrider · Foil" })])`) === '[{"num":"prm-02","fin":"Base"},{"num":61,"fin":"Serialized"},null,{"num":61,"fin":"Foil"}]', "num / finish used when given; older text read only when the card's name is there (\"copy #1\" isn't card #1)", p.w.eval(`JSON.stringify([repRef({ card: "All Skulls copy #1" })])`));
+  check(p.w.eval(`repRef({ num: "", finish: "", card: "All Skulls copy" })`) === null, "a row that isn't a card: no picture");
   check(/≈ 8\.5¢/.test(G().textContent), "cost shown", p.d.querySelector(".rep .askcost") && p.d.querySelector(".rep .askcost").textContent);
   click("#repRun"); await sleep(600);
   check(/less than 2 hours ago/.test(G().textContent) && claude.length === 1, "again right away: refused, nothing spent");
