@@ -64,6 +64,16 @@ for (const [bad, why] of [
   [{ ...sale, qty: 0 }, "quantity 0"], [{ ...sale, price: -1 }, "negative price"], [{ ...sale, cur: "EUR" }, "currency"], [{ ...sale, goal: "Bad Goal" }, "goal id"]
 ]) check(cleanManual([bad]) === null, `refused: ${why}`);
 check(cleanManual([sale, { ...pbuy, id: "m1" }]) === null, "refused: same id twice");
+console.log("trades (Dec 26)");
+{
+  const gave = { ...sale, id: "tA1", type: "sell", market: "Trade", trade: "tabc", val: 73.41, who: "@chatbuddy" };
+  const got = { ...pbuy, id: "tA2", type: "buy", num: "prm-02", finish: "Base", market: "Trade", trade: "tabc", val: 159.5, who: "@chatbuddy" };
+  const ok = cleanManual([gave, got]);
+  check(ok && ok[0].trade === "tabc" && ok[0].val === 73.41 && ok[1].num === "prm-02" && ok[1].who === "@chatbuddy", "trade sides kept: trade id, value at trade time, who");
+  check(cleanManual([sale])[0].trade === undefined, "ordinary entries unchanged");
+  check(cleanManual([{ ...gave, trade: "bad id" }]) === null && cleanManual([{ ...gave, val: -5 }]) === null, "refused: bad trade id, negative value");
+}
+
 check(cleanManual([{ ...pbuy, num: "prm-03", finish: "Base" }])[0].num === "prm-03" && cleanManual([{ ...pbuy, num: "prm-09", finish: "Base" }]) === null, "P/L entries can be ApeFest promo cards (prm-01..08)");
 check(cleanManual([{ ...sale, type: "cost", item: "Redemption fee" }])[0].type === "cost" && cleanManual([{ ...pbuy, num: null, item: "Mudwater Pack" }])[0].item === "Mudwater Pack", "cost entries and items (packs) are allowed");
 r = await call("PUT", "/ledger", { manual: [sale], assign: {}, rates: { Whatnot: 6.5 } }, tok);

@@ -175,7 +175,14 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.fill("#plPrice", "120"); await pg.fill("#plYours", "4.5"); await pg.waitForTimeout(100);
     r.saleFees = await pg.evaluate(() => document.querySelector("#plMFees").value + " | " + document.querySelector("#plKeep").textContent);
     await pg.locator("#goals .plform").screenshot({ path: `${OUT}/${name}-11b-pl-add-sale.png` });
-    await pg.click("#plCancel"); await pg.click('[data-gview="goals"]'); await pg.click('[data-gopen="arcana"]'); await pg.click("#gEdit"); await pg.waitForTimeout(200);
+    await pg.click("#plCancel");
+    // Trade log (Dec 26)
+    await pg.click("#trNew"); await pg.waitForTimeout(150);
+    for (const [sel, v] of [['[data-tr="gave:0:num"]', "elevator ride"]]) { await pg.fill(sel, v); await pg.press(sel, "Tab"); }
+    await pg.click('[data-tradd="gave"]'); await pg.fill('[data-tr="gave:1:num"]', "82"); await pg.press('[data-tr="gave:1:num"]', "Tab");
+    await pg.fill('[data-tr="got:0:num"]', "PRM-02"); await pg.press('[data-tr="got:0:num"]', "Tab"); await pg.fill("#trWho", "@chatbuddy"); await pg.waitForTimeout(200);
+    await pg.locator("#goals .trform").screenshot({ path: `${OUT}/${name}-11c-trade.png` });
+    await pg.click("#trCancel"); await pg.click('[data-gview="goals"]'); await pg.click('[data-gopen="arcana"]'); await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.selectOption("#gSet", "1"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10e-editor-picked-set.png` });
     r.pickedSet = await pg.evaluate(() => document.querySelectorAll("#goals .gtile").length);

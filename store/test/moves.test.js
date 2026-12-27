@@ -45,6 +45,8 @@ check(r.body.batch.status === "arrived" && r.body.batch.arrived === "2026-12-30"
 r = await call("PUT", "/moves", { id: rid, status: "redeemed" }, tok);
 check(r.body.batch.status === "redeemed" && r.body.batch.arrived === null, "undo arrived");
 check((await call("PUT", "/moves", { id: doc.list[0].id, status: "ignored" }, tok)).body.batch.status === "ignored", "mark not a redemption");
+check((await call("PUT", "/moves", { id: doc.list[0].id, status: "traded" }, tok)).body.batch.status === "traded", "mark as sent in a trade (Dec 26)");
+await call("PUT", "/moves", { id: doc.list[0].id, status: "ignored" }, tok);
 check((await call("PUT", "/moves", { id: rid, status: "gone" }, tok)).status === 400 && (await call("PUT", "/moves", { id: "nope", status: "new" }, tok)).status === 404 && (await call("PUT", "/moves", { id: rid, status: "arrived", date: "soon" }, tok)).status === 400, "bad changes refused");
 await logMove(env, { to: O, time: 1798400000, items: [it("Dddddddddddddddddddddddddddddddddddddddddd5", 5, "Foil")] });
 doc = JSON.parse(env.PHYS.m.get("owner:moves"));

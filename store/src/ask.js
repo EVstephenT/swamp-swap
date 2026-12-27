@@ -42,8 +42,13 @@ How to answer:
 - Show money as $12.34 and SOL as 0.54 SOL. Keep notes short and practical. This isn't financial advice; don't lecture.
 - verdict: one or two sentences, the direct answer. tone: good / bad / mixed / info.
 - table: the key numbers as columns + rows of short strings (empty columns and rows if a table doesn't help).
-- notes: up to 6 short caveats or next steps.`;
+- notes: up to 6 short caveats or next steps.
+- trade: for a trade question, the cards in the deal you recommend or that were asked about, from Stephen's side:
+  gave = what Stephen gives, got = what he gets. num = card number as text ("60") or promo id ("prm-02"); finish =
+  "Base", "Foil", "Serialized" or "Cracked Ice 1/1"; kind = "physical" or "digital" (promos are physical); qty. Empty
+  arrays when it isn't a trade.`;
 
+const TRADE_ITEM = { type: "object", properties: { num: { type: "string" }, finish: { type: "string" }, kind: { type: "string", enum: ["digital", "physical"] }, qty: { type: "integer" } }, required: ["num", "finish", "kind", "qty"], additionalProperties: false };
 const SCHEMA = {
   type: "object",
   properties: {
@@ -54,9 +59,11 @@ const SCHEMA = {
       properties: { columns: { type: "array", items: { type: "string" } }, rows: { type: "array", items: { type: "array", items: { type: "string" } } } },
       required: ["columns", "rows"], additionalProperties: false
     },
-    notes: { type: "array", items: { type: "string" } }
+    notes: { type: "array", items: { type: "string" } },
+    // Trade questions (Dec 26): the cards on each side, so Swamp Swap can pre-fill "Log this trade"
+    trade: { type: "object", properties: { gave: { type: "array", items: TRADE_ITEM }, got: { type: "array", items: TRADE_ITEM } }, required: ["gave", "got"], additionalProperties: false }
   },
-  required: ["verdict", "tone", "table", "notes"],
+  required: ["verdict", "tone", "table", "notes", "trade"],
   additionalProperties: false
 };
 

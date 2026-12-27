@@ -2,14 +2,14 @@
 // "transfer" events and sends them here with logMove (service binding only). A BAYC redemption (digital → physical)
 // looks exactly like a move to another wallet, so each batch starts as "new" and Stephen marks it on the page:
 //   new → redeemed ("on the way") → arrived (the page then adds the cards to his physical counts)
-//   new → ignored (not a redemption)
+//   new → ignored (not a redemption) · new → traded (sent in a trade; the trade log marks it, Dec 26)
 // KV owner:moves = { list: [ { id, to, time, items: [{ id, name, num|null, finish|null, pack }], status, redeemed, arrived } ] }
 // One batch per destination address: a redemption's several lock transactions all go to the same order account.
 import { signedIn } from "./goals.js";
 
 const MAX_BATCHES = 300, MAX_ITEMS = 400;
 const FIN = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
-const STATUS = ["new", "redeemed", "arrived", "ignored"];
+const STATUS = ["new", "redeemed", "arrived", "ignored", "traded"];   // traded: sent in a trade (Dec 26)
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;   // Solana address (base58)
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -52,7 +52,7 @@ export async function handleMoves(req, env, json, readBody) {
     if (!x) return json({ error: "not found" }, 404);
     if (!STATUS.includes(b.status) || (b.date != null && !DAY.test(String(b.date)))) return json({ error: "bad change" }, 400);
     x.status = b.status;
-    if (b.status === "new" || b.status === "ignored") { x.redeemed = null; x.arrived = null; }
+    if (b.status === "new" || b.status === "ignored" || b.status === "traded") { x.redeemed = null; x.arrived = null; }
     if (b.status === "redeemed") { x.redeemed = b.date || x.redeemed || new Date(x.time * 1000).toISOString().slice(0, 10); x.arrived = null; }
     if (b.status === "arrived") { x.redeemed = x.redeemed || new Date(x.time * 1000).toISOString().slice(0, 10); x.arrived = b.date || new Date().toISOString().slice(0, 10); }
     await env.PHYS.put("owner:moves", JSON.stringify(doc));

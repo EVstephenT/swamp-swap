@@ -11,13 +11,15 @@
 //                 tx, goals: [ids of goals that wanted this card/finish when it was bought] }
 // manual entry: { id, date "YYYY-MM-DD", type "buy"|"sell"|"cost" (fees, supplies, redemption), kind "physical"|"digital", num|null, finish|null, qty,
 //                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, copy (custom set copy id)|null,
-//                 sets (sales: how many sets), item (pack, box, … when not a card or a set), market, note }
+//                 sets (sales: how many sets), item (pack, box, … when not a card or a set), market, note,
+//                 trade, val, who (trades only: trade id, value at trade time in USD, who it was with) }
 // rates:        { "<marketplace>": percent }   Stephen's adjusted fee rates (e.g. Whatnot commission)
 // assign:       { "<auto id>": { goal: id|null, hidden: bool, copy: id|null } }   Stephen's goal choice for an auto entry, or hide it
 import { signedIn } from "./goals.js";
 
 const MAX_LEDGER_BODY = 524288, MAX_MANUAL = 2000, MAX_AUTO = 5000;
 const FIN = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
+const TRADE = /^t[a-z0-9]{1,20}$/;
 const ID = /^[a-z0-9-]{1,100}$/i, GOAL = /^[a-z0-9]{1,20}$/, COPY = /^c[a-z0-9]{1,15}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
@@ -47,8 +49,14 @@ export function cleanManual(list) {
     const qty = num(e.qty, 1, 999), price = num(e.price, 0, 1e7), usd = num(e.usd, 0, 1e9), fees = num(e.fees || 0, 0, 1e7);
     const sets = num(e.sets || 0, 0, 99), goal = e.goal == null || e.goal === "" ? null : String(e.goal), copy = e.copy == null || e.copy === "" ? null : String(e.copy);
     if (!Number.isInteger(qty) || price === null || usd === null || fees === null || !Number.isInteger(sets) || (goal !== null && !GOAL.test(goal)) || (copy !== null && !COPY.test(copy))) return null;
+    // Trades (Dec 26): each card given is a "sell" and each card received a "buy", linked by trade id; val = that card's
+    // value at trade time (USD, all copies), so the trade's paper result can be shown
+    const trade = e.trade == null || e.trade === "" ? null : String(e.trade), val = e.val == null || e.val === "" ? null : num(e.val, 0, 1e9);
+    if ((trade !== null && !TRADE.test(trade)) || (e.val != null && e.val !== "" && val === null)) return null;
     ids.add(id);
-    out.push({ id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, item: str(e.item, 40), market: str(e.market, 40), note: str(e.note, 200) });
+    const rec = { id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, item: str(e.item, 40), market: str(e.market, 40), note: str(e.note, 200) };
+    if (trade) { rec.trade = trade; rec.val = val; rec.who = str(e.who, 40); }
+    out.push(rec);
   }
   return out;
 }
