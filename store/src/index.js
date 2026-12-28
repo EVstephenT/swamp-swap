@@ -7,6 +7,7 @@
 //   POST /p/<wallet>/verify  body { code } -> 200 { ok: true } | 403
 //   /auth/*, /goals          -> the owner's private goals and passkey sign-in (see goals.js)
 //   /ledger                  -> the owner's private profit & loss ledger (see ledger.js)
+//   /history                 -> his wallet history: packs, rips, sends and receives, signed in only (see history.js)
 //   /moves                   -> cards that left the owner's wallet (redemptions; see moves.js)
 //   GET /report, POST /report/run -> the daily market report (report.js; written by the 6:30 am Pacific cron)
 //   POST /ask                -> Ask Swamp Swap: the owner's question + data to Claude, answer back, nothing saved (ask.js)
@@ -20,6 +21,7 @@
 
 import { handleGoals } from "./goals.js";
 import { handleLedger } from "./ledger.js";
+import { handleHistory } from "./history.js";
 import { handleMoves } from "./moves.js";
 import { handleAsk } from "./ask.js";
 import { handleReport } from "./report.js";
@@ -45,6 +47,7 @@ export async function handle(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   if (url.pathname === "/ledger" || url.pathname === "/ledger/buys") return handleLedger(req, env, json, readBody);
+  if (url.pathname === "/history") return handleHistory(req, env, json, readBody);
   if (url.pathname === "/moves") return handleMoves(req, env, json, readBody);
   if (url.pathname === "/ask") return handleAsk(req, env, json);
   if (url.pathname === "/report" || url.pathname === "/report/run") return handleReport(req, env, url, json);

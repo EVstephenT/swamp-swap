@@ -258,7 +258,7 @@ const SAVE_WAIT = 900;
   check(p.d.querySelector("#plMFees").value === "3.03", "Whatnot fees on a $25 pack: $3.03", p.d.querySelector("#plMFees").value);
   click(p, "#plSaveEntry"); await sleep(300);
   const packRow = [...p.d.querySelectorAll("#goals .pltable tbody tr")].find(r => r.textContent.startsWith("Mudwater Pack"));
-  check(packRow && /^Mudwater Pack2 in stock · 3 bought · 1 sold · market \$55\.99 each \(\$111\.98 in stock\)\$30\.00\$21\.97−\$8\.03$/.test(packRow.textContent), "Packs & items: 2 in stock, spent $30, sold net $21.97", packRow && packRow.textContent);
+  check(packRow && /^Mudwater Pack2 in stock · 3 bought · 1 sold · cost \$10\.00 each · market \$55\.99 each \(\$111\.98 in stock\)\$30\.00\$21\.97−\$8\.03$/.test(packRow.textContent), "Packs & items: 2 in stock, spent $30, sold net $21.97", packRow && packRow.textContent);
   check(/4 cards bought/.test(G(p).textContent), "packs don't count as cards bought");
   click(p, "#plRatesToggle");
   const wr = p.d.querySelector('[data-plrate="Whatnot"]'); wr.value = "6"; wr.dispatchEvent(new p.w.Event("change", { bubbles: true })); await sleep(SAVE_WAIT);

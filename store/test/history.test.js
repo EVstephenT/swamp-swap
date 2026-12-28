@@ -1,0 +1,27 @@
+// Tests for the private wallet history (GET/PUT /history), past-dated buys and opened boxes. Run: npm test.
+import { handle } from "../src/index.js";
+import { cleanHistory } from "../src/history.js";
+import { cleanManual, logPageBuys } from "../src/ledger.js";
+import { webcrypto as wc } from "node:crypto";
+let fails = 0; const check = (ok, msg, d) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${msg}`); if (!ok) { fails++; if (d !== undefined) console.log("       ", JSON.stringify(d).slice(0, 300)); } };
+const m = new Map(), env = { PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } }, RP_ID: "onehundred8.com", ORIGIN: "https://swamp.onehundred8.com" };
+const call = async (method, path, body, token) => { const r = await handle(new Request("https://store.example" + path, { method, headers: Object.assign({ "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}), body: body === undefined ? undefined : JSON.stringify(body) }), env); return { status: r.status, body: await r.json().catch(() => null) }; };
+const b64u = b => Buffer.from(b).toString("base64url");
+await call("POST", "/auth/options", { purpose: "login" });
+const key = await wc.subtle.importKey("raw", new TextEncoder().encode(m.get("owner:signkey")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), body = `s.${Math.floor(Date.now() / 1000) + 3600}.${b64u(wc.getRandomValues(new Uint8Array(16)))}`, tok = body + "." + b64u(new Uint8Array(await wc.subtle.sign("HMAC", key, new TextEncoder().encode(body))));
+const A = "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", W = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", t = 1794056000;
+const H = { last: t, fee: 8, packs: [{ id: A, t, how: "buy", sol: 0.7, usd: 52.5, tx: "TxAbc1" }], rips: [{ t, tx: "RipAbc1", cards: [[A, 60, "Foil", "", 300], [A.replace("1", "2"), 1, "Base", "", null]] }], sales: [], groups: [{ id: "x9xQeWv-20261107", who: W, t, status: "new", out: [[A, 60, "Foil", 300, t]], in: [[A, null, "pack", 50, t]] }] };
+console.log("wallet history");
+check((await call("GET", "/history")).status === 401 && (await call("PUT", "/history", { history: H })).status === 401 && !m.has("owner:history"), "signed out: nothing shown or saved");
+let r = await call("GET", "/history", undefined, tok); check(r.status === 200 && r.body.none, "nothing yet");
+r = await call("PUT", "/history", { history: H, seen: null }, tok); check(r.status === 200 && r.body.updated, "saved"); const first = r.body.updated; await new Promise(z => setTimeout(z, 5));
+r = await call("PUT", "/history", { history: { ...H, fee: 9 }, seen: first }, tok); check(r.status === 200, "changed");
+r = await call("PUT", "/history", { history: H, seen: first }, tok); check(r.status === 409 && r.body.fee === 9, "changed on another device meanwhile: refused, with the current one");
+const bad = o => cleanHistory(Object.assign(JSON.parse(JSON.stringify(H)), o)) === null;
+check(bad({ packs: [{ ...H.packs[0], how: "stolen" }] }) && bad({ rips: [{ ...H.rips[0], cards: [[A, 121, "Foil", "", 1]] }] }) && bad({ groups: [{ ...H.groups[0], who: "<b>" }] }) && bad({ groups: [H.groups[0], H.groups[0]] }) && bad({ fee: "8" }) && bad({ rips: [{ ...H.rips[0], cards: [[A, 60, "Foil", "", "300"]] }] }), "anything odd is refused");
+console.log("past buys and opened boxes");
+const [b] = await logPageBuys(env, [{ tx: "TxOld1", num: 83, finish: "Foil", sol: 5.15, usd: 286, base: true, time: 1797607560 }]), [c] = await logPageBuys(env, [{ tx: "TxNew1", num: 83, finish: "Foil", sol: 5, usd: 280, time: 9999999999 }]);
+check(b.date === new Date(1797607560000).toISOString() && Math.abs(Date.parse(c.date) - Date.now()) < 5000, "a past buy keeps its own date; a date in the future is ignored", [b.date, c.date]);
+const o = { id: "m2", date: "2026-12-28", type: "open", kind: "physical", num: null, finish: null, qty: 1, price: 0, cur: "USD", usd: 0, fees: 0, item: "Mudwater Box", from: "m1", into: "packs" };
+check(cleanManual([o])[0].into === "packs" && cleanManual([{ ...o, into: "bin" }]) === null && cleanManual([{ ...o, usd: 5 }]) === null && cleanManual([{ ...o, from: "" }]) === null, "opening a box: from which one and into what; never any money");
+console.log(fails ? `${fails} failed` : "all passed"); if (fails) process.exit(1);

@@ -52,7 +52,7 @@ export function cleanManual(list) {
     if (!e || typeof e !== "object") return null;
     const id = str(e.id, 100);
     if (!ID.test(id) || ids.has(id) || !DAY.test(String(e.date || ""))) return null;
-    if (!["buy", "sell", "cost"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
+    if (!["buy", "sell", "cost", "open"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
     const promo = /^prm-0[1-8]$/.test(String(e.num));   // ApeFest promo cards (Dec 25)
     const n = e.num == null || e.num === "" ? null : promo ? String(e.num) : num(e.num, 1, 120);
     if (e.num != null && e.num !== "" && (n === null || (!promo && !Number.isInteger(n)))) return null;
@@ -69,6 +69,8 @@ export function cleanManual(list) {
     for (const k of ["tax", "ship", "extra", "mkt"]) { const v = opt(k); if (v === null) { if (e[k] != null && e[k] !== "") return null; } else if (v) extras[k] = v; }
     if ((extras.tax || 0) + (e.type === "sell" ? 0 : extras.ship || 0) > fees + 0.011) return null;   // tax and shipping are part of fees
     if (str(e.ref, 300)) extras.ref = str(e.ref, 300);
+    // Opening sealed boxes (Dec 28): from = the buy it came out of, into = "packs" (24 each, to sell) or "cards" (ripped). No money moves.
+    if (e.type === "open") { if (!ID.test(String(e.from || "")) || !["packs", "cards"].includes(e.into) || usd || price || fees || !str(e.item, 40)) return null; extras.from = String(e.from); extras.into = e.into; }
     if (e.base && e.type === "buy" && goal === null) extras.base = true;
     if (e.phys && e.kind === "physical" && n !== null) extras.phys = true;
     if (e.way && e.type === "buy" && e.kind === "physical") extras.way = true;
@@ -123,12 +125,14 @@ function cleanBuy(b) {
 // From the page's Buy button. The page sends every buy of its session each time, because KV can serve a copy up to a minute old.
 export async function logPageBuys(env, list) {
   if (!Array.isArray(list) || !list.length || list.length > 200) return null;
-  const clean = list.map(b => { const c = cleanBuy(b); return c && Object.assign(c, { base: !!b.base }); }); if (clean.some(c => !c)) return null;
+  const clean = list.map(b => { const c = cleanBuy(b); const t = Number(b && b.time); return c && Object.assign(c, { base: !!b.base, date: Number.isInteger(t) && t > 1.6e9 && t * 1000 <= Date.now() ? new Date(t * 1000).toISOString() : null }); });
+  // time: a buy from before the logging started (history import)
+  if (clean.some(c => !c)) return null;
   const rec = (await env.PHYS.get("owner:ledger:page", "json")) || { auto: [] }, g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
   const now = new Date().toISOString(), out = []; let added = false;
   for (const c of clean) {
     const id = buyId(c.tx); let e = rec.auto.find(x => x.id === id);
-    if (!e) { e = { id, date: now, num: c.n, finish: c.finish, sol: c.sol, usd: c.usd, tx: c.tx, goals: wantedBy(g, c.n, c.finish), base: c.base }; rec.auto.push(e); added = true; }
+    if (!e) { e = { id, date: c.date || now, num: c.n, finish: c.finish, sol: c.sol, usd: c.usd, tx: c.tx, goals: wantedBy(g, c.n, c.finish), base: c.base }; rec.auto.push(e); added = true; }
     out.push(e);
   }
   if (rec.auto.length > MAX_AUTO) rec.auto = rec.auto.slice(-MAX_AUTO);
