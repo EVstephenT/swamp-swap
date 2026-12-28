@@ -83,9 +83,9 @@ check(cleanManual([{ ...sale, copy: "c2" }])[0].copy === "c2" && cleanManual([sa
 console.log("hand-entered details, edits to automatic buys, two devices (Dec 28)");
 const ebay = { id: "m9", date: "2026-12-28", type: "buy", kind: "physical", num: "prm-07", finish: "Base", qty: 1, price: 220, cur: "USD", usd: 220, fees: 18.43, tax: 18.43, goal: null, base: true, copy: null, sets: 0, item: "", market: "eBay", note: "offer accepted", mkt: 280, ref: "https://www.ebay.com/itm/1", phys: true, way: true };
 const [c9] = cleanManual([ebay]);
-check(c9.tax === 18.43 && c9.mkt === 280 && c9.base && c9.phys && c9.way && c9.ref === ebay.ref && c9.note === "offer accepted", "tax, market price, base set, on the way, order link and note are kept", c9);
+check(c9.tax === 18.43 && c9.mkt === 280 && c9.base && c9.phys && c9.way && c9.ref === ebay.ref && c9.note === "offer accepted", "tax, market price, Main Collection, on the way, order link and note are kept", c9);
 check(!("tax" in cleanManual([{ ...ebay, tax: "", mkt: null, ref: "", base: false, phys: false, way: false }])[0]) && cleanManual([{ ...ebay, tax: 50 }]) === null && cleanManual([{ ...ebay, mkt: "abc" }]) === null, "left out when empty; tax above the fees total or a bad number is refused");
-check(!("base" in cleanManual([{ ...ebay, goal: "tarot" }])[0]), "a buy for a custom set isn't also a base set buy");
+check(!("base" in cleanManual([{ ...ebay, goal: "tarot" }])[0]), "a buy for a custom set isn't also a Main Collection buy");
 r = await call("GET", "/ledger", undefined, tok); let seen = r.body.updated;
 await new Promise(z => setTimeout(z, 5));   // the next save gets a later time
 r = await call("PUT", "/ledger", { manual: [sale, ebay], assign: { "os-5xTx1abc": { note: "gift for Sam", usd: 25.5, fees: 2, hidden: false } }, seen }, tok);
@@ -97,7 +97,7 @@ check(r.status === 409 && r.body.manual.length === 2 && r.body.updated === newer
 check((await call("PUT", "/ledger", { manual: [{ ...sale, type: "trade" }], assign: {} }, tok)).status === 400, "bad ledger → 400");
 check(cleanManual([{ ...sale, market: "x".repeat(80), note: "y".repeat(300) }])[0].market.length === 40, "long text is trimmed");
 
-console.log("base set first (Dec 27)");
+console.log("Main Collection first (Dec 27)");
 {
   const e2 = { PHYS: kv(), RP_ID: env.RP_ID, ORIGIN: env.ORIGIN }; e2.PHYS.m.set("owner:signkey", env.PHYS.m.get("owner:signkey"));
   const T0 = 1798390000, iso = t => new Date(t * 1000).toISOString();
@@ -105,11 +105,11 @@ console.log("base set first (Dec 27)");
   e2.PHYS.m.set("owner:goals", JSON.stringify({ goals: [skulls], invAt: iso(T0), inv: { cards: [[116, [7, 0, 0, 0], [0, 0], [6, 0, 0, 0]], [50, [1, 1, 0, 0], [0, 0], [0, 0, 0, 0]], [23, [1, 0, 0, 0], [0, 1], [0, 0, 0, 0]]] } }));
   const buy = (tx, num, finish, t) => logBuy(e2, { tx, num, finish, sol: 0.3463, usd: 20.97, time: t });
   let b = await buy("skull116a", 116, "Foil", T0 + 60);
-  check(b.added && b.base === true, "his first #116 Foil (7 Base, no Foil): fills the base set", b);
+  check(b.added && b.base === true, "his first #116 Foil (7 Base, no Foil): fills the Main Collection", b);
   check((await buy("skull116a", 116, "Foil", T0 + 60)).base === true, "asked again: same answer");
   check((await buy("skull116b", 116, "Foil", T0 + 120)).base === false, "a second one: for the custom set");
   check((await buy("x50aaaa", 50, "Foil", T0 + 60)).base === false && (await buy("x23aaaa", 23, "Foil", T0 + 60)).base === false, "he already has a digital Foil, or a physical one: not a gap");
-  check((await buy("x50ssss", 50, "Serialized", T0 + 60)).base === true, "first Serialized of a card: base set too");
+  check((await buy("x50ssss", 50, "Serialized", T0 + 60)).base === true, "first Serialized of a card: Main Collection too");
   const G = JSON.parse(e2.PHYS.m.get("owner:goals")); G.invAt = iso(T0 + 500); G.inv.cards = [[50, [1, 1, 0, 0], [0, 0], [0, 0, 0, 0]], [116, [7, 3, 0, 0], [0, 0], [6, 2, 0, 0]]]; e2.PHYS.m.set("owner:goals", JSON.stringify(G));
   check((await buy("late116", 116, "Foil", T0 + 400)).base === false, "holdings saved after the buy already count it (3 Foils: not a gap)");
   const call2 = async (m, path, body, token) => { const r = await handle(new Request("https://store.example" + path, { method: m, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body && JSON.stringify(body) }), e2); return { status: r.status, body: await r.json() }; };

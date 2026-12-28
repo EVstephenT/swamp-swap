@@ -55,7 +55,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Mat
   console.log("someone's wallet, signed out");
   const st = await fakeStore("https://store.test"), v = await open(url(`card=110&f=foil&c=${ME}&cn=stitches`), { fetch: st.wrap(net), store: st.url }).ready(900);
   const y = T([...v.d.querySelectorAll("#cardpage .cpx")].find(x => /wallet/.test(T(x.querySelector("h2")))));
-  check(/In stitches' wallet/.test(y) && /Digital Foil1/.test(y) && !/Target|You paid|Only you|Review and buy|base set/.test(y), "a wallet link shows counts only: no sets, Target, cost or Buy", y);
+  check(/In stitches' wallet/.test(y) && /Digital Foil1/.test(y) && !/Target|You paid|Only you|Review and buy|Main Collection/.test(y), "a wallet link shows counts only: no sets, Target, cost or Buy", y);
   check(!v.d.querySelector("#cpBuy, [data-cptarget]"), "no private controls in the page");
 
   console.log("Stephen, signed in");
@@ -66,7 +66,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Mat
   check(nm && nm.target === "_blank" && /card=1(09|10)&f=foil&c=/.test(nm.href) && pic.href === nm.href && pic.querySelector("img"), "in a custom set, a card's name and picture open its page in a new tab", nm && nm.href);
   const stor = {}; for (let i = 0; i < m.w.localStorage.length; i++) { const k = m.w.localStorage.key(i); stor[k] = m.w.localStorage.getItem(k); }
   const c = await open(url(`card=110&f=foil&c=${ME}`), { fetch: st.wrap(net), store: st.url, storage: stor }).ready(1200), C = q => c.d.querySelector(q), yours = () => T(sec(c, "Yours"));
-  check(/Only you see/.test(yours()) && /Digital Foil1 kept for your base set/.test(yours()) && /Spare0/.test(yours()) && /All Skulls needs 1/.test(yours()) && /Your next Foil goes to All Skulls/.test(yours()) && /Not recorded/.test(yours()), "your copies, spares, the set that needs it, cost", yours());
+  check(/Only you see/.test(yours()) && /Digital Foil1 kept for your Main Collection/.test(yours()) && /Spare0/.test(yours()) && /All Skulls needs 1/.test(yours()) && /Your next Foil goes to All Skulls/.test(yours()) && /Not recorded/.test(yours()), "your copies, spares, the set that needs it, cost", yours());
   check(/→ you/.test(T(sec(c, "Foil sales"))), "your own purchase says 'you'");
   // The main tab changes something first; then a Target is typed on the card page
   m.w.eval(`state.g.list.find(g => g.id === "skulls1").cards[1].target = 0.33; gSave(true)`); await sleep(200);

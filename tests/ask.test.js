@@ -61,7 +61,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   const sent = claude[0], ctx = sent && JSON.parse(sent.messages[0].content.split("\n")[1]);
   check(sent && /lowrider/.test(sent.messages[0].content) && ctx.cards.length === 120 && ctx.promos.length === 8 && ctx.solUsd === 50, "question + data for all 120 cards, 8 promos, SOL rate sent");
   const r61 = ctx.cards.find(c => c[0] === 61), exp = p.w.eval(`spareEither(digCount(61, "Base"), physOf(61).b, true, true)`);
-  check(r61[1] === "The Lowrider" && r61[6].B === exp && r61[7].B === 0.061 && r61[8].B.value === 2, "#61 row: name, spare Base (base set rule), floor, physical value", r61);
+  check(r61[1] === "The Lowrider" && r61[6].B === exp && r61[7].B === 0.061 && r61[8].B.value === 2, "#61 row: name, spare Base (Main Collection rule), floor, physical value", r61);
   check(ctx.mentions.some(m => m.ids[0] === 61) && /Understood as:.*lowrider.*#61 The Lowrider/.test(G().textContent), "matched names sent and shown (\"lowrider → #61 The Lowrider\")");
   check(/Yes, give #60 Elevator Ride/.test(G().textContent) && p.d.querySelectorAll(".askans tr").length === 3 && /No spare of #61/.test(G().textContent), "answer: verdict, table, notes");
   check(/18\.0k tokens in, 0\.7k out ≈ 4\.3¢/.test(G().textContent), "token use and cost shown", p.d.querySelector(".askcost") && p.d.querySelector(".askcost").textContent);
@@ -78,7 +78,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   const r60 = inv.cards.find(r => r[0] === 60);
   check(!r60 || r60[3][0] === p.w.eval(`spareEither(digCount(60, "Base"), physOf(60).b, true, true)`), "spares by the base set rule");
   check(/No report yet/.test(G().textContent) && p.d.querySelector("#repRun"), "no report yet: says so, with Write a new one now");
-  reply = { status: 200, body: { model: "claude-sonnet-5-6", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ headline: "Prestige floors firmed up; two cheap Foils you need.", numbers: [{ value: "103", label: "sales yesterday" }], opportunities: [{ card: "#109 Fossil Record · Foil", detail: "base set gap · 20% under its 7-day average", price: "0.20 SOL" }], whatnot: { ready: [{ card: "All Skulls copy #1", detail: "market ≈ $410", price: "$300" }], restock: [], priceCheck: [] }, selling: ["#86 The Convergence: 4 spares, floor up 31% this week"], moves: [{ card: "#60 Elevator Ride · Base", detail: "+12% in a day", price: "0.06 SOL" }], trends: ["Cosmic led the week"], dataNotes: ["Sales history starts Nov 26."] }) }], usage: { input_tokens: 30000, output_tokens: 2500 } } };
+  reply = { status: 200, body: { model: "claude-sonnet-5-6", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ headline: "Prestige floors firmed up; two cheap Foils you need.", numbers: [{ value: "103", label: "sales yesterday" }], opportunities: [{ card: "#109 Fossil Record · Foil", detail: "Main Collection gap · 20% under its 7-day average", price: "0.20 SOL" }], whatnot: { ready: [{ card: "All Skulls copy #1", detail: "market ≈ $410", price: "$300" }], restock: [], priceCheck: [] }, selling: ["#86 The Convergence: 4 spares, floor up 31% this week"], moves: [{ card: "#60 Elevator Ride · Base", detail: "+12% in a day", price: "0.06 SOL" }], trends: ["Cosmic led the week"], dataNotes: ["Sales history starts Nov 26."] }) }], usage: { input_tokens: 30000, output_tokens: 2500 } } };
   claude.length = 0;
   click("#repRun");
   check(/Writing/.test(G().textContent), "writing: button says so");

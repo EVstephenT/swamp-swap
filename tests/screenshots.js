@@ -268,6 +268,9 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     r.noSidewaysOrder = await pg.evaluate(() => { const c = document.querySelector("#plBox .buycard"); return c.scrollWidth <= c.clientWidth && document.documentElement.scrollWidth <= screen.width; });
     await pg.locator("#plBox .buycard").evaluate(e => { e.scrollTop = 0; }); await pg.screenshot({ path: `${OUT}/${name}-19a-order.png` }); await pg.locator("#plBox .buycard").evaluate(e => { const l = e.querySelector(".orline"); e.scrollTop = l.offsetTop - 40; }); await pg.screenshot({ path: `${OUT}/${name}-19b-order-cards.png` });
     await pg.click("#plSaveEntry"); await pg.waitForTimeout(300); await pg.locator("#goals .plrow", { hasText: "Order" }).first().screenshot({ path: `${OUT}/${name}-19c-order-row.png` });
+    await pg.click("#plAddBuy"); await pg.selectOption("#plWhat", "several"); await pg.fill("#plPrice", "90"); await pg.fill("#plTax", "7.54"); for (const q of ["60", "61", "110"]) { await pg.fill("#orFind", q); await pg.press("#orFind", "Enter"); }
+    await pg.locator("#plBox .buycard").evaluate(e => { e.scrollTop = 0; }); await pg.screenshot({ path: `${OUT}/${name}-19e-several.png` }); await pg.locator("#plBox .buycard").evaluate(e => { e.scrollTop = e.querySelector(".orline").offsetTop - 40; }); await pg.screenshot({ path: `${OUT}/${name}-19f-several-cards.png` });
+    r.noSidewaysSeveral = await pg.evaluate(() => { const c = document.querySelector("#plBox .buycard"); return c.scrollWidth <= c.clientWidth && document.documentElement.scrollWidth <= screen.width; }); await pg.click("#plCancel");
     await pg.click("#orGift"); await pg.click("#orAllCU"); await pg.waitForTimeout(150); await pg.screenshot({ path: `${OUT}/${name}-19d-gift.png` }); await pg.click("#plCancel");
     r.noSidewaysAfter = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     // Card page (Dec 28): signed in, then a promo

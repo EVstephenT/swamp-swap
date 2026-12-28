@@ -63,7 +63,7 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
 
   console.log("review with live prices");
   list(a, "Foil", { price: 0.39, maker: ME }, { price: 0.4 }); list(b, "Foil", { price: 0.5 }); list(c, "Foil"); list(d2, "Foil", { price: 0.3 }); list(e2, "Foil", { price: 0.4 });
-  p.w.eval(`[${[a, b, c, d2, e2]}].forEach(n => { if (buyGap(n, "Foil")) state.C.cards.get(n) ? state.C.cards.get(n).Foil = 1 : state.C.cards.set(n, { Foil: 1 }); })`);   // base set covered for these; the gap case has its own part below
+  p.w.eval(`[${[a, b, c, d2, e2]}].forEach(n => { if (buyGap(n, "Foil")) state.C.cards.get(n) ? state.C.cards.get(n).Foil = 1 : state.C.cards.set(n, { Foil: 1 }); })`);   // Main Collection covered for these; the gap case has its own part below
   tick(a, b, c, d2);
   check(txt($("#gBuy")) === "Buy 4 on OpenSea", "selected 4 cards: Buy 4 on OpenSea", txt($("#gPickBar")));
   await openBuy();
@@ -103,20 +103,20 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
   const led = () => st.kv.get("owner:ledger:page") ? JSON.parse(st.kv.get("owner:ledger:page")).auto : [];
   check(led().length === 1 && led()[0].num === d2 && led()[0].sol === 0.3 && led()[0].usd === 15 && led()[0].base === false && led()[0].goals.length === 1, "in P/L at once: right card, 0.30 SOL, $15, for the custom set", led());
 
-  console.log("base set gap");
+  console.log("Main Collection gap");
   p.w.eval(`state.g.picks.clear(); state.C.cards.get(${e2}).Foil = 0; renderGoals()`); list(e2, "Foil", { price: 0.4 }, { price: 0.45 }, { price: 0.5 }); await sleep(100); tick(e2); await openBuy();
-  check(/Fills your base set first\. Skulls will still need 1 more\./.test(txt(row(e2))) && /\+ Add another copy \(0\.4500 SOL\)/.test(txt(row(e2))), "his first Foil: says it fills the base set and Skulls still needs 1; offers another", txt(row(e2)));
+  check(/Fills your Main Collection – Foil first\. Skulls will still need 1 more\./.test(txt(row(e2))) && /\+ Add another copy \(0\.4500 SOL\)/.test(txt(row(e2))), "his first Foil: says it fills the Main Collection and Skulls still needs 1; offers another", txt(row(e2)));
   click("[data-buymore]"); let two = [...p.d.querySelectorAll(".buyrow")];
-  check(two.length === 2 && /Fills a gap in your base set/.test(txt(two[0])) && /For Skulls/.test(txt(two[1])) && /0\.8500 SOL/.test(txt($(".buytot"))) && !$("[data-buymore]"), "second copy added at the next price: one for each, total 0.85", two.map(txt));
+  check(two.length === 2 && /Fills a gap in your Main Collection – Foil/.test(txt(two[0])) && /For Skulls/.test(txt(two[1])) && /0\.8500 SOL/.test(txt($(".buytot"))) && !$("[data-buymore]"), "second copy added at the next price: one for each, total 0.85", two.map(txt));
   two[0].querySelector("input").click(); two = [...p.d.querySelectorAll(".buyrow")];
-  check(/Fills your base set first/.test(txt(two[1])) && !/base set/.test(txt(two[0])), "untick the first: the other one becomes the base set copy", two.map(txt)); two[0].querySelector("input").click();
+  check(/Fills your Main Collection – Foil first/.test(txt(two[1])) && !/Main Collection/.test(txt(two[0])), "untick the first: the other one becomes the Main Collection copy", two.map(txt)); two[0].querySelector("input").click();
   check($("#buyGo").disabled && /over your \$40\.00 maximum/.test(txt($("#buyWhy"))), "adding a copy still respects his maximum ($42.50 > $40)"); max("");
   world.gone.add(world.listings[e2 + "|Foil"][0].asset); click("#buyGo"); await settled();
-  check(led().length === 2 && led()[1].num === e2 && led()[1].base === true && led()[1].sol === 0.45, "first one sold meanwhile: the copy he got is logged as base set", led()[1]);
-  check(/Filled your base set first\. Skulls still needs 1 more/.test(txt(box())) && /Already in your P\/L/.test(txt(box())) && /Left in your wallet/.test(txt(box())), "result says so, and that P/L has it", txt(box()));
+  check(led().length === 2 && led()[1].num === e2 && led()[1].base === true && led()[1].sol === 0.45, "first one sold meanwhile: the copy he got is logged as Main Collection", led()[1]);
+  check(/Filled your Main Collection – Foil first\. Skulls still needs 1 more/.test(txt(box())) && /Already in your P\/L/.test(txt(box())) && /Left in your wallet/.test(txt(box())), "result says so, and that P/L has it", txt(box()));
   p.w.eval(`state.g.ledger = null; state.buy = null; renderBuy(); state.g.open = null; state.g.view = "pl"; renderGoals()`); await p.w.eval("plLoad()"); await sleep(150);
   const plr = [...p.d.querySelectorAll(".plrow")].find(r => txt(r).includes(`#${e2} `)), sum = [...p.d.querySelectorAll(".pltable tr")].map(txt);
-  check(plr && plr.querySelector("[data-plgoal]").selectedOptions[0].textContent === "Base set" && sum.some(x => /^Base set1 bought.*\$22\.50/.test(x)) && sum.some(x => /^Skulls1 bought.*\$15\.00/.test(x)), "P/L: its own Base set line ($22.50); Skulls keeps only its $15.00", sum);
+  check(plr && plr.querySelector("[data-plgoal]").selectedOptions[0].textContent === "Main Collection – Foil" && sum.some(x => /^Main Collection – Foil1 bought.*\$22\.50/.test(x)) && sum.some(x => /^Skulls1 bought.*\$15\.00/.test(x)), "P/L: its own Main Collection line ($22.50); Skulls keeps only its $15.00", sum);
   world.gone.clear(); p.w.eval(`state.C.cards.get(${e2}).Foil = 1; state.g.view = "goals"; state.g.open = state.g.list[0].id; renderGoals()`); await sleep(100);
 
   console.log("missed and unsure");

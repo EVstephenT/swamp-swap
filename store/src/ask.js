@@ -20,9 +20,9 @@ in Base, Foil and Serialized finishes, plus 8 Cracked Ice 1/1s; digital on Solan
 8 ApeFest 2026 promo cards (PRM-01..PRM-08, physical only, Base and Foil; PRM-08 Foil only).
 
 His rules:
-- Base set: he keeps 1 Base and 1 Foil of every card (digital OR physical counts), plus 1 digital Serialized of every
-  card and the 8 Cracked Ice. ApeFest promos: he keeps 1 Base and 1 Foil of each.
-- Only copies beyond the base set are spares he can trade or sell ("spare" fields in the data already apply this rule).
+- Main Collections: he keeps one full set of each: Main Collection – Base and – Foil (every card, digital OR physical counts),
+  – Serialized (every card, digital), – Cracked Ice (the 8), – Promo Base and – Promo Foil (the ApeFest promos). Use these names.
+- The goal is one full set of each; he trades or sells the rest. Only copies beyond the Main Collections are spares he can trade or sell ("spare" fields in the data already apply this rule).
 - He builds custom sets from spares and sells copies (mostly physical, on Whatnot).
 
 Data you get (JSON, built from his live Swamp Swap page): every card with his digital and physical counts, spares,

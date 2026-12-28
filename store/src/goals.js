@@ -148,8 +148,8 @@ export async function physWatch(env) {
   return { cards, promoCards, promos: !!g.promoAlerts };
 }
 
-// Big-move alerts (Dec 26): the site sends which digital card/finishes Stephen needs (base set gaps) and holds spares of
-// (beyond the base set), as "num|Base" / "num|Foil". Sorted and de-duplicated so an unchanged list never costs a write.
+// Big-move alerts (Dec 26): the site sends which digital card/finishes Stephen needs (Main Collection gaps) and holds spares of
+// (beyond the Main Collection), as "num|Base" / "num|Foil". Sorted and de-duplicated so an unchanged list never costs a write.
 const CARE_KEY = /^([1-9]\d{0,2})\|(Base|Foil)$/;
 export function cleanCares(c) {
   if (!c || typeof c !== "object") return null;
@@ -177,12 +177,12 @@ export function cleanInv(v) {
   return { cards, promos, sealed };
 }
 
-// For Swamp Watch: is the switch on, and which "num|Finish" keys to watch for floor drops (needed: base set gaps plus
+// For Swamp Watch: is the switch on, and which "num|Finish" keys to watch for floor drops (needed: Main Collection gaps plus
 // custom set cards a copy still needs, "any foil" → Foil) and floor jumps (spares).
 export async function bigWatch(env) {
   const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
   if (!g.bigAlerts) return { on: false, need: [], spare: [] };
-  const need = new Map((g.cares && g.cares.need || []).map(k => [k, ["base set"]]));
+  const need = new Map((g.cares && g.cares.need || []).map(k => [k, ["Main Collection – " + k.split("|")[1]]]));
   for (const goal of g.goals) for (const c of goal.cards) if (typeof c.num === "number" && goal.missing.includes(c.num) && c.finish === "any") {
     const k = c.num + "|Foil"; if (!need.has(k)) need.set(k, []); need.get(k).push(goal.name);
   }
@@ -191,8 +191,8 @@ export async function bigWatch(env) {
 
 // Auto agent, practice run (Dec 27): what the agent would be allowed to buy, for Swamp Watch. A card is on the list only if a
 // custom set still needs it AND it has a Target (= his max price, in SOL); no Target = never bought. "Any foil" = Foil only:
-// a first Serialized would go to the base set (as every first copy does) without helping the set.
-//   { on, since, needs: [{ key "num|Finish", gap (his first copy would go to the base set), got (copies bought since the page
+// a first Serialized would go to the Main Collection (as every first copy does) without helping the set.
+//   { on, since, needs: [{ key "num|Finish", gap (his first copy would go to the Main Collection), got (copies bought since the page
 //     last counted his cards), sets: [{ goal, max, left }] }] }
 const INV_FINS = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
 export async function practiceWatch(env) {

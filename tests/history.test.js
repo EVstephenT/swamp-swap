@@ -39,7 +39,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", BOB = "BobBobBobBobBob
   const h = T($(".hist"));
   check(/Packs bought\$130\.002 packs · 1\.30 SOL/.test(h) && /Ripping them\$16\.002 packs at \$8 each/.test(h) && /20 cards pulled/.test(h) && /1 free · 1 to check · 1 received · 1 sent unopened/.test(h), "packs bought, free, to check, received, sent; rips at $8", h.slice(0, 500));
   check(/#60 Elevator Ride/.test(h) && /worth \$500\.00/.test(h) && $(".hist .htile.big img"), "best pulls with their art and value that day", h.slice(300, 700));
-  check(/aren't in your P\/L yet: \$50\.00/.test(h) && /#84 .*base set/.test(T($(".hbuys"))) && p.d.querySelectorAll(".hbuys li").length === 1, "only the card buy that wasn't logged; the first copy goes to the base set", T($(".hbuys")));
+  check(/aren't in your P\/L yet: \$50\.00/.test(h) && /#84 .*Main Collection – Foil/.test(T($(".hbuys"))) && p.d.querySelectorAll(".hbuys li").length === 1, "only the card buy that wasn't logged; the first copy goes to the Main Collection", T($(".hbuys")));
   check(/Sends and receives to sort out 3/.test(G()) && !/couldn't be identified/.test(G()), "3 to sort out: the redemption already recorded isn't one of them", G().match(/Sends and receives.{0,80}/));
   const cost = JSON.parse(p.w.eval("JSON.stringify(histCost(state.g.histPrev.H).rips.map(r => ({ cost: r.cost, sum: r.cards.reduce((t, c) => t + c.cost, 0), hit: r.cards[0].cost, common: r.cards[1].cost, v: r.cards[1].v })))"));
   check(cost[0].cost === 8 && cost[1].cost === 78 && cost.every(r => Math.abs(r.cost - r.sum) < 1e-9), "oldest pack first: the free one costs $8, the bought one $70 + $8; the cards add up to it exactly", cost);

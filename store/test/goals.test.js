@@ -146,7 +146,7 @@ check(env.PHYS.writes === w, "saving the same goals again doesn't use a storage 
   check((await bigWatch(env)).on === false, "big-move alerts start off");
   rr = await call("PUT", "/goals", { goals: pg, bigAlerts: true, cares: { need: ["12|Foil", "3|Base", "3|Base"], spare: ["60|Base"] } }, auth(token));
   const bw = await bigWatch(env);
-  check(rr.status === 200 && bw.on && JSON.stringify(bw.need) === JSON.stringify([{ key: "3|Base", why: ["base set"] }, { key: "12|Foil", why: ["base set"] }, { key: "7|Foil", why: ["Phys set"] }, { key: "10|Foil", why: ["No phys"] }]) && JSON.stringify(bw.spare) === '["60|Base"]', "bigWatch: base set gaps (sorted, de-duplicated) + custom set any-foil cards still needed; spares", bw);
+  check(rr.status === 200 && bw.on && JSON.stringify(bw.need) === JSON.stringify([{ key: "3|Base", why: ["Main Collection – Base"] }, { key: "12|Foil", why: ["Main Collection – Foil"] }, { key: "7|Foil", why: ["Phys set"] }, { key: "10|Foil", why: ["No phys"] }]) && JSON.stringify(bw.spare) === '["60|Base"]', "bigWatch: Main Collection gaps (sorted, de-duplicated) + custom set any-foil cards still needed; spares", bw);
   check(!bw.need.some(x => x.key === "8|Foil"), "a Serialized custom set card isn't watched for OpenSea Foil floor moves");
   const w4 = env.PHYS.writes;
   await call("PUT", "/goals", { goals: pg, cares: { need: ["3|Base", "12|Foil"], spare: ["60|Base"] } }, auth(token));
@@ -223,7 +223,7 @@ console.log("auto agent practice run: allowed buys");
       { id: "b", name: "Holiday", cards: [card(50, "any", 0.15), card(116, "any", 0.5)], missing: [50], left: { 50: 1 } }] };
   m.set("owner:goals", JSON.stringify(doc)); let w = await practiceWatch(e); const k = x => w.needs.find(n => n.key === x);
   check(w.on && w.since === doc.practice && w.needs.map(n => n.key).join() === "116|Foil,50|Foil,7|Serialized", "only cards still needed that have a Target; no promos", w);
-  check(k("116|Foil").gap && !k("50|Foil").gap && k("7|Serialized").gap, "first copies (base set gaps) are marked", w.needs);
+  check(k("116|Foil").gap && !k("50|Foil").gap && k("7|Serialized").gap, "first copies (Main Collection gaps) are marked", w.needs);
   check(JSON.stringify(k("50|Foil").sets) === JSON.stringify([{ goal: "All Skulls", max: 0.2, left: 2 }, { goal: "Holiday", max: 0.15, left: 1 }]) && k("116|Foil").sets.length === 1, "each set's own max price and copies; a set that has the card isn't counted");
   m.set("owner:ledger:auto", JSON.stringify({ auto: [{ id: "os-1", num: 116, finish: "Foil", date: "2026-12-27T19:00:00.000Z" }, { id: "os-2", num: 50, finish: "Foil", date: "2026-12-27T10:00:00.000Z" }] }));
   w = await practiceWatch(e); check(k("116|Foil").got === 1 && k("50|Foil").got === 0, "buys since his cards were last counted are included, older ones aren't");

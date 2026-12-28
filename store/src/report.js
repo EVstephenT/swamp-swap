@@ -28,13 +28,14 @@ const pacificDay = d => PT_DAY.format(d);   // one formatter, made once (creatin
 
 const SYSTEM = `You write Stephen's private daily market report for BAYC Mudwater cards (120 cards #1-#120 in Base, Foil,
 Serialized, plus 8 Cracked Ice 1/1s; digital on Solana via OpenSea, many also physical) and the 8 ApeFest 2026 promos
-(PRM-01..PRM-08, physical only). He keeps a base set (1 Base + 1 Foil of every card, digital OR physical; 1 digital
-Serialized of every card; the 8 Cracked Ice; promos: 1 Base + 1 Foil each). Only copies beyond that are spares. He builds
+(PRM-01..PRM-08, physical only). He keeps one full set of each Main Collection: Base and Foil (every card, digital OR
+physical), Serialized (digital), Cracked Ice (the 8), Promo Base and Promo Foil. Write them as "Main Collection – Foil" and so on.
+Everything beyond them is spare, to trade or sell. He builds
 custom sets from spares and sells copies, mostly physical, on Whatnot (fees: commission + 2.9% + $0.30 processing).
 
 You get: market stats per card+finish (current OpenSea floor in SOL, floor 1 and 7 days ago when known, sales count and
 average / low / high price over 1, 7 and 30 days), market totals, MudwaterCards.com physical values in USD (value, cheapest
-copy, where, basis), his holdings and spares (as of his last Swamp Swap visit: invAt), needs (baseSet = cards missing from
+copy, where, basis), his holdings and spares (as of his last Swamp Swap visit: invAt), needs (mainCollections = cards missing from
 his whole collection; customSets = cards his custom sets still need, with the finish), his custom sets (cards with the
 finish each needs, stillNeeds, copiesInProgress, completeCopies), and the SOL to USD rate.
 
@@ -48,7 +49,7 @@ Rules:
   useful first, max 6.
 - whatnot.ready: complete custom set copies (only when completeCopies > 0) and his biggest spare values, with a suggested start price and the
   market value; whatnot.restock: the cheapest cards to buy to finish his custom sets, one single card per row, only from
-  needs.customSets in that finish (a Base card only if it's in needs.baseSet), saying which set it's for;
+  needs.customSets in that finish (a Base card only if it's in needs.mainCollections), saying which set it's for;
   whatnot.priceCheck: anything priced oddly.
   There's no Whatnot sales data yet: don't claim any.
 - selling: spares whose price is rising or high vs history. moves: the biggest floor or price moves (max 8).
@@ -136,8 +137,8 @@ export async function writeReport(env, now = new Date()) {
   const context = {
     date: today, cardNames: Object.fromEntries(NAMES.map((n, i) => [i + 1, n])), solUsd: rate, marketUpdated: market && market.updated, historyFrom: m.historyFrom, floorsFrom: m.floorsFrom,
     totals: m.totals, market: cards, physicalUSD: { legend: "[value, cheapest copy, where, basis]", cards: phys, promos: (physical && physical.promos) || {}, sealed: (physical && physical.sealed) || {} },
-    holdings: { invAt: g.invAt || null, legend: "cards: [number, digital [B,F,S,Ice], physical [B,F], spare beyond base set [B,F,S,Ice]]; promos: [id, B, F]; sealed: [id, count]", ...inv },
-    needs: { baseSet: needs.map(k => "#" + k.replace("|", " ")), customSets: need.setNeeds }, customSets: need.sets
+    holdings: { invAt: g.invAt || null, legend: "cards: [number, digital [B,F,S,Ice], physical [B,F], spare beyond his Main Collections [B,F,S,Ice]]; promos: [id, B, F]; sealed: [id, count]", ...inv },
+    needs: { mainCollections: needs.map(k => "#" + k.replace("|", " ")), customSets: need.setNeeds }, customSets: need.sets
   };
   let r, j;
   try {

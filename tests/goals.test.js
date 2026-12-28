@@ -41,14 +41,15 @@ const SAVE_WAIT = 900;
   check(token && token.length > 20, "signed in: session kept in this browser");
   check(/No custom sets yet/.test(G(p).textContent) && p.d.querySelector("#gNew"), "empty state with + New custom set");
 
-  console.log("base set");
+  console.log("Main Collection");
   const bs = p.w.eval(`JSON.stringify(["Base","Foil","Serialized","Cracked Ice 1/1"].map(f => (f === "Cracked Ice 1/1" ? DATA.cards.filter(c => c.rarity === "Legendary") : DATA.cards).filter(c => ((state.C.cards.get(c.number) || {})[f] || 0) > 0).length))`);
   const [hb, hf, hs, hi] = JSON.parse(bs);
   const brows = [...p.d.querySelectorAll("#goals .gbrow")].map(r => [...r.children].map(c => c.textContent).join(" ").replace(/\s+/g, " ").trim());
-  check(brows.length === 4 && brows[0].includes(`Base ${hb}/120`) && brows[1].includes(`Foil ${hf}/120`) && brows[2].includes(`Serialized ${hs}/120`) && brows[3].includes(`Cracked Ice 1/1 ${hi}/8`), "Base set card: Base / Foil / Serialized / Cracked Ice progress from the wallet", brows);
-  check(new RegExp(`${hb + hf + hs + hi}/368 kept`).test(G(p).textContent), "total out of 368");
+  check(brows.length === 6 && brows[4].includes("Promo Base") && /\/7/.test(brows[4]) && /Promo Foil \d\/8|Promo Foil\d\/8/.test(brows[5]) && brows[0].includes(`Base ${hb}/120`) && brows[1].includes(`Foil ${hf}/120`) && brows[2].includes(`Serialized ${hs}/120`) && brows[3].includes(`Cracked Ice ${hi}/8`), "Main Collection card: Base / Foil / Serialized / Cracked Ice progress from the wallet", brows);
+  check(new RegExp(`${hb + hf + hs + hi}/383 cards`).test(G(p).textContent), "total out of 383: 368 cards + 7 promos in Base + 8 in Foil");
   click(p, "#gBaseToggle");
-  check(p.d.querySelectorAll("#goals .gbmiss span").length === 368 - (hb + hf + hs + hi), "Show missing lists every missing base copy");
+  check(p.d.querySelectorAll("#goals .gbmiss span").length === 383 - (hb + hf + hs + hi), "Show missing lists every missing card, promos too");
+  p.w.eval(`setPromo("prm-01", 2, "b"); setPromo("prm-08", 1, "f"); renderGoals()`); { const b = p.w.eval(`JSON.stringify(mainStats().slice(4).map(x => [x.label, x.have, x.total]))`); check(b === '[["Promo Base",1,7],["Promo Foil",1,8]]', "promos: one of each finish counts, extras are for custom sets", b); } p.w.eval(`setPromo("prm-01", 0, "b"); setPromo("prm-08", 0, "f"); renderGoals()`); await sleep(SAVE_WAIT);
   click(p, "#gBaseToggle");
 
   console.log("build a goal");
@@ -133,12 +134,12 @@ const SAVE_WAIT = 900;
   click(p, "#gNew");
   for (const n of [103, 107, 108, 114]) { p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, `[data-gtoggle="${n}"]`); }
   p.d.querySelector("#gName").value = "Tarot run"; click(p, "#gSaveGoal"); await sleep(400);
-  // Stitches owns 2 foils each of #103, #107, #108 and 1 of #114. His base set keeps 1 of each, so custom sets can use
+  // Stitches owns 2 foils each of #103, #107, #108 and 1 of #114. His Main Collection keeps 1 of each, so custom sets can use
   // 1 spare of #103, #107, #108 and none of #114
   const head = () => p.d.querySelector("#goals .set-head h4").textContent;
   const copyRows = () => [...p.d.querySelectorAll("#goals .gcopy")].map(r => [...r.children].map(c => c.textContent).join(" ").replace(/\s+/g, " ").trim());
   const TR = () => st.goals().find(g => g.name === "Tarot run");
-  check(/Collecting copy #1 · 3\/4/.test(head()) && TR().copies.length === 1 && TR().copies[0].status === "active", "new custom set starts with copy #1 (base set kept: #114 has no spare → 3/4)", head());
+  check(/Collecting copy #1 · 3\/4/.test(head()) && TR().copies.length === 1 && TR().copies[0].status === "active", "new custom set starts with copy #1 (Main Collection kept: #114 has no spare → 3/4)", head());
   check(/To finish copy #1 \(1\)/.test(G(p).textContent) && /1\.14 SOL/.test(p.d.querySelector("#goals .ctotal").textContent), "cost to finish copy #1 = #114's floor");
   const r103 = () => [...p.d.querySelectorAll("#goals .crow")].find(r => /#103 /.test(r.textContent)).textContent;
   check(/×1/.test(r103()) && /✓ #1/.test(r103()), "rows show spare copies (×1) and ✓ #1", r103());
@@ -209,7 +210,7 @@ const SAVE_WAIT = 900;
   click(p, "#gNew"); p.d.querySelector('[data-getribe="Arcana"]').click(); click(p, '[data-gtoggle="103"]');
   p.d.querySelector("#gName").value = "Tarot again"; click(p, "#gSaveGoal"); await sleep(300); click(p, "#gBack");
   const gid = name => st.goals().find(g => g.name === name).id, ARC = gid("Arcana foils"), TAR = gid("Tarot again");
-  { const rec = JSON.parse(st.kv.get("owner:goals")); delete rec.inv; st.kv.set("owner:goals", JSON.stringify(rec)); }   // base set gaps are tested in buy.test.js and store/test/ledger.test.js; here every buy is for a custom set
+  { const rec = JSON.parse(st.kv.get("owner:goals")); delete rec.inv; st.kv.set("owner:goals", JSON.stringify(rec)); }   // Main Collection gaps are tested in buy.test.js and store/test/ledger.test.js; here every buy is for a custom set
   await st.logBuy({ tx: "txA1", num: 103, finish: "Foil", sol: 1, usd: 120, time: 1798160000 });          // in both goals
   await st.logBuy({ tx: "txB2", num: 118, finish: "Serialized", sol: 5, usd: 600, time: 1798160100 });    // only Arcana wants Serialized #118
   await st.logBuy({ tx: "txC3", num: 50, finish: "Base", sol: 0.02, usd: 2.4, time: 1798160200 });       // in no goal
@@ -300,23 +301,23 @@ const SAVE_WAIT = 900;
       p.w.fetch = f0; p.w.eval("physBuy.clear()");
     }
     p.w.eval(`setPromo("prm-01", 1, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
-    check(!/✓/.test(prow()), "1 foil PRM-01 is kept back (like the base set), so it doesn't count yet", prow());
+    check(!/✓/.test(prow()), "1 foil PRM-01 is kept back (like the Main Collection), so it doesn't count yet", prow());
     p.w.eval(`setPromo("prm-01", 2, "f"); setPromo("prm-08", 2, "f"); renderGoals();`); await sleep(SAVE_WAIT + 200);
     check(/✓/.test(prow()) && !st.goals().find(g => g.id === sg.id).missing.includes("prm-01"), "a second foil PRM-01 completes that card and updates what's missing", prow());
     p.w.eval(`setPromo("prm-01", 0, "f"); setPromo("prm-08", 0, "f"); state.g.list = state.g.list.filter(g => g.id !== "${sg.id}"); state.g.open = null; gSave(true); renderGoals();`); await sleep(SAVE_WAIT);
   }
 
-  console.log("base set: digital OR physical (Dec 26)");
+  console.log("Main Collection: digital OR physical (Dec 26)");
   {
-    // a card with no digital Foil: a physical foil covers the base set, so it isn't a spare; a second one is
+    // a card with no digital Foil: a physical foil covers the Main Collection, so it isn't a spare; a second one is
     const n = p.w.eval(`DATA.cards.map(c => c.number).find(n => !(state.C.cards.get(n) || {}).Foil && !(state.C.cards.get(n) || {}).Serialized && !(state.C.cards.get(n) || {})["Cracked Ice 1/1"] && !physOf(n).f)`);
-    const before = p.w.eval(`gStats ? baseSetStats()[1].have : 0`);
+    const before = p.w.eval(`gStats ? mainStats()[1].have : 0`);
     p.w.eval(`setPhys(${n}, "f", 1)`);
-    check(p.w.eval(`baseSetStats()[1].have`) === before + 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, true)`) === 0, `#${n}: 1 physical foil fills the base set's Foil, no spare for custom sets`);
+    check(p.w.eval(`mainStats()[1].have`) === before + 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, true)`) === 0, `#${n}: 1 physical foil fills the Main Collection's Foil, no spare for custom sets`);
     p.w.eval(`setPhys(${n}, "f", 2)`);
     check(p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, true)`) === 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, false, true)`) === 1 && p.w.eval(`gAvail({ num: ${n}, finish: "any" }, true, false)`) === 0, "2 physical foils: 1 spare (Both or Physical only), none from digital");
     const d = p.w.eval(`DATA.cards.map(c => c.number).find(n => (state.C.cards.get(n) || {}).Foil === 1 && !(state.C.cards.get(n) || {}).Serialized && !(state.C.cards.get(n) || {})["Cracked Ice 1/1"] && !physOf(n).f)`);
-    if (d) { p.w.eval(`setPhys(${d}, "f", 1)`); check(p.w.eval(`gAvail({ num: ${d}, finish: "any" }, true, false)`) === 1 && p.w.eval(`gAvail({ num: ${d}, finish: "any" }, true, true)`) === 1, `#${d}: 1 digital + 1 physical foil → 1 spare; Count Digital shows the digital one (the physical covers the base set)`); p.w.eval(`setPhys(${d}, "f", 0)`); }
+    if (d) { p.w.eval(`setPhys(${d}, "f", 1)`); check(p.w.eval(`gAvail({ num: ${d}, finish: "any" }, true, false)`) === 1 && p.w.eval(`gAvail({ num: ${d}, finish: "any" }, true, true)`) === 1, `#${d}: 1 digital + 1 physical foil → 1 spare; Count Digital shows the digital one (the physical covers the Main Collection)`); p.w.eval(`setPhys(${d}, "f", 0)`); }
     p.w.eval(`setPhys(${n}, "f", 0)`); await sleep(SAVE_WAIT);
   }
 
@@ -342,8 +343,8 @@ const SAVE_WAIT = 900;
     check(p.d.querySelector("[data-gbigalerts]").getAttribute("aria-checked") === "false", "Big-move alerts switch starts off");
     const c = doc().cares, exp = JSON.parse(p.w.eval(`JSON.stringify(gCares())`));
     check(c && JSON.stringify(c) === JSON.stringify(exp) && c.need.length + c.spare.length > 0, "needs and spares are synced for Swamp Watch", c && [c.need.length, c.spare.length]);
-    const bs = p.w.eval(`baseSetStats()[0].missing.length + baseSetStats()[1].missing.length`);
-    check(c.need.length === bs, "needs = the base set's missing Base + Foil", [c.need.length, bs]);
+    const bs = p.w.eval(`mainStats()[0].missing.length + mainStats()[1].missing.length`);
+    check(c.need.length === bs, "needs = the Main Collection's missing Base + Foil", [c.need.length, bs]);
     const n = Number(c.need[0].split("|")[0]), f = c.need[0].split("|")[1];
     p.w.eval(`setPhys(${n}, "${f === "Base" ? "b" : "f"}", 1)`); await sleep(SAVE_WAIT);
     check(!doc().cares.need.includes(c.need[0]), `marking a physical copy of #${n} ${f}: no longer needed`);

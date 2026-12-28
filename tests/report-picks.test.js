@@ -16,7 +16,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   const p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(usd(fakeFetch({ wallets: { [ME]: wa }, prices, items, physical }))), store: st.url, passkey: pk }).ready(1300);
   const $ = s => p.d.querySelector(s), G = () => $("#goals"), ev = x => JSON.parse(p.w.eval(`JSON.stringify(${x})`));
   const click = s => { const e = $(s); if (!e) throw new Error("missing " + s); e.click(); };
-  // Cards from the fixture wallet: two he has no foil of (one goes in a custom set, one is only a base set gap), and one
+  // Cards from the fixture wallet: two he has no foil of (one goes in a custom set, one is only a Main Collection gap), and one
   // he owns a Base of but no foil
   const noFoil = ev(`DATA.cards.map(c => c.number).filter(n => !digCount(n, "Foil") && !digCount(n, "Serialized") && !digCount(n, ICE))`), hasBase = noFoil.filter(n => ev(`digCount(${n}, "Base")`) > 0);
   const A = hasBase[0], B = hasBase[1], C = hasBase[2];
@@ -46,7 +46,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   tick(bA());
   check(!bar().hidden && /1 card selected/.test(txt(bar())) && /also selected in All Skulls/.test(txt(bar())) && /0\.4/.test(txt(bar())) && /20\.00/.test(txt(bar())), "one selected: 0.4 SOL ≈ $20, and it says All Skulls", txt(bar()));
   tick(bC());
-  check(/2 cards selected/.test(txt(bar())) && /\$35\.00/.test(txt(bar())), "plus a base set gap at its cheapest copy ($15 physical): $35.00", txt(bar()));
+  check(/2 cards selected/.test(txt(bar())) && /\$35\.00/.test(txt(bar())), "plus a Main Collection gap at its cheapest copy ($15 physical): $35.00", txt(bar()));
   click('[data-gview="goals"]'); click(`[data-gopen="${gid}"]`); await sleep(300);
   if (!$("#gPickBar")) await sleep(700);
   check($(`[data-gpick="${A}"]`).checked && !$(`[data-gpick="${B}"]`).checked && /1 card selected/.test(txt($("#gPickBar"))), "All Skulls: that card is already ticked, the other isn't");

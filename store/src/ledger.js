@@ -12,14 +12,14 @@
 //
 // auto entry:   { id: "os-<tx>", date (ISO), num, finish ("Base"|"Foil"|"Serialized"|"Cracked Ice 1/1"), sol, usd|null,
 //                 tx, goals: [ids of goals that wanted this card/finish when it was bought],
-//                 base: true if it filled a base set gap (his first copy of that finish), so no custom set got it (Dec 27) }
+//                 base: true if it filled a Main Collection gap (his first copy of that finish), so no custom set got it (Dec 27) }
 // manual entry: { id, date "YYYY-MM-DD", type "buy"|"sell"|"cost" (fees, supplies, redemption), kind "physical"|"digital", num|null, finish|null, qty,
 //                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, copy (custom set copy id)|null,
 //                 sets (sales: how many sets), item (pack, box, … when not a card or a set), market, note,
 //                 trade, val, who (trades only: trade id, value at trade time in USD, who it was with) }
 //                 Added Dec 28, only kept when filled in: tax, ship (USD, already part of fees), extra (sales: what the buyer
 //                 paid for shipping + tax), mkt (cheapest listed copy that day, USD each), ref (order number or link),
-//                 base (a buy for the base set), phys (it changed his physical counts), way (bought, not arrived yet)
+//                 base (a buy for the Main Collection), phys (it changed his physical counts), way (bought, not arrived yet)
 // rates:        { "<marketplace>": percent }   Stephen's adjusted fee rates (e.g. Whatnot commission)
 // assign:       { "<auto id>": { goal: id|null, hidden: bool, copy: id|null } }   Stephen's goal choice for an auto entry, or hide it
 //                 plus, only when he edits one (Dec 28): note, ref, usd (his figure instead of the logged one), fees (extra
@@ -111,7 +111,7 @@ export function cleanAssign(a) {
   return out;
 }
 
-// Base set first (Stephen's rule): his first copy of a card in a finish, digital or physical, belongs to the base set, so a
+// Main Collection first (Stephen's rule): his first copy of a card in a finish, digital or physical, belongs to the Main Collection, so a
 // buy that fills such a gap isn't a custom set's cost. The page knows this exactly for its own buys; for buys made on
 // OpenSea itself it's worked out from the holdings the page last saved (inv, dated invAt) and the buys logged since.
 function filledBase(rec, others, n, finish, date) {
@@ -152,7 +152,7 @@ export function mergeBuys(auto, page) {
   return out.concat(page.filter(e => !have.has(e.id)));
 }
 
-// From Swamp Watch: one of Stephen's OpenSea purchases. Returns { added (new), base (filled a base set gap) }.
+// From Swamp Watch: one of Stephen's OpenSea purchases. Returns { added (new), base (filled a Main Collection gap) }.
 export async function logBuy(env, b) {
   const c = cleanBuy(b); if (!c) return { added: false, base: false };
   const date = new Date(Number(b.time) * 1000 || Date.now()).toISOString(), id = buyId(c.tx);

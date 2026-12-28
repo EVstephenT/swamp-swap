@@ -18,7 +18,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
   console.log("I bought it: PRM-07 on eBay, $220 + tax");
   row("PRM-07").querySelector("[data-bought]").click();
   check(/^I bought itPRM-07 .*\(ApeFest promo\)/.test(box()) && $("#plFin").value === "Base" && $("#plWhere").value === "eBay" && !$("#plKind") && $("#plBox img").src === "https://img.test/7.webp" && $("#plDate").value === p.w.eval("today()"), "opens with the card, its art, Base (what the set wants), eBay and today filled in", box());
-  check($("#plMkt").value === "280" && $("#plGoal").value === "~base" && /goes to your base set.*All Promo Base will still need one/.test(box()) && $("#plWay").checked && $("#plCount").checked, "market price filled in; the first Base goes to the base set, said plainly; on the way and counted", [box(), $("#plMkt").value, $("#plGoal").value]);
+  check($("#plMkt").value === "280" && $("#plGoal").value === "~base" && /goes to your Main Collection – Promo Base.*All Promo Base will still need one/.test(box()) && $("#plWay").checked && $("#plCount").checked, "market price filled in; the first Base goes to the Main Collection, said plainly; on the way and counted", [box(), $("#plMkt").value, $("#plGoal").value]);
   set("plPrice", "220"); set("plTax", "18.43");
   check(/Total cost \$238\.43 · before tax, 21% under the cheapest listed then \(\$280\.00\)/.test(T($("#plTotal"))), "live total, and the deal before tax", T($("#plTotal")));
   set("plRef", "https://www.ebay.com/itm/123"); set("plNote", "Offer accepted"); click("#plSaveEntry"); await sleep(1300);
@@ -36,10 +36,17 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
   click("#goals [data-plway]"); await sleep(300);
   check(!man().some(m => m.way) && !/Purchases on the way/.test(T($("#goals"))) && phys("prm-07", "b") === 2, "Arrived: off the list, counts unchanged");
 
+  // Left out of the counts until it's here: Arrived offers to add it
+  for (const [btn, n] of [['data-add="1"', 3], [null, 3]]) {
+    p.w.eval(`state.g.ledger.manual.push({ id: "mway", date: today(), type: "buy", kind: "physical", num: "prm-07", finish: "Base", qty: 1, price: 5, cur: "USD", usd: 5, fees: 0, goal: null, copy: null, sets: 0, item: "", market: "eBay", note: "", way: true }); renderGoals()`);
+    check(/Arrived, add to my cards Arrived, already counted/.test(T($(".gmoves"))), "not counted yet: asks whether to add it", T($(".gmoves"))); if (btn) click(`#goals [${btn}]`); else click('#goals [data-plway="mway"]:not([data-add])'); await sleep(1100);
+    const m = man().find(m => m.id === "mway"); check(m && !m.way && !!m.phys === !!btn && phys("prm-07", "b") === (btn ? n : 2), btn ? "added on arrival" : "already counted: left alone", [m, phys("prm-07", "b")]);
+    if (btn) p.w.eval(`physAdd("prm-07", "Base", -1)`); p.w.eval(`state.g.ledger.manual = state.g.ledger.manual.filter(m => m.id !== "mway"); plSave(true)`); await sleep(900);
+  }
   console.log("editing");
   click('[data-gview="pl"]'); await sleep(400);
   const plRow = t => [...p.d.querySelectorAll("#goals .plrow")].find(r => T(r).includes(t));
-  check(/tax \$18\.43/.test(T(plRow("Offer accepted"))) && /21% under/.test(T(plRow("Offer accepted"))) && /Base set/.test(T(plRow("Offer accepted"))), "P/L row: tax, the deal, note", T(plRow("Offer accepted")));
+  check(/tax \$18\.43/.test(T(plRow("Offer accepted"))) && /21% under/.test(T(plRow("Offer accepted"))) && /Main Collection – Promo Base/.test(T(plRow("Offer accepted"))), "P/L row: tax, the deal, note", T(plRow("Offer accepted")));
   plRow("Offer accepted").querySelector("[data-pledit]").click();
   check(/^Edit this buy/.test(box()) && $("#plPrice").value === "220" && $("#plTax").value === "18.43" && $("#plNote").value === "Offer accepted" && $("#plGoal").value === "~base", "Edit shows what was saved");
   set("plTax", "19.1"); set("plShip", "4"); set("plNote", "Offer accepted, mint"); set("plFin", "Foil"); click("#plSaveEntry"); await sleep(1300);
