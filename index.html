@@ -318,7 +318,7 @@ body:not(.mode-c) #collection { display: none !important; }
 .cpickbar { position: sticky; bottom: 10px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; padding: 10px 14px; border: 1px solid var(--you); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 24px rgba(0, 0, 0, .45); font-size: 14px; }
 .pickrow { display: flex; gap: 8px; margin: 10px 0; } .pickrow .btn[disabled] { cursor: default; }
 .cpickbar .cpact { display: flex; align-items: center; gap: 14px; }
-#buyBox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
+#buyBox, #plBox { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
 body.buying { overflow: hidden; }
 .cpickbar .cpbal { font-size: 13px; color: var(--muted); } .cpickbar .cpbal b { font-family: var(--mono); color: var(--fg); } .cpickbar .cpbal.short, .cpickbar .cpbal.short b, .buybal.short { color: var(--warn); }
 .buybal { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
@@ -530,6 +530,19 @@ a.phv:hover { text-decoration: underline; }
 .cdepth b { color: var(--fg); font-weight: 600; font-size: 13px; } .cdepth em { font-style: normal; font-family: inherit; font-size: 11px; } .cdepth .df { border-color: var(--mutant); }
 .gdnote { margin: 0; font-size: 12px; color: var(--muted); }
 @media (max-width: 640px) { .cdepth { grid-column: 1 / -1; flex-direction: column; } }
+.cdepth .dpair { display: flex; flex-wrap: wrap; gap: 8px 28px; } .cdepth .dhi, .cpset .dhi { color: var(--warn); font-size: 12px; } .cdepth .dlo { color: var(--mutant); font-size: 12px; } .cpset .dhi { flex-basis: 100%; }
+.gotit { padding: 4px 10px; font-size: 12.5px; }
+.plhead { display: flex; gap: 12px; align-items: center; } .plhead h3, .plhead p { margin: 0; } .plhead p { color: var(--muted); } .plhead img { border-radius: 6px; width: 54px; height: auto; }
+#plBox .plgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; } #plBox .plgrid label { font-size: 13px; } #plBox .plgrid input:not([type="checkbox"]), #plBox .plgrid select, #plBox .plgrid textarea { font-size: 16px; padding: 8px 10px; min-height: 42px; } #plBox .plprice { grid-template-columns: minmax(0, 1fr) 82px; }
+#plBox .plgrid label { min-width: 0; } #plBox .plgrid input, #plBox .plgrid select { min-width: 0; max-width: 100%; } #plBox input[type="date"] { -webkit-appearance: none; appearance: none; display: block; } #plBox input[type="date"]::-webkit-date-and-time-value { text-align: left; } #plBox .plgrid select { height: 42px; }
+@media (max-width: 400px) { #plBox .plpay { grid-column: 1 / -1; } } @media (max-width: 340px) { #plBox .plgrid { grid-template-columns: minmax(0, 1fr); } }
+.plgrid textarea, .mvnote textarea { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); width: 100%; box-sizing: border-box; resize: vertical; }
+.plgrid label.gcheck { display: flex; align-items: center; gap: 8px; color: var(--fg); } .plgrid label.gcheck input { width: auto; flex: none; }
+#plBox .plfoot { position: sticky; bottom: -18px; margin: 10px -18px -18px; padding: 10px 18px 18px; background: var(--panel); border-top: 1px solid var(--line); } #plBox .plfoot .pnote { margin: 0; font-size: 14px; color: var(--fg); } #plBox .plfirst { grid-column: 1 / -1; margin: 0; color: var(--fg); }
+.plnote { white-space: pre-line; } .plrow .plnote, .mvtxt .plnote { color: var(--fg); margin: 3px 0 0; } .plrow small a { color: var(--you); }
+.mvnote { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; } .mvnote textarea { flex: 1 1 100%; font-size: 16px; }
+.cplog { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; font-size: 14px; } .cplog > div { display: flex; justify-content: space-between; gap: 12px; } .cplog small { display: block; font-size: 13px; color: var(--muted); } .cpbuy .cpacts { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px; }
+.gfill select { background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; font-size: 16px; max-width: 100%; } .gfill label.gcheck { display: flex; } .gfill label.gcheck input { width: auto; }
 .crow.ghave { opacity: .55; }
 .gfin { font-size: 11px; border-radius: 4px; padding: 0 5px; border: 1px solid var(--line); }
 .gfin.f-any { border-color: transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--holo) border-box; }
@@ -2203,7 +2216,7 @@ const GOALS_WALLET = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
 const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1" };
 const PFIN = { Base: "Base", Foil: "Foil" };   // promo cards in custom sets
 const finLabel = f => GFIN[f] || PFIN[f] || f;
-Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, justBought: [], justLogged: [], practice: false, fillPct: 10, setup: false, backup: false, newKey: "" } });
+Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, justBought: [], justLogged: [], practice: false, fillBy: store.get("fillby", "low"), fillAll: false, fillPct: 10, setup: false, backup: false, newKey: "" } });
 const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
 
 // base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
@@ -2225,7 +2238,7 @@ async function gApi(path, method = "GET", body) {
   if (r.status === 401) { gSignedOut(); }
   return { ok: r.ok, status: r.status, j };
 }
-function gSignedOut(msg = "") { state.g.moves = null; state.g.justBought = []; state.g.justLogged = []; state.g.ledger = null; state.g.plForm = null; state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
+function gSignedOut(msg = "") { state.g.moves = null; state.g.justBought = []; state.g.justLogged = []; state.g.ledger = null; plBase = null; plLast = null; state.g.plForm = null; renderPlBox(); state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
 function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
 const passkeysOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
 const gErr = e => e && e.name === "NotAllowedError" ? "Cancelled, or that passkey isn't saved on this device." : "Something went wrong. Try again.";
@@ -2336,7 +2349,8 @@ function movesCard() {
         <p class="pnote wide">The fee goes into P/L as a Redemption fee cost. The cards show as on the way until you tap Arrived.${sm.unknown.length ? ` ${sm.unknown.length} item${sm.unknown.length === 1 ? "" : "s"} couldn't be identified; add ${sm.unknown.length === 1 ? "it" : "them"} to your physical cards by hand when they arrive.` : ""}</p>
         ${G.mvErr ? `<p class="psync err wide" role="alert">${esc(G.mvErr)}</p>` : ""}
         <div class="row wide"><button type="button" class="btn small" id="mvSave">Save redemption</button><button type="button" class="btn small" id="mvCancel">Cancel</button></div></div>` : "";
-    return `<div class="mvrow mv-${b.status}"><div class="mvtxt">${body}</div><div class="mvact">${acts}<button type="button" class="linkish" data-mvshow="${b.id}">${open ? "Hide" : "Show"} items</button></div>${form}${open ? mvCardList(b) : ""}</div>`;
+    const note = G.mvNote === b.id ? `<div class="mvnote"><textarea id="mvNoteIn" maxlength="500" rows="2" aria-label="Note">${esc(b.note || "")}</textarea><button type="button" class="btn small" data-mvnsave="${b.id}">Save note</button><button type="button" class="linkish" id="mvNoteNo">Cancel</button></div>` : b.note ? `<p class="plnote">${esc(b.note)}</p>` : "";
+    return `<div class="mvrow mv-${b.status}"><div class="mvtxt">${body}${note}</div><div class="mvact">${acts}${G.mvNote === b.id ? "" : `<button type="button" class="linkish" data-mvnote="${b.id}">${b.note ? "Edit note" : "Add note"}</button>`}<button type="button" class="linkish" data-mvshow="${b.id}">${open ? "Hide" : "Show"} items</button></div>${form}${open ? mvCardList(b) : ""}</div>`;
   };
   return `<article class="set gmoves"><div class="set-head"><h4>Redemptions</h4>${past.length ? `<div class="ctools"><button type="button" class="linkish" id="mvHist">${G.mvHist ? "Hide" : "Show"} history (${past.length})</button></div>` : ""}</div>
     ${live.map(row).join("") || `<p class="pnote">Nothing on the way. Swamp Watch tells you on Telegram when cards leave your wallet.</p>`}
@@ -2845,7 +2859,7 @@ function trFromAsk() {   // "Log this trade" under an Ask answer
   const conv = x => trRow({ num: /^prm-0[1-8]$/i.test(x.num) ? x.num.toUpperCase() : String(x.num || ""), finish: x.finish === "Cracked Ice 1/1" ? ICE : x.finish || "Base", kind: /^prm/i.test(x.num) ? "physical" : x.kind === "digital" ? "digital" : "physical", qty: x.qty || 1 });
   G.trForm = Object.assign(trBlank(), { gave: (a.trade.gave || []).map(conv), got: (a.trade.got || []).map(conv) });
   if (!G.trForm.gave.length) G.trForm.gave.push(trRow()); if (!G.trForm.got.length) G.trForm.got.push(trRow());
-  G.trErr = ""; G.trDone = ""; G.view = "pl"; G.plForm = null;
+  G.trErr = ""; G.trDone = ""; G.view = "pl";
   if (G.plStatus !== "in" && typeof plLoad === "function") plLoad();
   renderGoals();
 }
@@ -2877,8 +2891,8 @@ function gInv() {
   const sealed = SEALED.map(x => [x.id, promoCount(x.key)]).filter(r => r[1]);
   return { cards, promos, sealed };
 }
-function gSyncMissing() {
-  if (!state.g.list || !isGoalsOwner() || state.cp) return;
+function gSyncMissing(force) {   // force: once from a card page, after "I bought it" changed the counts
+  if (!state.g.list || !isGoalsOwner() || (state.cp && !force)) return;
   let changed = false;
   for (const g of state.g.list) { const m = gMissing(g); if (JSON.stringify(m.left) !== JSON.stringify(g.left || {}) || JSON.stringify(m.missing) !== JSON.stringify(g.missing || [])) { Object.assign(g, m); changed = true; } }
   const cares = gCares();   // big-move alerts (Dec 26): base set gaps and spares, for Swamp Watch
@@ -2974,12 +2988,13 @@ function renderGoals() {
     ${G.view === "ask" ? "" : pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button><button type="button" class="btn small" id="trNew">+ Log a trade</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
-    ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}`;
+    ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}${G.plDone ? `<p class="psync ok" role="status">${esc(G.plDone)}</p>` : ""}`;
   if (pl && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
   if (pl) { box.innerHTML = top + renderPL(); return; }
   if (G.view === "ask") { if (!G.report && !G.reportStatus) { reportLoad(); } box.innerHTML = top + renderAsk(); return; }
   const open = G.open && G.list.find(g => g.id === G.open);
   if (open) { if (!G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; } box.innerHTML = top + goalDetail(open); renderGoalPick(); depthLoad(open); return; }
+  if (!G.ledger && !G.plStatus) { plLoad(); return; }   // for "Purchases on the way"
   const cards = G.list.map(g => {
     const st = gStats(g), n = g.cards.length;
     return `<button type="button" class="gcard" data-gopen="${g.id}">
@@ -2998,15 +3013,28 @@ function renderGoals() {
   // Auto agent, practice run (Dec 27): Swamp Watch plays the rules with a pretend $200; a card's Target is the agent's max price
   const tg = gTargets(G.list), pracAl = `<article class="set gpromoal gprac"><div class="gbar"><button type="button" class="vswitch fx" data-gpractice role="switch" aria-checked="${!!G.practice}"><span class="track" aria-hidden="true"></span><span>Auto agent: practice run</span></button>
       <span class="fxnote">${G.practice ? "On: with a pretend $200, it tells you on Telegram what it would have bought. Nothing is spent. Send /practice to the bot for a summary." : "Off. Switched on, it plays your buying rules with a pretend $200 and tells you on Telegram what it would have bought. Nothing is spent."} <span class="gtgt${tg.set ? "" : " none"}">${tg.set} of ${tg.need} cards your sets need have a Target.</span> The Target is its max price; without one it never buys that card.</span></div></article>`;
-  box.innerHTML = top + movesCard() + baseSetCard() + promoAl + bigAl + pracAl + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
+  box.innerHTML = top + wayCard() + movesCard() + baseSetCard() + promoAl + bigAl + pracAl + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
 }
 // Cards that copies in progress still need on OpenSea, and how many of them have a Target (max price)
 function gTargets(list) { const rows = list.flatMap(g => gStats(g).rows).filter(x => x.left > 0 && !isPromoNum(x.num)); return { need: rows.length, set: rows.filter(x => x.target != null).length }; }
+// Fill Targets (Stephen, Dec 28): from the floor, the typical sale, or whichever is lower, minus a percentage
+const FILL = { low: "the lower of floor and typical sale", floor: "today's floor", typ: "the typical sale" };
+const gFillFrom = (x, by) => { const f = x.v > 0 ? x.v : null, k = depthKey(x), t = k && typOf(k), v = t && t.v || null; return by === "floor" ? f : by === "typ" ? v : f && v ? Math.min(f, v) : f || v; };
+const gFillRows = (g, by, all) => gStats(g).rows.filter(x => x.left > 0 && !isPromoNum(x.num) && (all || x.target == null) && gFillFrom(x, by));
+function gFillHtml(g) {
+  const G = state.g, t = gTargets([g]); if (!t.need) return "";
+  const by = FILL[G.fillBy] ? G.fillBy : "low", n = gFillRows(g, by, G.fillAll).length, wait = by !== "floor" && !lastSales.map && !lastSales.at, U = G.fillUndo && G.fillUndo.id === g.id ? G.fillUndo : null;
+  return `<span><b>${t.set} of ${t.need}</b> needed cards have a Target (your max price, also for the auto agent).</span>
+    <span class="gfillrow">Fill from <select id="gFillBy" aria-label="Price to start from">${Object.entries(FILL).map(([k, l]) => `<option value="${k}"${k === by ? " selected" : ""}>${l}</option>`).join("")}</select> minus <input type="number" id="gFillPct" min="0" max="90" step="1" inputmode="numeric" value="${G.fillPct}" aria-label="Percent under that price"> % <button type="button" class="btn small" id="gFillGo"${n && !wait ? "" : " disabled"}>${wait ? "Loading prices…" : "Fill " + n}</button></span>
+    <label class="gcheck"><input type="checkbox" id="gFillAll"${G.fillAll ? " checked" : ""}> Replace Targets I've already set</label>
+    ${U ? `<span role="status">Filled ${U.n}. <button type="button" class="linkish" id="gFillUndo">Undo</button></span>` : ""}${t.set ? `<button type="button" class="linkish" id="gFillClear">Clear Targets</button>` : ""}`;
+}
 function goalDetail(g) {
   const st = gStats(g), by = state.g.sort;
   const nk = (a, b) => numKey(a.num) - numKey(b.num), rk = (a, b) => (RARITY_RANK[CARD[a.num].rarity] - RARITY_RANK[CARD[b.num].rarity]) || nk(a, b);
   const order = st.rows.slice().sort((a, b) => (a.have - b.have) || (by === "num" ? nk(a, b) : by === "rarity" ? rk(a, b) : (a.v == null) - (b.v == null) || (by === "desc" ? (b.v || 0) - (a.v || 0) : (a.v || 0) - (b.v || 0)) || nk(a, b)));
   const tgt = x => `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>`;
+  const got = x => state.g.ledger && x.left > 0 ? `<button type="button" class="btn small gotit" data-bought="${x.num}" data-want="${x.finish}" data-forset="${esc(g.id)}">I bought it</button>` : "";
   const rows = order.map(x => {
     const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
     const promo = isPromoNum(x.num), later = x.have && x.left > 0, off = x.have && !later;   // later: enough for this copy, a later copy still needs it
@@ -3014,7 +3042,7 @@ function goalDetail(g) {
       ${cardPic(x.num, x.finish, `<img class="thumb" src="${esc(cardArt(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">`)}
       <span class="meta"><span class="nm">${cardName(x.num, x.finish, `${cardNo(x.num)} ${esc(c.name)}`)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
-          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>${promo ? "" : tgt(x)}` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `${tgt(x)}${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
+          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>${promo ? "" : tgt(x)}` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `${tgt(x)}${under ? `<span class="gunder">🎯 under target</span>` : ""}`}${got(x)}</span></span>
       <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${depthSol(x.v)} SOL</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span>${depthRow(x)}</div>`;
   }).join("");
   return `<article class="set clist">
@@ -3025,9 +3053,7 @@ function goalDetail(g) {
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-gphysalerts role="switch" aria-checked="${!!g.physAlerts}"><span class="track" aria-hidden="true"></span><span>Physical alerts</span></button>
       <span class="fxnote">${g.physAlerts ? `Telegram message when an any-foil card a copy still needs gets a cheaper physical copy (eBay, BAYC P2P, Grimy's), or one is listed where none was. Checked every 30 minutes from MudwaterCards.com; Serialized and Cracked Ice have no physical prices.` : "Off: no physical-copy messages for this custom set."}</span></div>
-    ${(() => { const t = gTargets([g]), empty = st.rows.filter(x => x.left > 0 && x.target == null && x.v > 0).length; return !t.need ? "" : `<div class="gbar gfill"><span><b>${t.set} of ${t.need}</b> needed cards have a Target (your max price, also for the auto agent).</span>
-      ${empty ? `<span class="gfillrow">Fill the empty ones at today's floor minus <input type="number" id="gFillPct" min="0" max="90" step="1" inputmode="numeric" value="${state.g.fillPct}" aria-label="Percent under today's floor"> % <button type="button" class="btn small" id="gFillGo">Fill ${empty}</button></span>` : ""}
-      ${t.set ? `<button type="button" class="linkish" id="gFillClear">Clear Targets</button>` : ""}</div>`; })()}
+    <div class="gbar gfill" id="gFillBar">${gFillHtml(g)}</div>
     ${copiesHtml(g, st)}
     ${st.done ? "" : `<div class="gest"><span class="lbl">Estimate with</span><span class="seg" role="group" aria-label="Estimate with">${Object.entries(EST).map(([k, l]) => `<button type="button" data-gest="${k}" aria-pressed="${(g.est || "digital") === k}">${l}</button>`).join("")}</span>
       <span class="fxnote">${physSnap ? "Tap D or P on a card to price just that card differently. Physical = cheapest printed copy (eBay, BAYC P2P, Grimy's) incl. stated shipping." : "Physical prices aren't available right now, so estimates use OpenSea."}${g.cards.some(c => c.src) ? ` <button type="button" class="linkish" id="gEstReset">Clear card picks</button>` : ""}</span></div>`}
@@ -3120,7 +3146,7 @@ const buyBtn = (list, id) => { const n = buySplit(list).can.length; return n && 
 // Depth is live from OpenSea (best listing per card, cheapest first; checked Dec 27 against all 6,573 listings), kept 2
 // minutes (also read again when he comes back to the tab), and also refreshes the row's own floor price. Last sale = last-sales.json (built on GitHub from the complete
 // sales feed) plus any sales since. OpenSea's trait-filtered sales aren't used: they miss about 80%.
-const DEPTH = new Map(), DEPTH_TTL = 120000, lastSales = { at: 0, busy: null, map: null, recent: [], cut: 0, from: null, done: false };
+const DEPTH = new Map(), DEPTH_TTL = 120000, lastSales = { at: 0, busy: null, map: null, typ: {}, recent: [], cut: 0, from: null, done: false };
 const traitQ = (num, fin) => encodeURIComponent(JSON.stringify([{ traitType: "Card Number", value: String(num) }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }])));
 const depthKey = x => isPromoNum(x.num) ? null : x.key || x.num + "|" + (x.finish === "any" ? "Foil" : x.finish === "Ice" ? ICE : x.finish);
 // Prices written the way OpenSea writes them: at least 2 decimals, up to 4 (3.50, 0.197, 0.1485)
@@ -3140,7 +3166,17 @@ function depthTiles(d, max) {
 }
 // Two labelled blocks, laid out like OpenSea (Stephen, Dec 27: "I need to know it matches with open sea and … understand it at
 // a glance"): one box per listed copy in OpenSea's order, each with SOL; then the last sale. Headings open OpenSea to check.
-function depthHtml(key) {
+// The typical sale (Dec 28): worked out on GitHub from every sale with the card pages' rule (cpTypical), so a very active
+// wallet's trades don't set it. { v: SOL or null when there are too few sales, n: sales used, days, out: trades left out }
+const typOf = key => { const t = lastSales.typ[key]; return t ? { v: t[0], n: t[1], days: t[2], out: t[3] } : null; };
+const HIGH = 1.25;   // "well above typical": marked from 25% over
+const times = r => r >= 1.95 ? `${r.toFixed(1)}×` : `${Math.round((r - 1) * 100)}% above`;
+function typHtml(key, tgt) {
+  const t = typOf(key), [num, fin] = key.split("|"), F = cpFinName(fin); if (!t) return "";
+  const f = prices.get(key), r = f && t.v ? f / t.v : 0, h = tgt && t.v ? tgt / t.v : 0;
+  return `<div class="dbox"><a class="dh" href="${esc(cardUrl(+num, fin))}" target="_blank" rel="noopener">Typical ${F} sale ↗</a>${t.v ? `<span class="dps"><span class="dl"><b>${depthSol(t.v)}</b> SOL</span><span class="dn">${t.n} sales in ${t.days} days</span></span>${r >= HIGH ? `<span class="dhi">Floor is ${times(r)} typical</span>` : r && r <= .9 ? `<span class="dlo">Floor is ${Math.round((1 - r) * 100)}% below typical</span>` : ""}${h >= HIGH ? `<span class="dhi">Your Target is ${times(h)} typical</span>` : ""}` : `<span class="dn">Too few sales to say</span>`}</div>`;
+}
+function depthHtml(key, tgt) {
   const d = DEPTH.get(key), fin = key.split("|")[1], F = fin === ICE ? "Cracked Ice" : fin, link = (sales, t) => `<a class="dh" href="${esc(osCardUrl(key, sales))}" target="_blank" rel="noopener">${t} ↗</a>`;
   let a;
   if (!d) a = `<span class="dh">${F} on OpenSea</span><span class="dn">Checking…</span>`;
@@ -3154,15 +3190,15 @@ function depthHtml(key) {
     const l = lastSales.map[key];
     b = link(1, `Last ${F} sold`) + (l ? `<span class="dps"><span class="dl"><b>${depthSol(l[1])}</b> SOL</span><span class="dn">${saleDay(l[0])} · ${daysAgo(l[0])}</span></span>` : `<span class="dn">${lastSales.done ? "Never sold" : `None since ${saleDay(lastSales.from)}`}</span>`);
   }
-  return `<div class="dbox">${a}</div>${b ? `<div class="dbox">${b}</div>` : ""}`;
+  return `<div class="dbox">${a}</div><div class="dpair">${b ? `<div class="dbox">${b}</div>` : ""}${typHtml(key, tgt)}</div>`;
 }
 // "Checked 10:41 PM" above the cards: the oldest reading among this set's rows
 function depthNote(g) {
   const at = gStats(g).rows.map(depthKey).filter(Boolean).map(k => DEPTH.get(k)); if (!at.length) return "";
-  return at.some(d => !d) ? "Checking OpenSea…" : `OpenSea prices checked ${new Date(Math.min(...at.map(d => d.read || d.at))).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. “Last sold” is the latest sale of any copy; the “Last sale” on an OpenSea tile is only that copy's.`;
+  return at.some(d => !d) ? "Checking OpenSea…" : `OpenSea prices checked ${new Date(Math.min(...at.map(d => d.read || d.at))).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. “Last sold” is the latest sale of any copy; the “Last sale” on an OpenSea tile is only that copy's. “Typical” is the middle price of the last 30 days' sales (60 if there were too few), without trades by very active wallets.`;
 }
-const depthRow = x => { const k = depthKey(x); return k ? `<div class="cdepth" data-depth="${esc(k)}">${depthHtml(k)}</div>` : ""; };
-const depthPaint = key => { document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth); }); const n = $("#gDepthNote"), g = state.g && state.g.list && state.g.list.find(x => x.id === state.g.open); if (n && g) n.textContent = depthNote(g); };
+const depthRow = x => { const k = depthKey(x); return k ? `<div class="cdepth" data-depth="${esc(k)}" data-tgt="${x.left > 0 && x.target != null ? x.target : ""}">${depthHtml(k, x.left > 0 ? x.target : null)}</div>` : ""; };
+const depthPaint = key => { document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth, Number(e.dataset.tgt)); }); const n = $("#gDepthNote"), g = state.g && state.g.list && state.g.list.find(x => x.id === state.g.open); if (n && g) n.textContent = depthNote(g); const b = $("#gFillBar"); if (b && g && !b.contains(document.activeElement)) b.innerHTML = gFillHtml(g); };
 // Reads one card + finish live; true if its floor changed
 async function depthRead(k) {
   let moved = false; const me = state.cp ? state.cp.addr : state.C && state.C.addr;
@@ -3207,7 +3243,7 @@ function lastLoad() {
         }
         next = j.next; n++;
       } while (next && n < 8);
-      Object.assign(lastSales, { map, recent, cut: after + 1, from: (base && base.from) || after, done: !!(base && base.done), at: Date.now() });
+      Object.assign(lastSales, { map, typ: (base && base.typ) || {}, recent, cut: after + 1, from: (base && base.from) || after, done: !!(base && base.done), at: Date.now() });
     } catch (e) { lastSales.at = Date.now() - DEPTH_TTL + 60000; }
     lastSales.busy = null; depthPaint();
   })();
@@ -3447,22 +3483,52 @@ async function plLoad() {
   ensureUsd();
   const r = await gApi("/ledger");
   if (!r.ok) { if (state.g.status !== "out") { G.plStatus = "error"; renderGoals(); } return; }
-  G.ledger = { auto: r.j.auto || [], manual: r.j.manual || [], assign: r.j.assign || {}, rates: r.j.rates || {} }; plJust(G.ledger); G.plStatus = "in"; renderGoals();
+  plTake(r.j); G.plStatus = "in"; renderGoals();
 }
-let plSaveTimer = null, plSaving = null, plDirty = false;
+// The ledger is saved whole, so two tabs or devices could overwrite each other (Dec 28). plBase is what the store had when
+// this page last read or saved it. Saving sends its `updated`; if someone saved since, the store answers 409 with its
+// version, and only what changed here is put on top of that before saving again.
+let plBase = null, plSaveTimer = null, plSaving = null, plDirty = false, plLast = null;
+const plCopy = o => JSON.parse(JSON.stringify(o));
+function plTake(j) {
+  if (plBase && (j.updated || "") < (plBase.updated || "")) j = Object.assign({}, j, plCopy(plBase));   // the store can answer up to a minute late: keep the newer one
+  const L = { manual: j.manual || [], assign: j.assign || {}, rates: j.rates || {} };
+  plBase = Object.assign(plCopy(L), { updated: j.updated || null }); state.g.ledger = Object.assign({ auto: j.auto || [] }, L); plJust(state.g.ledger);
+}
+function plMerge(base, mine, theirs) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), idx = L => new Map(L.map(e => [e.id, e])), B = idx(base.manual), M = idx(mine.manual), T = idx(theirs.manual), manual = [];
+  for (const [id, t] of T) if (!M.has(id)) { if (!B.has(id)) manual.push(t); } else manual.push(B.has(id) && same(B.get(id), M.get(id)) ? t : M.get(id));
+  for (const [id, m] of M) if (!T.has(id) && !(B.has(id) && same(B.get(id), m))) manual.push(m);
+  const keys = (b, m, t) => { const o = Object.assign({}, t); for (const k of new Set([...Object.keys(b), ...Object.keys(m)])) if (!same(b[k], m[k])) { if (k in m) o[k] = m[k]; else delete o[k]; } return o; };
+  return { manual, assign: keys(base.assign, mine.assign, theirs.assign), rates: keys(base.rates || {}, mine.rates || {}, theirs.rates || {}) };
+}
 function plSave(now) {
-  clearTimeout(plSaveTimer); plDirty = true;
-  const go = () => (plSaving = (async () => { plDirty = false; const L = state.g.ledger; const r = await gApi("/ledger", "PUT", { manual: L.manual, assign: L.assign, rates: L.rates || {} }); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save the P/L just now. Your last change may not be kept."; renderGoals(); } })());
+  clearTimeout(plSaveTimer); plDirty = true; if (state.g.ledger) plLast = state.g.ledger;
+  const run = async () => {
+    plDirty = false; const L = plLast; let sent, r;
+    const send = () => { sent = { manual: L.manual, assign: L.assign, rates: L.rates || {} }; const body = plCopy(sent); sent = body; return gApi("/ledger", "PUT", Object.assign({}, body, plBase ? { seen: plBase.updated } : {})); };
+    r = await send();
+    for (let i = 0; i < 3 && r.status === 409 && r.j.manual && plBase; i++) { Object.assign(L, plMerge(plBase, L, r.j)); plBase = plCopy({ manual: r.j.manual, assign: r.j.assign || {}, rates: r.j.rates || {}, updated: r.j.updated }); r = await send(); if (r.ok) plRefresh(); }
+    if (r.ok) { plBase = Object.assign(sent, { updated: r.j.updated || null }); store.set("plsaved", Date.now()); }
+    else if (state.g.status === "in") { state.g.err = "Couldn't save the P/L just now. Your last change may not be kept."; if (state.cp) { state.cp.saved = state.g.err; cpRender(); } else renderGoals(); }
+  };
+  const go = () => (plSaving = (plSaving || Promise.resolve()).catch(() => {}).then(run));
   if (now) return go(); plSaveTimer = setTimeout(go, 600);
 }
 async function plFlush() { if (plDirty) { clearTimeout(plSaveTimer); await plSave(true); } else if (plSaving) await plSaving; }
+// Another tab saved the P/L or changed physical counts: show it here too (never while he's typing)
+const plTyping = () => { const a = document.activeElement; return !!(state.g.plForm || (a && a.matches && a.matches('#goals input:not([type="checkbox"]), #goals textarea, #goals select'))); };
+window.addEventListener("storage", async e => {
+  if (e.key === "swampswap.plsaved" && state.g.ledger && !plDirty && !state.g.plForm) { const r = await gApi("/ledger"); if (r.ok && state.g.ledger && !plDirty) { plTake(r.j); if (!plTyping()) plRefresh(); } }
+  if (e.key === "swampswap.physical" && state.C && !state.sync.saving) { state.phys = physLocal(state.C.addr); if (!plTyping()) { if (state.cp) cpRender(); else renderCollection(); } }
+});
 // Every entry in one shape: { id, auto, date, type, kind, num, finish, qty, sol, usd, est, fees, goal, sets, market, note, tx, choices, hidden }
 function plEntries() {
   const L = state.g.ledger || { auto: [], manual: [], assign: {} }, rate = state.usd && state.usd.rate;
   const auto = L.auto.map(e => {
     const a = L.assign[e.id], pick = a && "goal" in a ? a.goal : e.base ? null : e.goals.length === 1 ? e.goals[0] : null;
-    const usdV = e.usd != null ? e.usd : rate ? e.sol * rate : null;
-    return { id: e.id, auto: true, date: e.date.slice(0, 10), time: e.date, type: "buy", kind: "digital", num: e.num, finish: e.finish, qty: 1, sol: e.sol, usd: usdV, est: e.usd == null, fees: 0, goal: pick, sets: 0, market: "OpenSea", note: "", tx: e.tx, choices: e.goals, needsPick: !a && !e.base && e.goals.length > 1, base: !!e.base && !pick, hidden: !!(a && a.hidden), copy: (a && a.copy) || null };
+    const orig = e.usd != null ? e.usd : rate ? e.sol * rate : null, own = a && a.usd != null, usdV = own ? a.usd : orig;   // his own figure, if he changed it
+    return { id: e.id, auto: true, date: e.date.slice(0, 10), time: e.date, type: "buy", kind: "digital", num: e.num, finish: e.finish, qty: 1, sol: e.sol, usd: usdV, est: e.usd == null && !own, orig, edited: !!(own || (a && a.fees)), fees: (a && a.fees) || 0, goal: pick, sets: 0, market: "OpenSea", note: (a && a.note) || "", ref: (a && a.ref) || "", tx: e.tx, choices: e.goals, needsPick: !(a && "goal" in a) && !e.base && e.goals.length > 1, base: !!e.base && !pick, hidden: !!(a && a.hidden), copy: (a && a.copy) || null };
   });
   const man = L.manual.map(e => Object.assign({}, e, { auto: false, time: e.date, sol: e.cur === "SOL" ? e.price : null, est: false, hidden: false }));
   return auto.concat(man).sort((a, b) => (b.time > a.time ? 1 : b.time < a.time ? -1 : 0));
@@ -3489,32 +3555,6 @@ function renderPL() {
   const goalIds = [...new Set([...G.list.map(g => g.id), ...all.map(plKey)])];
   const per = goalIds.map(id => ({ id, t: plTotals(all.filter(e => plKey(e) === id)) })).filter(x => x.t.copies || x.t.sold || x.t.spent || G.list.some(g => g.id === x.id));
   const opt = (sel, ids, extra = "") => `<option value=""${!sel ? " selected" : ""}>${extra || "Not in a custom set"}</option>` + ids.map(id => `<option value="${esc(id)}"${sel === id ? " selected" : ""}>${esc(plGoalName(id))}</option>`).join("");
-  const F = G.plForm;
-  const whereOpts = sel => [...WHERES, "Other"].map(w => `<option${sel === w ? " selected" : ""}>${w}</option>`).join("");
-  const isCard = F && F.what === "card", itemish = F && ["pack", "box", "item"].includes(F.what);
-  const form = !F ? "" : `<article class="set plform"><h4>${F.type === "sell" ? "Add a sale" : F.type === "cost" ? "Add a cost" : "Add a buy"}</h4>
-      <div class="plgrid">
-        <label>Date <input type="date" id="plDate" value="${esc(F.date)}"></label>
-        ${F.type === "cost" ? `<label>What <input id="plItem" maxlength="40" value="${esc(F.item)}" placeholder="Redemption fee, supplies…"></label>` :
-          `<label>What <select id="plWhat">${(F.type === "sell" ? [["card", "A card"], ["set", "Whole set(s)"], ["pack", "Pack"], ["box", "Box"], ["item", "Other item"]] : [["card", "A card"], ["pack", "Pack"], ["box", "Box"], ["item", "Other item"]]).map(([k, l]) => `<option value="${k}"${F.what === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>`}
-        ${isCard ? `<label>Card <select id="plNum"><option value="">Pick a card…</option>${PROMOS.map(p => `<option value="${p.id}"${F.num === p.id ? " selected" : ""}>${p.label} ${esc(p.name)} (promo)</option>`).join("")}${DATA.cards.map(c => `<option value="${c.number}"${+F.num === c.number ? " selected" : ""}>#${c.number} ${esc(c.name)}</option>`).join("")}</select></label>
-          <label>Finish <select id="plFin">${["Base", "Foil", "Serialized", "Cracked Ice 1/1"].map(f => `<option value="${f}"${F.finish === f ? " selected" : ""}>${f}</option>`).join("")}</select></label>` : ""}
-        ${itemish ? `<label>Item <input id="plItem" maxlength="40" value="${esc(F.item)}"></label>` : ""}
-        ${F.type !== "cost" && F.what !== "set" ? `<label>Qty <input type="number" id="plQty" min="1" max="999" step="1" value="${F.qty}"></label>` : ""}
-        ${F.what === "set" ? `<label>Sets sold <input type="number" id="plSets" min="1" max="99" step="1" value="${F.sets}"></label>` : ""}
-        ${isCard || F.what === "set" || F.type === "cost" ? `<label>Custom set <select id="plGoal">${opt(F.goal, G.list.map(g => g.id))}</select></label>` : ""}
-        ${F.type !== "cost" ? `<label>Kind <select id="plKind"><option value="physical"${F.kind === "physical" ? " selected" : ""}>Physical</option><option value="digital"${F.kind === "digital" ? " selected" : ""}>Digital</option></select></label>
-          <label>Where <select id="plWhere">${whereOpts(F.where)}</select></label>` : ""}
-        <label>${F.type === "sell" ? "Sold for" : F.type === "cost" ? "Amount" : "Paid"} <span class="plprice"><input type="number" id="plPrice" min="0" step="0.01" inputmode="decimal" value="${esc(F.price)}" placeholder="0.00"><select id="plCur"><option${F.cur === "USD" ? " selected" : ""}>USD</option><option${F.cur === "SOL" ? " selected" : ""}>SOL</option></select></span></label>
-        ${F.type === "sell" ? `<label>Buyer paid shipping + tax <input type="number" id="plExtra" min="0" step="0.01" inputmode="decimal" value="${esc(F.extra)}" placeholder="0.00"></label>
-          <label>Marketplace fees (auto) <input type="number" id="plMFees" min="0" step="0.01" inputmode="decimal" value="${esc(F.mfees)}" placeholder="0.00"></label>
-          <label>Your shipping + supplies <input type="number" id="plYours" min="0" step="0.01" inputmode="decimal" value="${esc(F.yours)}" placeholder="0.00"></label>` :
-          F.type === "buy" ? `<label>Fees + shipping (USD) <input type="number" id="plFees" min="0" step="0.01" inputmode="decimal" value="${esc(F.fees)}" placeholder="0.00"></label>` : ""}
-        <label class="wide">Note <input id="plNote" maxlength="200" value="${esc(F.note)}"></label>
-        ${F.type === "sell" ? `<p class="pnote wide" id="plKeep">${saleKeepLine("pl", F, null)}</p>` : F.type === "cost" ? `<p class="pnote wide">USDC counts as USD. Costs add to Spent (and to a custom set's spending when you pick one).</p>` : ""}
-      </div>
-      ${G.plErr ? `<p class="psync err" role="alert">${esc(G.plErr)}</p>` : ""}
-      <div class="row"><button type="button" class="btn" id="plSaveEntry">Save</button><button type="button" class="btn small" id="plCancel">Cancel</button></div></article>`;
   // Inventory: packs, boxes and other items bought vs sold
   const inv = {};
   for (const e of all) if (!e.hidden && e.item && e.type !== "cost" && !e.num) { const x = inv[e.item] = inv[e.item] || { bought: 0, sold: 0, cost: 0, net: 0 }; if (e.type === "buy") { x.bought += e.qty; x.cost += (e.usd || 0) + (e.fees || 0); } else { x.sold += e.qty; x.net += (e.usd || 0) - (e.fees || 0); } }
@@ -3523,12 +3563,12 @@ function renderPL() {
   const rows = shown.map(e => `<div class="plrow${e.hidden ? " plhidden" : ""}${e.type === "sell" ? " plsell" : ""}">
       <span class="pld">${esc(e.date)}</span>
       <span class="plwhat"><span class="pltag ${e.trade ? "trade" : e.type}">${e.trade ? (e.type === "sell" ? "Trade · gave" : "Trade · got") : e.type === "sell" ? "Sell" : e.type === "cost" ? "Cost" : "Buy"}</span> ${e.num ? cardName(e.num, e.finish || "Base", `${cardNo(e.num)} ${esc(CARD[e.num].name)}`) : e.item ? esc(e.item) : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}${e.copy && e.goal ? (() => { const g = state.g.list.find(x => x.id === e.goal), c = g && gCopiesOf(g).find(x => x.id === e.copy); return c ? " · copy " + copyLabel(g, c) : ""; })() : ""}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
-        <small>${e.auto ? "OpenSea (automatic)" : e.type === "cost" ? "Cost" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.trade ? `${e.who ? " · with " + esc(e.who) : ""}${e.val != null ? " · worth " + money(e.val) + " at the time" : ""}` : e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
-      <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>fees ${money(e.fees)}</small>` : ""}</span>
+        <small>${e.auto ? `OpenSea (automatic)${e.edited ? ` · edited, logged as ${money(e.orig)}` : ""}` : e.type === "cost" ? "Cost" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.trade ? `${e.who ? " · with " + esc(e.who) : ""}${e.val != null ? " · worth " + money(e.val) + " at the time" : ""}` : e.market ? " · " + esc(e.market) : ""}`}${e.ref ? " · " + plRef(e.ref) : ""}</small>${e.way ? `<small class="plway">📦 On the way <button type="button" class="linkish" data-plway="${esc(e.id)}">Arrived</button></small>` : ""}${e.mkt && e.type === "buy" ? `<small>Before tax, ${plDeal(e)}</small>` : ""}${e.note ? `<small class="plnote">${esc(e.note)}</small>` : ""}</span>
+      <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>${plFeeTxt(e)}</small>` : ""}</span>
       <span class="plgoal">${e.item && e.type !== "cost" ? "" : `${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []), e.base ? "Base set" : "")}</select>`}</span>
-      <span class="plact">${e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
+      <span class="plact"><button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button> ${e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
     </div>`).join("");
-  return `${tradeFormHtml()}${G.trDone ? `<p class="psync ok" role="status">${esc(G.trDone)}</p>` : ""}${form}
+  return `${tradeFormHtml()}${G.trDone ? `<p class="psync ok" role="status">${esc(G.trDone)}</p>` : ""}
     <article class="set plsum">
       <div class="plcards">
         <div><small>Spent</small><b>${money(t.spent)}</b><small>${t.copies} card${t.copies === 1 ? "" : "s"} bought${t.other ? ` · ${money(t.other)} other costs` : ""}</small></div>
@@ -3552,6 +3592,7 @@ function renderPL() {
       ${rows || `<p class="cdone">Nothing yet. Your next OpenSea buy shows up here by itself; add physical buys and sales with the buttons above.</p>`}
     </article>`;
 }
+const plFeeTxt = e => { const rest = Math.round(((e.fees || 0) - (e.type === "buy" ? (e.tax || 0) + (e.ship || 0) : 0)) * 100) / 100; return e.type === "buy" && (e.tax || e.ship) ? [e.tax && `tax ${money(e.tax)}`, e.ship && `shipping ${money(e.ship)}`, rest > 0 && `fees ${money(rest)}`].filter(Boolean).join(" · ") : `fees ${money(e.fees)}`; };
 function plCopySel(e) {
   const g = e.goal && state.g.list.find(x => x.id === e.goal); if (!g || gCopiesOf(g).length < 2) return "";
   const cs = gCopiesOf(g);
@@ -3559,15 +3600,11 @@ function plCopySel(e) {
 }
 function plCsv() {
   const q = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const head = ["Date", "Type", "Source", "Where", "Kind", "Item", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Custom set", "Sets sold", "Note", "Transaction", "Hidden"];
-  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.type === "cost" ? "" : e.kind, e.item || "", e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(plKey(e)), e.sets || "", e.note, e.tx || "", e.hidden ? "yes" : ""].map(q).join(","));
+  const head = ["Date", "Type", "Source", "Where", "Kind", "Item", "Card #", "Card", "Finish", "Qty", "SOL", "USD", "Fees USD", "Custom set", "Sets sold", "Note", "Transaction", "Sales tax", "Shipping", "Cheapest listed then", "Order", "On the way", "Logged USD", "Hidden"];
+  const lines = plEntries().slice().reverse().map(e => [e.date, e.type, e.auto ? "OpenSea (automatic)" : "manual", e.market, e.type === "cost" ? "" : e.kind, e.item || "", e.num || "", e.num ? CARD[e.num].name : "", e.finish || "", e.qty, e.sol == null ? "" : e.sol, e.usd == null ? "" : Math.round(e.usd * 100) / 100, e.fees || 0, plGoalName(plKey(e)), e.sets || "", e.note, e.tx || "", e.tax || "", e.ship || "", e.mkt || "", e.ref || "", e.way ? "yes" : "", e.edited && e.orig != null ? Math.round(e.orig * 100) / 100 : "", e.hidden ? "yes" : ""].map(q).join(","));
   const blob = new Blob([[head.join(",")].concat(lines).join("\n")], { type: "text/csv" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `swamp-swap-pl-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove();
   return lines.length;
-}
-function plReadForm() {
-  const v = id => { const el = $("#" + id); return el ? el.value : undefined; }, F = state.g.plForm;
-  for (const [k, id] of [["date", "plDate"], ["what", "plWhat"], ["item", "plItem"], ["num", "plNum"], ["finish", "plFin"], ["qty", "plQty"], ["sets", "plSets"], ["goal", "plGoal"], ["kind", "plKind"], ["where", "plWhere"], ["price", "plPrice"], ["cur", "plCur"], ["extra", "plExtra"], ["mfees", "plMFees"], ["yours", "plYours"], ["fees", "plFees"], ["note", "plNote"]]) { const x = v(id); if (x !== undefined) F[k] = x; }
 }
 // Sealed product market price for a P/L item name (MudwaterCards.com): "Mudwater Pack" → booster pack, etc.
 function sealedFor(name) {
@@ -3596,7 +3633,7 @@ document.addEventListener("change", e => {
   trRead(); renderGoals();   // trade form: refresh values and totals when a card, finish or kind changes
 });
 document.addEventListener("input", e => {
-  const t = e.target; if (!t.closest || !t.closest("#goals") || !t.id) return;
+  const t = e.target; if (!t.closest || !(t.closest("#goals") || t.closest("#plBox")) || !t.id) return;
   if (t.id === "askQ") { state.g.askQ = t.value; return; }
   const m = t.id.match(/^(pl|cf)(Price|Extra|Yours|MFees)$/); if (!m) return;
   const F = m[1] === "pl" ? state.g.plForm : state.g.copyForm; if (!F) return;
@@ -3619,39 +3656,18 @@ document.addEventListener("click", e => {
     return renderGoals();
   }
   if (at("[data-askq]")) { const ta = $("#askQ"); if (ta) { ta.value = at("[data-askq]").dataset.askq; G.askQ = ta.value; ta.focus(); } return; }
-  if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plForm = null; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
+  if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plDone = ""; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
   if (at("#plRetry")) return plLoad();
-  if (at("#plAddBuy") || at("#plAddSell") || at("#plAddCost")) {
-    const type = at("#plAddSell") ? "sell" : at("#plAddCost") ? "cost" : "buy";
-    G.plErr = ""; G.plForm = { type, what: type === "cost" ? "cost" : "card", item: type === "cost" ? "Redemption fee" : "", date: today(), goal: "", num: "", finish: "Foil", kind: "physical", where: type === "sell" ? "Whatnot" : "OpenSea", qty: 1, sets: 1, price: "", cur: "USD", extra: "", mfees: "", mEdited: false, yours: "", fees: "", note: "" };
-    return renderGoals();
-  }
-  if (at("#plCancel")) { G.plForm = null; G.plErr = ""; return renderGoals(); }
-  if (at("#trNew")) { G.trForm = trBlank(); G.trErr = ""; G.trDone = ""; G.plForm = null; return renderGoals(); }
+  if (at("#plAddBuy") || at("#plAddSell") || at("#plAddCost")) return plShow(plBlank(at("#plAddSell") ? "sell" : at("#plAddCost") ? "cost" : "buy"));
+  if (at("#trNew")) { G.trForm = trBlank(); G.trErr = ""; G.trDone = ""; return renderGoals(); }
   if (at("#trCancel")) { G.trForm = null; G.trErr = ""; return renderGoals(); }
   if (at("[data-tradd]")) { trRead(); G.trForm[at("[data-tradd]").dataset.tradd].push(trRow()); return renderGoals(); }
   if (at("[data-trdel]")) { trRead(); const [side, i] = at("[data-trdel]").dataset.trdel.split(":"); G.trForm[side].splice(+i, 1); return renderGoals(); }
   if (at("#trSave")) { trSave(); return; }
   if (at("#askLogTrade")) { trFromAsk(); return; }
-  if (at("#plSaveEntry")) {
-    plReadForm(); const F = G.plForm, card = F.what === "card", item = ["pack", "box", "item", "cost"].includes(F.what);
-    const price = Number(F.price), qty = F.type === "cost" || F.what === "set" ? 1 : parseInt(F.qty, 10);
-    const fees = F.type === "sell" ? (Number(F.mfees) || 0) + (Number(F.yours) || 0) : F.type === "buy" ? (F.fees === "" ? 0 : Number(F.fees)) : 0;
-    G.plErr = !/^\d{4}-\d{2}-\d{2}$/.test(F.date || "") ? "Pick a date." : card && !F.num ? "Pick the card." : item && !(F.item || "").trim() ? "Say what it is (e.g. Mudwater Pack)." : F.price === "" || !(price >= 0) ? "Enter the amount." : !(qty >= 1) ? "Quantity must be at least 1." : !(fees >= 0) ? "Fees can't be negative." : F.cur === "SOL" && !state.usd ? "Couldn't get today's SOL price to convert. Enter it in USD, or try again in a moment." : "";
-    if (G.plErr) return renderGoals();
-    const usdV = F.cur === "SOL" ? Math.round(price * state.usd.rate * 100) / 100 : price;
-    G.ledger.manual.push({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: F.date, type: F.type, kind: F.type === "cost" ? "physical" : F.kind, num: card ? parseNum(F.num) : null, finish: card ? F.finish : null, qty, price, cur: F.cur, usd: usdV, fees, goal: card || F.what === "set" || F.type === "cost" ? (F.goal || null) : null, copy: null, sets: F.what === "set" ? Math.max(1, parseInt(F.sets, 10) || 1) : 0, item: item ? F.item.trim() : "", market: F.type === "cost" ? "" : F.where === "Other" ? "" : F.where, note: (F.note || "").trim() });
-    G.plForm = null; plSave(true); return renderGoals();
-  }
   if (at("#plRatesToggle")) { G.plRatesOpen = !G.plRatesOpen; return renderGoals(); }
-  const del = at("[data-pldel]");
-  if (del) {
-    if (!del.dataset.sure) { const t = (G.ledger.manual.find(x => x.id === del.dataset.pldel) || {}).trade; del.dataset.sure = "1"; del.textContent = t ? "Delete the whole trade? Tap again" : "Delete? Tap again"; return; }
-    const gone = G.ledger.manual.find(x => x.id === del.dataset.pldel);   // a trade's rows go together (Dec 26)
-    G.ledger.manual = G.ledger.manual.filter(x => x.id !== del.dataset.pldel && !(gone && gone.trade && x.trade === gone.trade)); plSave(true); return renderGoals();
-  }
   const hide = at("[data-plhide]");
-  if (hide) { const id = hide.dataset.plhide, a = G.ledger.assign[id] || {}, cur = plEntries().find(x => x.id === id); G.ledger.assign[id] = { goal: "goal" in a ? a.goal : cur ? cur.goal : null, hidden: !a.hidden, copy: a.copy || null }; plSave(); return renderGoals(); }
+  if (hide) { const id = hide.dataset.plhide, a = G.ledger.assign[id] || {}; G.ledger.assign[id] = Object.assign({}, a, { hidden: !a.hidden, copy: a.copy || null }); plSave(); return renderGoals(); }
   if (at("#plToggleHidden")) { G.plShowHidden = !G.plShowHidden; return renderGoals(); }
   if (at("#plCsv")) return plCsv();
 });
@@ -3659,18 +3675,227 @@ document.addEventListener("change", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   if (t.dataset.plcopy) {
     const G = state.g, id = t.dataset.plcopy, copy = t.value || null, m = G.ledger.manual.find(x => x.id === id);
-    if (m) m.copy = copy; else { const a = G.ledger.assign[id] || {}, cur = plEntries().find(x => x.id === id); G.ledger.assign[id] = { goal: "goal" in a ? a.goal : cur ? cur.goal : null, hidden: !!a.hidden, copy }; }
+    if (m) m.copy = copy; else { const a = G.ledger.assign[id] || {}, cur = plEntries().find(x => x.id === id); G.ledger.assign[id] = Object.assign({}, a, { goal: "goal" in a ? a.goal : cur ? cur.goal : null, hidden: !!a.hidden, copy }); }
     plSave(); return renderGoals();
   }
   if (t.dataset.plrate) { const n = Number(t.value); if (n >= 0 && n <= 30) { state.g.ledger.rates = Object.assign({}, state.g.ledger.rates, { [t.dataset.plrate]: n }); plSave(); } return; }
-  if (t.id === "plWhat" || t.id === "plWhere" || t.id === "plKind") { plReadForm(); if (t.id === "plWhat") state.g.plForm.item = ITEM_NAMES[t.value] != null ? ITEM_NAMES[t.value] : state.g.plForm.item; liveFees("pl"); return renderGoals(); }
+  if (t.id === "gFillBy" || t.id === "gFillAll" || t.id === "gFillPct") { const G = state.g, g = G.list.find(x => x.id === G.open); if (t.id === "gFillBy") { G.fillBy = t.value; store.set("fillby", t.value); } else if (t.id === "gFillAll") G.fillAll = t.checked; else { G.fillPct = t.value; return; } if (g) { $("#gFillBar").innerHTML = gFillHtml(g); $("#" + t.id).focus(); } return; }
   if (t.id === "cfWhere" && state.g.copyForm) { state.g.copyForm.where = t.value; liveFees("cf"); return; }
   if (!t.dataset.plgoal) return;
   const G = state.g, id = t.dataset.plgoal, goal = t.value === "" || t.value === "-" ? null : t.value;
   const m = G.ledger.manual.find(x => x.id === id);
   if (t.classList.contains("plpick") && t.value === "") return;   // "Pick a goal…" placeholder: nothing chosen yet
-  if (m) { m.goal = goal; m.copy = null; } else G.ledger.assign[id] = { goal, hidden: !!(G.ledger.assign[id] && G.ledger.assign[id].hidden), copy: null };
+  if (m) { m.goal = goal; m.copy = null; if (goal) delete m.base; } else G.ledger.assign[id] = Object.assign({ hidden: false }, G.ledger.assign[id], { goal, copy: null });
   plSave(); renderGoals();
+});
+
+// ---------- Logging and editing a buy, sale or cost (Stephen, Dec 28) ----------
+// "I want to be able to check an 'I bought it' box … add other data and amend/add notes to current data coming from purchases or
+// wallet sends." One dialog for all of it, opened from a custom set's card, a card page or P/L. G.plForm holds what's typed.
+// Logging a card can also change his physical counts (entry.phys), so editing or deleting it puts them right again.
+const BUY_WHERES = ["eBay", "BAYC P2P", "Grimy's", "Whatnot", "In person", "Social / direct", "OpenSea", "Magic Eden"];
+const plNew = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const plBlank = type => ({ type, id: null, auto: null, what: type === "cost" ? "cost" : "card", item: type === "cost" ? "Redemption fee" : "", date: today(), goal: "", goalSet: false, num: "", finish: "Foil", kind: "physical", where: type === "sell" ? "Whatnot" : store.get("buywhere", "eBay"), qty: 1, sets: 1, price: "", cur: "USD", tax: "", ship: "", extra: "", mfees: "", mEdited: false, yours: "", fees: "", note: "", ref: "", mkt: "", mktSet: false, way: true, waySet: false, count: true, from: null });
+const promoKind = fin => fin === "Base" ? "b" : "f";
+// Physical counts: how many he has marked, and changing them by n (Base → base, any other finish → foil)
+const physHave = (num, fin) => isPromoNum(num) ? promoCount(num, promoKind(fin)) : fin === "Base" ? physOf(num).b : fin === "Foil" ? physOf(num).f : 0;
+function physAdd(num, fin, n) { if (!n) return; if (isPromoNum(num)) setPromo(num, promoCount(num, promoKind(fin)) + n, promoKind(fin)); else setPhys(num, promoKind(fin), physOf(num)[promoKind(fin)] + n); }
+const plGap = (num, fin) => isPromoNum(num) ? !promoCount(num, promoKind(fin)) : buyGap(num, fin);
+const physFin = fin => fin === "Base" || fin === "Foil";
+// Cheapest listed copy right now, in USD each: what the deal is compared with. Only filled in for a buy made today or yesterday.
+function plMarket(F) {
+  if (!F.num || F.what !== "card" || Math.abs(Date.now() - Date.parse(F.date + "T12:00:00")) > 2 * 86400000) return null;
+  const num = parseNum(F.num), v = isPromoNum(num) ? (promoInfo(num) || {}).low : F.kind === "physical" ? (physP.get(num + "|" + F.finish) || {}).low : state.usd && prices.get(num + "|" + F.finish) ? prices.get(num + "|" + F.finish) * state.usd.rate : null;
+  return v > 0 ? Math.round(v * 100) / 100 : null;
+}
+function plAuto(F) {   // what follows from the card, date and place, until he changes it himself
+  if (F.type !== "buy" || F.auto) return;
+  if (!F.mktSet) F.mkt = F.id ? F.mkt : plMarket(F) || "";
+  if (!F.waySet && !F.id) F.way = F.where !== "In person";
+  if (!F.goalSet && !F.id && F.what === "card" && F.num) { const num = parseNum(F.num); F.goal = plGap(num, F.finish) ? PL_BASE : F.from || ""; }
+}
+function plShow(F) { const G = state.g; plAuto(F); G.plForm = F; G.plErr = ""; G.plDone = ""; G.plBack = document.activeElement; renderPlBox(true); }
+function plClose() { const G = state.g, b = G.plBack; G.plForm = null; G.plErr = ""; G.plBack = null; renderPlBox(); if (b && b.isConnected && b.focus) b.focus(); }
+const plRefresh = () => { if (state.cp) cpRender(); else renderGoals(); };
+// "I bought it": the card and finish are filled in; he adds what he paid
+function plBought(num, want, goalId) {
+  const F = plBlank("buy"), promo = isPromoNum(num);
+  Object.assign(F, { num: String(num), finish: promo ? (want === "Foil" || PROMO_FOIL_ONLY.has(num) ? "Foil" : "Base") : want === "any" || !want ? "Foil" : want === "Ice" ? ICE : want, from: goalId || null, card: true });
+  if (!promo && !physFin(F.finish)) { F.kind = "digital"; F.where = "OpenSea"; }
+  plShow(F);
+}
+function plEdit(id) {
+  const e = plEntries().find(x => x.id === id), G = state.g; if (!e) return;
+  const F = plBlank(e.type), s = v => v == null || v === 0 ? "" : String(v);
+  if (e.auto) { const a = G.ledger.assign[id] || {}; Object.assign(F, { id, auto: e, date: e.date, num: String(e.num), finish: e.finish, kind: "digital", goal: e.base ? PL_BASE : e.goal || "", goalSet: true, needsPick: e.needsPick, usdNew: a.usd == null ? "" : String(a.usd), fees: s(a.fees), note: a.note || "", ref: a.ref || "" }); return plShow(F); }
+  const m = G.ledger.manual.find(x => x.id === id), what = m.type === "cost" ? "cost" : m.num ? "card" : m.sets ? "set" : /pack/i.test(m.item) ? "pack" : /box/i.test(m.item) ? "box" : m.item ? "item" : m.type === "sell" ? "set" : "item";
+  Object.assign(F, { id, what, item: m.item || "", date: m.date, num: m.num == null ? "" : String(m.num), finish: m.finish || "Foil", kind: m.kind, goal: m.base ? PL_BASE : m.goal || "", goalSet: true, where: m.market || "Other", qty: m.qty, sets: m.sets || 1, price: String(m.price), cur: m.cur, tax: s(m.tax), ship: m.type === "sell" ? "" : s(m.ship), note: m.note || "", ref: m.ref || "", mkt: s(m.mkt), mktSet: true, way: !!m.way, waySet: true, count: !!m.phys, trade: m.trade || null, usdWas: m.cur === "SOL" ? m.usd : null, priceWas: m.price });
+  if (m.type === "sell") Object.assign(F, { extra: s(m.extra), yours: s(m.ship), mfees: s(Math.round(((m.fees || 0) - (m.ship || 0)) * 100) / 100), mEdited: true });
+  else F.fees = s(Math.round(((m.fees || 0) - (m.tax || 0) - (m.ship || 0)) * 100) / 100);
+  plShow(F);
+}
+const plNum = v => v === "" || v == null ? 0 : Number(v);
+// USD for what's typed: SOL at today's rate, or at the rate saved with the entry while its amount hasn't changed
+function plUsd(F) { const p = plNum(F.price); return F.cur !== "SOL" ? p : F.id && F.usdWas != null && p === F.priceWas ? F.usdWas : state.usd ? Math.round(p * state.usd.rate * 100) / 100 : null; }
+// The live line under a buy: total cost, and how it compares with the cheapest listed copy (before tax)
+function plDeal(e) {   // e: { usd, fees, tax, qty, mkt }
+  if (!e.mkt || e.usd == null || !(e.usd > 0)) return "";
+  const each = (e.usd + (e.fees || 0) - (e.tax || 0)) / (e.qty || 1), p = Math.round((1 - each / e.mkt) * 100);
+  return p >= 1 ? `<span class="plup"><b>${p}% under</b></span> the cheapest listed then (${money(e.mkt)})` : p <= -1 ? `<span class="pldown"><b>${-p}% over</b></span> the cheapest listed then (${money(e.mkt)})` : `the same as the cheapest listed then (${money(e.mkt)})`;
+}
+function plBuyLine(F) {
+  const usdV = plUsd(F); if (!(plNum(F.price) > 0) || usdV == null) return "Enter what you paid to see the total.";
+  const fees = plNum(F.tax) + plNum(F.ship) + plNum(F.fees), d = F.what === "card" ? plDeal({ usd: usdV, fees, tax: plNum(F.tax), qty: parseInt(F.qty, 10) || 1, mkt: plNum(F.mkt) }) : "";
+  return `Total cost <b>${money(usdV + fees)}</b>${(parseInt(F.qty, 10) || 1) > 1 ? ` (${money((usdV + fees) / parseInt(F.qty, 10))} each)` : ""}${d ? ` · before tax, ${d}` : ""}`;
+}
+function plFormHtml() {
+  const G = state.g, F = G.plForm, auto = F.auto, sell = F.type === "sell", cost = F.type === "cost", buy = F.type === "buy", isCard = F.what === "card", itemish = ["pack", "box", "item"].includes(F.what), num = isCard && F.num ? parseNum(F.num) : null;
+  const inp = (id, label, v, attrs = "", cls = "") => `<label${cls ? ` class="${cls}"` : ""}>${label} <input id="${id}" value="${esc(v)}" ${attrs}></label>`, amt = 'type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"';
+  const sel = (id, label, opts, v) => `<label>${label} <select id="${id}">${opts.map(([k, l]) => `<option value="${esc(k)}"${String(v) === String(k) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+  const aBase = auto && (state.g.ledger.auto.find(x => x.id === F.id) || {}).base;   // Swamp Watch marked this buy as filling a base set gap
+  const goals = [...(aBase ? [] : [["", "Not in a custom set"]]), ...((auto ? aBase : buy && isCard) ? [[PL_BASE, "Base set"]] : []), ...G.list.map(g => [g.id, g.name]), ...(F.goal && F.goal !== PL_BASE && !G.list.some(g => g.id === F.goal) ? [[F.goal, plGoalName(F.goal)]] : [])];
+  const fins = num && isPromoNum(num) ? (PROMO_FOIL_ONLY.has(num) ? ["Foil"] : ["Base", "Foil"]) : F.kind === "physical" ? ["Base", "Foil", "Serialized"] : ["Base", "Foil", "Serialized", ICE];
+  const art = num && cardArt(num, F.finish, 256), title = F.id ? (auto ? "Edit this OpenSea buy" : F.trade ? "Edit this trade" : `Edit this ${sell ? "sale" : cost ? "cost" : "buy"}`) : sell ? "Add a sale" : cost ? "Add a cost" : F.card ? "I bought it" : "Add a buy";
+  const head = `<div class="plhead">${art ? `<img src="${esc(art)}" alt="" width="54" height="75">` : ""}<div><h3 id="plTitle">${title}</h3>${num ? `<p>${cardNo(num)} ${esc(CARD[num].name)}${isPromoNum(num) ? " (ApeFest promo)" : ""}</p>` : ""}</div></div>`;
+  const notes = inp("plRef", "Order number or link", F.ref, 'maxlength="300" autocomplete="off"', "wide") + `<label class="wide">Note <textarea id="plNote" maxlength="500" rows="2">${esc(F.note)}</textarea></label>`;
+  const err = G.plErr ? `<p class="psync err" role="alert">${esc(G.plErr)}</p>` : "", acts = `<div class="buyact"><button type="button" class="btn" id="plCancel">Cancel</button><button type="button" class="btn primary" id="plSaveEntry"${G.plBusy ? " disabled" : ""}>${G.plBusy ? "Saving…" : F.id ? "Save changes" : "Save"}</button></div>`;
+  if (auto) return `${head}<p class="pnote">Logged ${esc(auto.date)}: ${sol(auto.sol)}${auto.orig != null ? `, ${money(auto.orig)} at the time` : ""}. What was logged stays on record; your changes are kept beside it.</p><div class="plgrid">
+    ${sel("plGoal", "Goes to", F.needsPick ? [["?", "Pick a custom set…"], ...goals] : goals, F.needsPick && !F.goal ? "?" : F.goal)}
+    ${inp("plUsdNew", "Cost in USD, if you want to change it", F.usdNew, amt.replace("0.00", auto.orig != null ? auto.orig.toFixed(2) : "0.00"))}
+    ${inp("plFees", "Extra costs (USD)", F.fees, amt)}${notes}</div>${err}${acts}`;
+  if (F.trade) return `${head}<p class="pnote">A trade's amounts are worked out together. To change them, delete the trade and log it again.</p><div class="plgrid">${inp("plDate", "Date", F.date, 'type="date"')}${notes}</div>${err}${acts}`;
+  const first = buy && num && F.goal === PL_BASE && !F.id && plGap(num, F.finish), counts = isCard && F.kind === "physical" && num && physFin(F.finish), canCount = canEditPhys();
+  return `${head}<div class="plgrid">
+    ${cost ? inp("plItem", "What", F.item, 'maxlength="40" placeholder="Redemption fee, supplies…"') : F.card ? "" : sel("plWhat", "What", (sell ? [["card", "A card"], ["set", "Whole set(s)"], ["pack", "Pack"], ["box", "Box"], ["item", "Other item"]] : [["card", "A card"], ["pack", "Pack"], ["box", "Box"], ["item", "Other item"]]), F.what)}
+    ${isCard && !F.card ? `<label>Card <select id="plNum"><option value="">Pick a card…</option>${PROMOS.map(p => `<option value="${p.id}"${F.num === p.id ? " selected" : ""}>${p.label} ${esc(p.name)} (promo)</option>`).join("")}${DATA.cards.map(c => `<option value="${c.number}"${+F.num === c.number ? " selected" : ""}>#${c.number} ${esc(c.name)}</option>`).join("")}</select></label>` : ""}
+    ${itemish ? inp("plItem", "Item", F.item, 'maxlength="40"') : ""}
+    <label class="plpay">${sell ? "Sold for" : cost ? "Amount" : `You paid${!cost && +F.qty > 1 ? ` for all ${esc(F.qty)}` : ""}`} <span class="plprice"><input type="number" id="plPrice" min="0" step="0.01" inputmode="decimal" value="${esc(F.price)}" placeholder="0.00"><select id="plCur" aria-label="Currency"><option${F.cur === "USD" ? " selected" : ""}>USD</option><option${F.cur === "SOL" ? " selected" : ""}>SOL</option></select></span></label>
+    ${buy ? inp("plTax", "Sales tax", F.tax, amt) + inp("plShip", "Shipping", F.ship, amt) + inp("plFees", "Other fees", F.fees, amt) : ""}
+    ${sell ? inp("plExtra", "Buyer paid shipping + tax", F.extra, amt) + inp("plMFees", "Marketplace fees (auto)", F.mfees, amt) + inp("plYours", "Your shipping + supplies", F.yours, amt) : ""}
+    ${inp("plDate", "Date", F.date, 'type="date"')}
+    ${cost ? "" : sel("plWhere", "Where", (sell ? WHERES : BUY_WHERES).concat("Other").map(w => [w, w]), F.where)}
+    ${isCard ? sel("plFin", "Finish", fins.map(f => [f, f]), F.finish) : ""}
+    ${cost || (num && isPromoNum(num)) ? "" : sel("plKind", "Kind", [["physical", "Physical"], ["digital", "Digital"]], F.kind)}
+    ${!cost && F.what !== "set" ? inp("plQty", "How many", F.qty, 'type="number" min="1" max="999" step="1" inputmode="numeric"') : ""}${F.what === "set" ? inp("plSets", "Sets sold", F.sets, 'type="number" min="1" max="99" step="1"') : ""}
+    ${isCard || F.what === "set" || cost ? sel("plGoal", buy ? "Goes to" : "Custom set", goals, F.goal) : ""}
+    ${buy && isCard ? inp("plMkt", "Cheapest listed then (USD each)", F.mkt, amt) : ""}
+    ${first ? `<p class="pnote wide plfirst">Your first ${isPromoNum(num) ? `${cardNo(num)} ${F.finish}` : F.finish} goes to your base set.${F.from ? ` ${esc(plGoalName(F.from))} will still need one. To put this cost on that set instead, change "Goes to".` : ""}</p>` : ""}
+    ${notes}
+    ${counts ? `<label class="wide gcheck"><input type="checkbox" id="plCount"${F.count && canCount ? " checked" : ""}${canCount ? "" : " disabled"}> ${sell ? `Take ${+F.qty > 1 ? F.qty : "it"} off my physical cards` : `Add ${+F.qty > 1 ? F.qty : "it"} to my physical cards`}${canCount ? "" : " (this browser can't change them yet: Binder → Mark physical cards)"}</label>` : ""}
+    ${buy && F.kind === "physical" ? `<label class="wide gcheck"><input type="checkbox" id="plWay"${F.way ? " checked" : ""}> Not here yet: show it under "On the way" until I tap Arrived</label>` : ""}</div>
+    ${buy && F.kind === "digital" && F.where === "OpenSea" && !F.id ? `<p class="pnote">OpenSea buys from your wallet log themselves. Only add one here if it's missing.</p>` : ""}
+    ${err}<div class="plfoot"><p class="pnote" id="${sell ? "plKeep" : "plTotal"}">${sell ? saleKeepLine("pl", F, null) : buy ? plBuyLine(F) : "USDC counts as USD. Costs add to Spent (and to a custom set's spending when you pick one)."}</p>${acts}</div>`;
+}
+function renderPlBox(fresh) {
+  let el = $("#plBox"); const F = state.g.plForm;
+  if (!F) { if (el) { el.remove(); if (!state.buy) document.body.classList.remove("buying"); } return; }
+  const a = document.activeElement, keep = !fresh && el && el.contains(a) ? a.id : "", top = el ? el.querySelector(".buycard").scrollTop : 0;
+  if (!el) { el = document.createElement("div"); el.id = "plBox"; document.body.appendChild(el); document.body.classList.add("buying"); }
+  el.innerHTML = `<div class="buyback"></div><div class="buycard plcard" role="dialog" aria-modal="true" aria-labelledby="plTitle">${plFormHtml()}</div>`;
+  el.querySelector(".buycard").scrollTop = fresh ? 0 : top;
+  const f = (keep && document.getElementById(keep)) || (fresh ? $("#plPrice") || $("#plNote") : null); if (f) f.focus({ preventScroll: !fresh });
+}
+function plReadForm() {
+  const F = state.g.plForm, v = id => { const el = $("#" + id); return el ? (el.type === "checkbox" ? el.checked : el.value) : undefined; };
+  for (const [k, id] of [["date", "plDate"], ["what", "plWhat"], ["item", "plItem"], ["num", "plNum"], ["finish", "plFin"], ["qty", "plQty"], ["sets", "plSets"], ["goal", "plGoal"], ["kind", "plKind"], ["where", "plWhere"], ["price", "plPrice"], ["cur", "plCur"], ["tax", "plTax"], ["ship", "plShip"], ["extra", "plExtra"], ["mfees", "plMFees"], ["yours", "plYours"], ["fees", "plFees"], ["mkt", "plMkt"], ["note", "plNote"], ["ref", "plRef"], ["usdNew", "plUsdNew"], ["way", "plWay"]]) { const x = v(id); if (x !== undefined) F[k] = x; }
+  const c = $("#plCount"); if (c && !c.disabled) F.count = c.checked;
+}
+function plCheck(F) {
+  const bad = v => v !== "" && v != null && !(Number(v) >= 0), card = F.what === "card", item = ["pack", "box", "item", "cost"].includes(F.what);
+  if (F.auto) return bad(F.usdNew) || bad(F.fees) ? "Amounts can't be negative." : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(F.date || "")) return "Pick a date.";
+  if (F.trade) return "";
+  if (card && !F.num) return "Pick the card.";
+  if (item && !(F.item || "").trim()) return "Say what it is (e.g. Mudwater Pack).";
+  if (F.price === "" || !(Number(F.price) >= 0)) return "Enter the amount.";
+  if (F.type !== "cost" && F.what !== "set" && !(parseInt(F.qty, 10) >= 1)) return "Quantity must be at least 1.";
+  if ([F.fees, F.tax, F.ship, F.mfees, F.yours, F.extra, F.mkt].some(bad)) return "Fees can't be negative.";
+  if (plUsd(F) == null) return "Couldn't get today's SOL price to convert. Enter it in USD, or try again in a moment.";
+  return "";
+}
+function plRecord(F, old) {   // the saved entry for what's typed
+  // A redemption's fee and packs are found by the start of their note when it's undone, so that part always stays
+  const tag = old && (/^Redemption \S+ \S+ · \S+…\S+/.exec(old.note || "") || [""])[0], note = tag && !F.note.trim().startsWith(tag) ? `${tag}${F.note.trim() ? " · " + F.note.trim() : ""}` : F.note.trim();
+  if (F.trade) return Object.assign({}, old, { date: F.date, note, ref: F.ref.trim() });
+  const card = F.what === "card", item = ["pack", "box", "item", "cost"].includes(F.what), price = Number(F.price), r2 = n => Math.round(n * 100) / 100, num = card ? parseNum(F.num) : null;
+  const usdV = plUsd(F), kind = F.type === "cost" || (num && isPromoNum(num)) ? "physical" : F.kind, base = F.goal === PL_BASE;
+  const e = Object.assign({}, old || { id: plNew(), copy: null }, { date: F.date, type: F.type, kind, num, finish: card ? F.finish : null, qty: F.type === "cost" || F.what === "set" ? 1 : parseInt(F.qty, 10), price, cur: F.cur, usd: usdV,
+    fees: r2(F.type === "sell" ? plNum(F.mfees) + plNum(F.yours) : F.type === "buy" ? plNum(F.tax) + plNum(F.ship) + plNum(F.fees) : 0), goal: (card || F.what === "set" || F.type === "cost") && !base ? F.goal || null : null,
+    sets: F.what === "set" ? Math.max(1, parseInt(F.sets, 10) || 1) : 0, item: item ? F.item.trim() : "", market: F.type === "cost" || F.where === "Other" ? "" : F.where, note, ref: F.ref.trim(),
+    tax: F.type === "buy" ? plNum(F.tax) : 0, ship: F.type === "buy" ? plNum(F.ship) : F.type === "sell" ? plNum(F.yours) : 0, extra: F.type === "sell" ? plNum(F.extra) : 0, mkt: F.type === "buy" && card ? plNum(F.mkt) : 0,
+    base: base && F.type === "buy", phys: !!(card && kind === "physical" && physFin(F.finish) && F.count), way: !!(F.type === "buy" && kind === "physical" && F.way) });
+  if (old && e.goal !== old.goal) e.copy = null;
+  for (const k of ["ref", "tax", "ship", "extra", "mkt", "base", "phys", "way"]) if (!e[k]) delete e[k];
+  return e;
+}
+const plSign = e => e.type === "sell" ? -1 : 1;
+function plSaveForm() {
+  const G = state.g, F = G.plForm; if (!F || !G.ledger) return;
+  plReadForm(); G.plErr = plCheck(F); if (G.plErr) return renderPlBox();
+  const L = G.ledger; let done = "", moved = false;
+  if (F.auto) {
+    const a = Object.assign({}, L.assign[F.id] || { hidden: false, copy: null }), num = v => v === "" || v == null ? undefined : Number(v);
+    if (F.goal !== "?" && F.goal !== (F.auto.base ? PL_BASE : F.auto.goal || "")) { a.goal = F.goal === PL_BASE ? null : F.goal || null; a.copy = null; } else if (F.needsPick && F.goal !== "?") a.goal = F.goal || null;
+    Object.assign(a, { note: F.note.trim(), ref: F.ref.trim(), usd: num(F.usdNew), fees: num(F.fees) }); for (const k of ["note", "ref", "usd", "fees"]) if (a[k] === undefined || a[k] === "" || (k === "fees" && !a[k])) delete a[k];
+    if (!("goal" in a) && !a.hidden && !a.copy && !a.note && !a.ref && a.usd === undefined && !a.fees) delete L.assign[F.id]; else L.assign[F.id] = a;
+    done = "Saved.";
+  } else {
+    const i = F.id ? L.manual.findIndex(m => m.id === F.id) : -1, old = i >= 0 ? L.manual[i] : null, e = plRecord(F, old);
+    if (F.trade) L.manual.filter(m => m.trade === F.trade).forEach(m => { m.date = e.date; });   // one date for the whole trade
+    if (old) L.manual[i] = e; else L.manual.push(e);
+    let counted = ""; moved = canEditPhys() && !F.trade && !!((old && old.phys) || e.phys);
+    if (canEditPhys() && !F.trade) {   // put the physical counts right: take back what the old version did, add the new
+      if (old && old.phys) physAdd(old.num, old.finish, -plSign(old) * old.qty);
+      if (e.phys) { physAdd(e.num, e.finish, plSign(e) * e.qty); counted = e.type === "sell" ? " Taken off your physical cards." : " Added to your physical cards."; }
+    } else if (!F.trade) { if (old && old.phys) e.phys = true; else delete e.phys; }
+    if (F.type === "buy" && !old && e.market) store.set("buywhere", F.where);
+    done = old ? "Saved." : `Logged: ${e.num ? `${cardNo(e.num)} ${CARD[e.num].name}${e.finish ? " " + e.finish : ""}` : e.item || (e.sets ? "set sale" : "entry")}, ${money(e.usd + (e.type === "sell" ? -e.fees : e.fees))}${e.type === "sell" ? " after fees" : ""}.${counted}${e.way ? " It's under On the way." : ""}`;
+  }
+  G.plDone = done; if (state.cp) state.cp.saved = done; plClose(); plSave(true); if (moved) plSynced(); plRefresh();
+}
+// A card page doesn't normally save custom sets; after a buy changed his counts it does once, so alerts stop for what he has
+async function plSynced() { if (!state.cp) return; await gReload(); gSyncMissing(true); }
+function plDelete(b) {
+  const G = state.g, m = G.ledger.manual.find(x => x.id === b.dataset.pldel); if (!m) return;
+  const undo = m.phys && canEditPhys();
+  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = m.trade ? "Delete the whole trade? Tap again" : undo ? `Delete and ${m.type === "sell" ? "put it back in" : "take it off"} your physical cards? Tap again` : "Delete? Tap again"; return; }
+  if (undo) physAdd(m.num, m.finish, -plSign(m) * m.qty);
+  G.ledger.manual = G.ledger.manual.filter(x => x.id !== m.id && !(m.trade && x.trade === m.trade)); G.plDone = ""; plSave(true); if (undo) plSynced(); plRefresh();   // a trade's rows go together (Dec 26)
+}
+function plArrived(id) { const G = state.g, m = G.ledger && G.ledger.manual.find(x => x.id === id); if (!m) return; delete m.way; G.plDone = `${m.num ? `${cardNo(m.num)} ${CARD[m.num].name}` : m.item || "It"} has arrived.`; if (state.cp) state.cp.saved = G.plDone; plSave(true); plRefresh(); }
+// Purchases that haven't arrived, on the Custom sets page next to redemptions
+function wayCard() {
+  const L = state.g.ledger, W = L ? plEntries().filter(e => e.way) : []; if (!W.length) return "";
+  return `<article class="set gmoves"><div class="set-head"><h4>Purchases on the way <span class="rng">${W.length}</span></h4></div>${W.map(e => `<div class="mvrow mv-redeemed"><div class="mvtxt"><b>📦 ${e.num ? cardName(e.num, e.finish, `${cardNo(e.num)} ${esc(CARD[e.num].name)}`) + (e.finish ? ` · ${esc(e.finish)}` : "") : esc(e.item)}${e.qty > 1 ? ` ×${e.qty}` : ""}</b><small>Bought ${niceDay(e.date)}${e.market ? ` on ${esc(e.market)}` : ""} · ${money(e.usd + (e.fees || 0))}${e.ref ? " · " + plRef(e.ref) : ""}${e.note ? " · " + esc(e.note) : ""}</small></div><div class="mvact"><button type="button" class="btn small" data-plway="${esc(e.id)}">Arrived</button><button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button></div></div>`).join("")}</article>`;
+}
+const plRef = r => { const m = /^https:\/\/([^/\s]+)\S*$/.exec(r); return m ? `<a href="${esc(r)}" target="_blank" rel="noopener">${esc(m[1].replace(/^www\./, ""))} ↗</a>` : esc(r); };
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest || state.g.status !== "in") return;
+  const at = s => t.closest(s), G = state.g;
+  if (at("#plBox")) { if (at("#plCancel") || t.classList.contains("buyback")) return plClose(); if (at("#plSaveEntry")) return plSaveForm(); return; }
+  if (at("[data-bought]")) { const d = at("[data-bought]").dataset; if (G.ledger) plBought(parseNum(d.bought), d.want, d.forset); return; }
+  if (at("[data-pledit]")) return plEdit(at("[data-pledit]").dataset.pledit);
+  if (at("[data-plway]")) return plArrived(at("[data-plway]").dataset.plway);
+  if (at("[data-pldel]")) return plDelete(at("[data-pldel]"));
+});
+document.addEventListener("input", e => {
+  const F = state.g.plForm, t = e.target; if (!F || !t.closest || !t.closest("#plBox")) return;
+  if (t.id === "plMkt") F.mktSet = true;
+  if (F.type === "buy" && !F.auto && ["plPrice", "plTax", "plShip", "plFees", "plMkt", "plQty"].includes(t.id)) { plReadForm(); $("#plTotal").innerHTML = plBuyLine(F); }
+});
+document.addEventListener("change", e => {
+  const F = state.g.plForm, t = e.target; if (!F || !t.closest || !t.closest("#plBox")) return;
+  if (t.id === "plGoal") F.goalSet = true; if (t.id === "plWay") F.waySet = true;
+  if (!["plWhat", "plWhere", "plKind", "plNum", "plFin", "plGoal", "plCur", "plQty", "plDate"].includes(t.id)) return;
+  plReadForm();
+  if (t.id === "plWhat") F.item = ITEM_NAMES[F.what] != null ? ITEM_NAMES[F.what] : F.item;
+  if (F.num && isPromoNum(parseNum(F.num)) && !physFin(F.finish)) F.finish = "Foil"; if (F.num && PROMO_FOIL_ONLY.has(parseNum(F.num))) F.finish = "Foil";
+  if (F.type === "sell") liveFees("pl"); plAuto(F); renderPlBox();
+});
+document.addEventListener("keydown", e => {
+  if (!state.g.plForm || !$("#plBox")) return;
+  if (e.key === "Escape") { e.preventDefault(); plClose(); }
+  if (e.key === "Tab") { const f = [...document.querySelectorAll("#plBox input, #plBox select, #plBox textarea, #plBox button")].filter(x => !x.disabled), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
 });
 
 // Building / editing a goal
@@ -3766,6 +3991,12 @@ document.addEventListener("click", e => {
   const mvB = sel => { const el = at(sel); return el && (G.moves || []).find(b => b.id === el.dataset[Object.keys(el.dataset)[0]]); };
   if (at("[data-mvshow]")) { const id = at("[data-mvshow]").dataset.mvshow; G.mvOpen = G.mvOpen === id ? null : id; return renderGoals(); }
   if (at("[data-mvred]")) { const b = mvB("[data-mvred]"); G.mvErr = ""; G.mvForm = { id: b.id, date: new Date(b.time * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), fee: "", packs: {}, packCost: {} }; if (!G.ledger) plLoad(); return renderGoals(); }
+  if (at("[data-mvnote]")) { G.mvNote = at("[data-mvnote]").dataset.mvnote; renderGoals(); const i = $("#mvNoteIn"); if (i) i.focus(); return; }
+  if (at("#mvNoteNo")) { G.mvNote = null; return renderGoals(); }
+  if (at("[data-mvnsave]")) {
+    const b = mvB("[data-mvnsave]"), note = $("#mvNoteIn").value.trim();
+    gApi("/moves", "PUT", { id: b.id, note }).then(r => { if (r.ok) { if (note) b.note = note; else delete b.note; G.mvNote = null; G.mvErr = ""; } else G.mvErr = "Couldn't save that note just now. Try again."; renderGoals(); }); return;
+  }
   if (at("#mvCancel")) { G.mvForm = null; G.mvErr = ""; return renderGoals(); }
   if (at("#mvSave")) {
     const F = G.mvForm, b = G.moves.find(x => x.id === F.id), sm = mvSummary(b);
@@ -3809,21 +4040,26 @@ document.addEventListener("click", e => {
     return;
   }
   if (at("#gNew")) { G.edit = { id: null, name: "", cards: [], tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }
-  const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; return renderGoals(); }
-  if (at("#gBack")) { G.open = null; return renderGoals(); }
+  const op = at("[data-gopen]"); if (op) { G.open = op.dataset.gopen; G.plDone = ""; return renderGoals(); }
+  if (at("#gBack")) { G.open = null; G.plDone = ""; return renderGoals(); }
   const gs = at("[data-gsort]"); if (gs) { G.sort = gs.dataset.gsort; return renderGoals(); }
   if (at("[data-gphysalerts]")) { const g = G.list.find(x => x.id === G.open); g.physAlerts = !g.physAlerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
   if (at("[data-gpromoalerts]")) { G.promoAlerts = !G.promoAlerts; gSave(); return renderGoals(); }
   if (at("[data-gpractice]")) { G.practice = !G.practice; gSave(true); return renderGoals(); }
-  if (at("#gFillGo")) {   // empty Targets at today's floor minus a percentage; Targets already typed stay as they are
-    const g = G.list.find(x => x.id === G.open), pct = Number($("#gFillPct").value); if (!g || !(pct >= 0 && pct <= 90)) return;
-    G.fillPct = pct;
-    for (const x of gStats(g).rows) if (x.left > 0 && x.target == null && x.v > 0) g.cards.find(c => c.num === x.num).target = Math.max(0.0001, Math.round(x.v * (1 - pct / 100) * 1e4) / 1e4);
+  if (at("#gFillGo")) {   // Targets he typed stay as they are unless he ticks "Replace"
+    const g = G.list.find(x => x.id === G.open), pct = Number($("#gFillPct").value), by = $("#gFillBy").value; if (!g || !(pct >= 0 && pct <= 90)) return;
+    G.fillPct = pct; const rows = gFillRows(g, by, G.fillAll); G.fillUndo = { id: g.id, n: rows.length, was: rows.map(x => [x.num, x.target == null ? null : x.target]) };
+    for (const x of rows) g.cards.find(c => c.num === x.num).target = Math.max(0.0001, Math.round(gFillFrom(x, by) * (1 - pct / 100) * 1e4) / 1e4);
+    gSave(true); return renderGoals();
+  }
+  if (at("#gFillUndo")) {
+    const U = G.fillUndo, g = G.list.find(x => x.id === U.id); G.fillUndo = null;
+    if (g) U.was.forEach(([n, v]) => { const c = g.cards.find(x => x.num === n); if (c) c.target = v; });
     gSave(true); return renderGoals();
   }
   if (at("#gFillClear")) {
     const g = G.list.find(x => x.id === G.open), b = at("#gFillClear"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Clear all Targets in this set? Tap again"; return; }
-    g.cards.forEach(c => { c.target = null; }); gSave(true); return renderGoals();
+    G.fillUndo = null; g.cards.forEach(c => { c.target = null; }); gSave(true); return renderGoals();
   }
   if (at("[data-gbigalerts]")) { G.bigAlerts = !G.bigAlerts; gSave(); return renderGoals(); }
   if (at("[data-galerts]")) { const g = G.list.find(x => x.id === G.open); g.alerts = !g.alerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
@@ -4186,7 +4422,7 @@ function cpYours(cp) {
   const head = side => `<div class="cphead"><h2>${cp.mine ? "Yours" : `In ${esc(cp.name ? poss(cp.name) + " wallet" : "this wallet")}`}</h2>${side}</div>`;
   if (promo) {
     const b = promoCount(n, "b"), f = promoCount(n, "f"), sets = mine ? G.list.filter(g => g.cards.some(x => x.num === n)) : [];
-    return `<section class="cpx">${head("")}<div class="cpfacts">${PROMO_FOIL_ONLY.has(n) ? "" : cpFact("Physical Base", b)}${cpFact("Physical Foil", f)}</div>${sets.map(g => cpSetRow(cp, g)).join("")}</section>`;
+    return `<section class="cpx">${head("")}<div class="cpfacts">${PROMO_FOIL_ONLY.has(n) ? "" : cpFact("Physical Base", b)}${cpFact("Physical Foil", f)}</div>${sets.map(g => cpSetRow(cp, g)).join("")}${cp.saved ? `<p class="gdnote" role="status">${esc(cp.saved)}</p>` : ""}${cpBuys(cp, mine)}${mine ? `<div class="cpbuy"><span></span>${cpGot(cp)}</div>` : ""}</section>`;
   }
   const d = digCount(n, fin), ph = fin === "Base" ? p.b : fin === "Foil" ? p.f : 0, total = d + ph, spare = Math.max(0, total - 1);
   const buys = mine && G.ledger ? plEntries().filter(e => e.type === "buy" && !e.hidden && e.num === n && e.finish === fin && e.usd != null) : [], qty = buys.reduce((t, e) => t + e.qty, 0), paid = qty ? buys.reduce((t, e) => t + e.usd + (e.fees || 0), 0) / qty : null;
@@ -4194,13 +4430,24 @@ function cpYours(cp) {
   const gap = mine && buyGap(n, fin), need = fits.map(g => ({ g, x: gStats(g).rows.find(r => r.num === n) })).filter(o => o.x && o.x.left > 0);
   return `<section class="cpx">${head(mine ? `<small>Only you see your sets, Target and cost</small>` : "")}<div class="cpfacts">${cpFact("Digital " + F, `${d}${cp.own && cp.mine && total && d ? ` <small>${total > 1 ? "1 " : ""}kept for your base set</small>` : ""}`)}${fin === "Base" || fin === "Foil" ? cpFact("Physical " + F, ph) : ""}${cpFact(cp.mine ? "Spare" : "Extra copies", spare)}${mine ? cpFact("You paid", paid != null ? `${money(paid)}${qty > 1 ? ` <small>average of ${qty}</small>` : ""}` : `<span class="soft">${G.ledger ? "Not recorded" : "Checking…"}</span>`) : ""}</div>
     ${fits.map(g => cpSetRow(cp, g)).join("")}${cp.saved ? `<p class="gdnote" role="status">${esc(cp.saved)}</p>` : ""}${mine && fin === "Base" && sets.length ? `<p class="gdnote">${sets.map(g => esc(g.name)).join(", ")} use${sets.length === 1 ? "s" : ""} foils. <button type="button" class="linkish" data-cpfin="foil">See Foil</button></p>` : ""}
-    ${mine && floor ? `<div class="cpbuy"><span>${gap ? `You don't have a ${F} yet, so the first one goes to your base set${need.length ? ` and the next to ${esc(need[0].g.name)}` : ""}.` : need.length ? `Your next ${F} goes to ${esc(need[0].g.name)}.` : `No custom set needs another ${F}.`}</span><button type="button" class="btn primary" id="cpBuy">Review and buy</button></div>` : ""}
+    ${cpBuys(cp, mine)}
+    ${mine && !floor ? `<div class="cpbuy"><span></span>${cpGot(cp)}</div>` : ""}
+    ${mine && floor ? `<div class="cpbuy"><span>${gap ? `You don't have a ${F} yet, so the first one goes to your base set${need.length ? ` and the next to ${esc(need[0].g.name)}` : ""}.` : need.length ? `Your next ${F} goes to ${esc(need[0].g.name)}.` : `No custom set needs another ${F}.`}</span><span class="cpacts">${cpGot(cp)}<button type="button" class="btn primary" id="cpBuy">Review and buy</button></span></div>` : ""}
     ${cp.own && cp.mine && !mine && (G.status === "out" || !G.token) ? `<p class="gdnote"><a href="${esc(cp.home)}">Sign in under Custom sets</a> to see your sets, Target and cost here.</p>` : cp.own && cp.mine && !mine ? `<p class="gdnote">${G.status === "error" ? "Couldn't load your custom sets just now." : "Loading your custom sets…"}</p>` : ""}</section>`;
+}
+// "I bought it" and what he has already logged for this card, each with Edit
+function cpGot(cp) {
+  if (!state.g.ledger) return ""; const g = state.g.list.find(g => { const x = gStats(g).rows.find(r => r.num === cp.num); return x && x.left > 0 && (isPromoNum(cp.num) ? true : cpFits(x.finish, cp.fin)); });
+  return `<button type="button" class="btn" data-bought="${cp.num}" data-want="${esc(isPromoNum(cp.num) && g ? g.cards.find(x => x.num === cp.num).finish : cp.fin)}"${g ? ` data-forset="${esc(g.id)}"` : ""}>I bought it</button>`;
+}
+function cpBuys(cp, mine) {
+  const L = mine && state.g.ledger ? plEntries().filter(e => !e.hidden && e.num === cp.num && (isPromoNum(cp.num) || e.finish === cp.fin)) : []; if (!L.length) return "";
+  return `<div class="cplog"><b>Your records</b>${L.slice(0, 6).map(e => `<div><span>${e.type === "sell" ? "Sold" : "Bought"} ${niceDay(e.date)}${e.market ? " · " + esc(e.market) : ""}${isPromoNum(cp.num) && e.finish ? " · " + esc(e.finish) : ""}${e.qty > 1 ? ` · ×${e.qty}` : ""} · <b>${money(e.type === "sell" ? e.usd - (e.fees || 0) : e.usd + (e.fees || 0))}</b>${e.way ? " · 📦 on the way" : ""}${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${e.way ? `<button type="button" class="linkish" data-plway="${esc(e.id)}">Arrived</button> · ` : ""}<button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button></span></div>`).join("")}${L.length > 6 ? `<small>${L.length - 6} more in P/L.</small>` : ""}</div>`;
 }
 const cpFits = (want, fin) => want === "any" ? fin !== "Base" : want === "Ice" ? fin === ICE : want === fin;
 function cpSetRow(cp, g) {
   const st = gStats(g), x = st.rows.find(r => r.num === cp.num), promo = isPromoNum(cp.num); if (!x) return "";
-  return `<div class="cpset"><div><b>${esc(g.name)}</b> ${x.left > 0 ? `needs ${x.left}` : `<span class="gok">✓ has it</span>`}<small>${gSetLabel(st, g)} · ${st.have} of ${g.cards.length} cards</small></div>${promo || !(x.left > 0) ? "" : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-cptarget="${esc(g.id)}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>`}</div>`;
+  return `<div class="cpset"><div><b>${esc(g.name)}</b> ${x.left > 0 ? `needs ${x.left}` : `<span class="gok">✓ has it</span>`}<small>${gSetLabel(st, g)} · ${st.have} of ${g.cards.length} cards</small></div>${promo || !(x.left > 0) ? "" : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-cptarget="${esc(g.id)}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>`}${(() => { const t = !promo && x.left > 0 && x.target && typOf(cp.num + "|" + cp.fin); return t && t.v && x.target / t.v >= HIGH ? `<small class="dhi">Your Target is ${times(x.target / t.v)} typical</small>` : ""; })()}</div>`;
 }
 async function cpSwitch(f) {
   const cp = state.cp; if (!cp || !CP_FIN[f]) return; cp.fin = CP_FIN[f]; cp.allSales = false;

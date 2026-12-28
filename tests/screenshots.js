@@ -30,7 +30,7 @@ const MOVES = [   // one redemption waiting for an answer, one on the way
     ...Array.from({ length: 38 }, (_, i) => ({ id: "B" + i, name: "The Skipper", num: 9, finish: "Base" })), ...Array.from({ length: 17 }, (_, i) => ({ id: "F" + i, name: "The Swamp", num: 108, finish: "Foil" })), { id: "P", name: "Mudwater Pack", num: null, finish: null, pack: true }] }];
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, est: "cheapest", sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null, ...(n === 111 ? { src: "digital" } : {}) })) },
-  { id: "depth", name: "Market depth", alerts: false, missing: [], cards: [22, 25, 36, 109, 14, 60, 34, 52, 1].map(n => ({ num: n, finish: "any", target: null })) },
+  { id: "depth", name: "Market depth", alerts: false, missing: [], cards: [22, 25, 36, 109, 14, 60, 34, 52, 1].map(n => ({ num: n, finish: "any", target: n === 109 ? 0.44 : null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
 const REPORT = { at: "2026-12-27T14:30:46Z", usage: { input: 36854, output: 8112 }, data: {}, report: { headline: "Quiet day; two cheap Foils you need.", numbers: [], selling: [], moves: [], trends: [], dataNotes: [],
   opportunities: [[105, "Foil"], [61, "Foil"], [80, "Foil"]].map(([n, f]) => ({ num: String(n), finish: f, card: `#${n} · ${f}`, detail: "Floor under its 7-day and 30-day averages. Only 3 sales, so thin data.", price: "0.47 SOL ($28.40)" })),
@@ -48,7 +48,7 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
 
 // Real OpenSea numbers for these Foil cards, Dec 27 2026: [cheapest listings], how many are listed, last sale (unix s, SOL)
 const DEPTHS = { 22: [[3.5, 3.87, 4], 3, 1796496720, 3.45], 25: [[0.1899, 0.19, 0.197, 0.197, 0.197, 0.22], 18, 1798236902, 0.1881], 36: [[0.1485, 0.1485, 0.15, 0.17, 0.17, 0.17], 15, 1798232488, 0.1484], 109: [[0.46, 0.46, 0.4653, 0.5, 0.57, 0.7], 8, 1798025874, 0.2], 14: [[0.37, 0.52, 0.54, 0.57, 1.6], 5, 1798124439, 0.297], 60: [[9.7, 100], 2, 1796173824, 5.69], 52: [[0.42, 0.42], 2, 1798241323, 0.32], 1: [[0.35, 0.47, 0.7, 0.8, 3.33], 5, 1796482561, 0.348] };
-const LAST = { updated: "x", through: 1798420000, from: 1792000000, done: true, last: Object.fromEntries(Object.entries(DEPTHS).map(([n, d]) => [n + "|Foil", [d[2], d[3]]])) };
+const LAST = { updated: "x", through: 1798420000, from: 1792000000, done: true, last: Object.fromEntries(Object.entries(DEPTHS).map(([n, d]) => [n + "|Foil", [d[2], d[3]]])), typ: Object.fromEntries(Object.entries(DEPTHS).map(([n, d], i) => [n + "|Foil", i === 2 ? [null, 1, 30, 3] : [Math.round(d[3] * [0.45, 0.95, 1, 1.4][i % 4] * 1e4) / 1e4, 13 + i, 30, i]])) };
 // #110 Still Here Foil: real sales (Pacific day: SOL), Oct 18 - Dec 23 2026, for the card page
 const S110 = "12-23:0.2 12-05:0.8 12-03:0.2 12-02:0.197,0.197,0.22,0.27,0.197,0.8 12-01:0.13,0.12 11-29:0.22,0.197,0.27,0.25,0.197 11-28:0.17 11-26:0.169 11-23:0.05,0.1111,0.1111,0.15,0.16,0.1112,0.14 11-22:0.06 11-21:0.04,0.0076,0.0076 11-19:0.122 11-18:0.08,0.0799 11-13:0.087,0.07,0.07 11-09:0.14,0.12,0.11,0.125 11-03:0.1112,0.1112 10-29:0.197 10-25:0.098,0.187,0.1 10-24:0.177,0.25,0.067,0.013,0.127,0.099,0.12 10-20:0.087,0.0867,0.088,0.0119,0.0119 10-18:0.05,0.095,0.05";
 const CARD_SALES = { updated: "x", through: 1798420000, from: 1792000000, done: true, w: ["4cadAAAA", "8ZwjBBBB", "GpTRCCCC", "EbAfDDDD"], active: { Foil: ["4cadAAAA"] }, s: { Foil: S110.split(" ").flatMap((g, i) => { const [d, v] = g.split(":"); return v.split(",").map((x, k) => [Date.parse(`2026-${d}T20:00:00Z`) / 1000, +x, i < 3 && i !== 1 ? 2 : i === 1 ? 0 : 2 + k % 2, i < 3 && i !== 1 ? 0 : 1]); }) } };
@@ -197,8 +197,9 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.click("#plAddSell"); await pg.waitForTimeout(200);
     await pg.fill("#plPrice", "120"); await pg.fill("#plYours", "4.5"); await pg.waitForTimeout(100);
     r.saleFees = await pg.evaluate(() => document.querySelector("#plMFees").value + " | " + document.querySelector("#plKeep").textContent);
-    await pg.locator("#goals .plform").screenshot({ path: `${OUT}/${name}-11b-pl-add-sale.png` });
+    await pg.screenshot({ path: `${OUT}/${name}-11b-pl-add-sale.png` });
     await pg.click("#plCancel");
+    await pg.locator("#goals [data-pledit]").first().click(); await pg.waitForTimeout(150); await pg.screenshot({ path: `${OUT}/${name}-11d-pl-edit-auto.png` }); await pg.click("#plCancel");
     // Trade log (Dec 26)
     await pg.click("#trNew"); await pg.waitForTimeout(150);
     for (const [sel, v] of [['[data-tr="gave:0:num"]', "elevator ride"]]) { await pg.fill(sel, v); await pg.press(sel, "Tab"); }
@@ -245,6 +246,16 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.click("#buyClose"); await pg.unroute("https://api.opensea.io/api/v2/listings/**"); await pg.evaluate(() => { DEPTH.clear(); state.g.picks.clear(); state.g.open = "depth"; renderGoals(); }); await pg.waitForTimeout(700);
     await pg.locator("#goals .clist").screenshot({ path: `${OUT}/${name}-14-depth.png` });
     r.noSidewaysDepth = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width && [...document.querySelectorAll(".cdepth")].every(e => e.scrollWidth <= e.clientWidth));
+    // "I bought it" (Dec 28): PRM-07 from a promo set, the form filled in, then what shows afterwards
+    await pg.evaluate(() => { const g = { id: "promoset", name: "All Promo Base", alerts: false, cards: ["prm-01", "prm-04", "prm-05", "prm-07"].map(num => ({ num, finish: "Base", target: null })) }; gCopiesOf(g); state.g.list.push(g); state.g.open = g.id; renderGoals(); setPhysCode(state.C.addr, "TEST-CODE-1234"); });
+    await pg.locator('[data-bought="prm-07"]').click(); await pg.waitForTimeout(200); await pg.fill("#plPrice", "220"); await pg.fill("#plTax", "18.43"); await pg.fill("#plRef", "https://www.ebay.com/itm/123456789"); await pg.fill("#plNote", "Offer accepted");
+    await pg.locator("#plBox .buycard").evaluate(e => { e.scrollTop = 0; }); await pg.screenshot({ path: `${OUT}/${name}-17a-bought.png` });
+    r.noSidewaysBought = await pg.evaluate(() => { const c = document.querySelector("#plBox .buycard"); return c.scrollWidth <= c.clientWidth && document.documentElement.scrollWidth <= screen.width; });
+    await pg.locator("#plBox .buycard").evaluate(e => { e.scrollTop = 9999; }); await pg.screenshot({ path: `${OUT}/${name}-17b-bought-end.png` });
+    await pg.click("#plSaveEntry"); await pg.waitForTimeout(400); await pg.locator("#goals .clist").screenshot({ path: `${OUT}/${name}-17c-after.png` });
+    await pg.evaluate(() => { state.g.open = null; renderGoals(); }); await pg.waitForTimeout(150); await pg.locator("#goals .gmoves").first().screenshot({ path: `${OUT}/${name}-17d-on-the-way.png` });
+    await pg.evaluate(() => { state.g.view = "pl"; renderGoals(); }); await pg.waitForTimeout(150); await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-17e-pl.png` });
+    r.noSidewaysAfter = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     // Card page (Dec 28): signed in, then a promo
     await pg.route("https://mudwatercards.com/api/**", rt => rt.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: /prices/.test(rt.request().url()) ? { finishes: { foil: { physical: { listed: 2, lowest: { usd: 21, shipping: 4, venue: "ebay", condition: "Near Mint" }, last_sold: { usd: 18.5, at: "2026-12-20" }, value: { usd: 19, basis: "median_30d" } } }, any: { physical: { listed: 1, lowest: { usd: 95, venue: "p2p" } } } } } : FACTS }));
     for (const [f, q] of [["15-card", "card=110&f=foil"], ["16-card-promo", "card=prm-06"]]) {

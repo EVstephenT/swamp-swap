@@ -51,4 +51,8 @@ check((await call("PUT", "/moves", { id: rid, status: "gone" }, tok)).status ===
 await logMove(env, { to: O, time: 1798400000, items: [it("Dddddddddddddddddddddddddddddddddddddddddd5", 5, "Foil")] });
 doc = JSON.parse(env.PHYS.m.get("owner:moves"));
 check(doc.list.find(x => x.id === rid).status === "redeemed" && doc.list.find(x => x.id === rid).items.length === 4, "new items logged later keep Stephen's choice");
+{ const put = b => call("PUT", "/moves", b, tok), rec = () => JSON.parse(env.PHYS.m.get("owner:moves")).list.find(x => x.id === rid), was = rec().status;
+  await put({ id: rid, note: "  for the Whatnot show " }); check(rec().note === "for the Whatnot show" && rec().status === was, "a note is saved without changing the status", rec());
+  await put({ id: rid, status: was, date: "2026-12-20" }); check(rec().note === "for the Whatnot show", "changing the status keeps the note");
+  await put({ id: rid, note: "" }); check(!("note" in rec()), "an empty note removes it"); }
 console.log(fails ? `${fails} failed` : "all passed"); if (fails) process.exit(1);

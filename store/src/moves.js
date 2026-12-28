@@ -3,7 +3,7 @@
 // looks exactly like a move to another wallet, so each batch starts as "new" and Stephen marks it on the page:
 //   new → redeemed ("on the way") → arrived (the page then adds the cards to his physical counts)
 //   new → ignored (not a redemption) · new → traded (sent in a trade; the trade log marks it, Dec 26)
-// KV owner:moves = { list: [ { id, to, time, items: [{ id, name, num|null, finish|null, pack }], status, redeemed, arrived } ] }
+// KV owner:moves = { list: [ { id, to, time, items: [{ id, name, num|null, finish|null, pack }], status, redeemed, arrived, note } ] }
 // One batch per destination address: a redemption's several lock transactions all go to the same order account.
 import { signedIn } from "./goals.js";
 
@@ -41,7 +41,7 @@ export async function logMove(env, m) {
   return added;
 }
 
-// GET /moves (signed in): the batches. PUT /moves { id, status, date }: Stephen's choice for one batch.
+// GET /moves (signed in): the batches. PUT /moves { id, status, date }: Stephen's choice for one batch; { id, note }: his note on it.
 export async function handleMoves(req, env, json, readBody) {
   if (!(await signedIn(env, req))) return json({ error: "sign in" }, 401);
   const doc = (await env.PHYS.get("owner:moves", "json")) || { list: [] };
@@ -50,6 +50,11 @@ export async function handleMoves(req, env, json, readBody) {
     const b = await readBody(req, 4096); if (!b) return json({ error: "bad body" }, 400);
     const x = doc.list.find(r => r.id === b.id);
     if (!x) return json({ error: "not found" }, 404);
+    if (b.status === undefined && typeof b.note === "string") {
+      const note = b.note.trim().slice(0, 500); if (note) x.note = note; else delete x.note;
+      await env.PHYS.put("owner:moves", JSON.stringify(doc));
+      return json({ ok: true, batch: x });
+    }
     if (!STATUS.includes(b.status) || (b.date != null && !DAY.test(String(b.date)))) return json({ error: "bad change" }, 400);
     x.status = b.status;
     if (b.status === "new" || b.status === "ignored" || b.status === "traded") { x.redeemed = null; x.arrived = null; }

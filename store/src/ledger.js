@@ -17,11 +17,19 @@
 //                 price, cur "USD"|"SOL", usd, fees (USD), goal|null, copy (custom set copy id)|null,
 //                 sets (sales: how many sets), item (pack, box, … when not a card or a set), market, note,
 //                 trade, val, who (trades only: trade id, value at trade time in USD, who it was with) }
+//                 Added Dec 28, only kept when filled in: tax, ship (USD, already part of fees), extra (sales: what the buyer
+//                 paid for shipping + tax), mkt (cheapest listed copy that day, USD each), ref (order number or link),
+//                 base (a buy for the base set), phys (it changed his physical counts), way (bought, not arrived yet)
 // rates:        { "<marketplace>": percent }   Stephen's adjusted fee rates (e.g. Whatnot commission)
 // assign:       { "<auto id>": { goal: id|null, hidden: bool, copy: id|null } }   Stephen's goal choice for an auto entry, or hide it
+//                 plus, only when he edits one (Dec 28): note, ref, usd (his figure instead of the logged one), fees (extra
+//                 costs). The logged purchase itself (SOL, date, transaction) never changes. No `goal` = not chosen yet.
+// Two devices (Dec 28): PUT may send seen = the `updated` it last read. If someone saved since, 409 with the current ledger,
+// and the page puts its own changes on top and saves again.
+// (Only if ours is newer: a read here can be up to a minute old, and must not undo what the page just saved.)
 import { signedIn } from "./goals.js";
 
-const MAX_LEDGER_BODY = 524288, MAX_MANUAL = 2000, MAX_AUTO = 5000;
+const MAX_LEDGER_BODY = 524288, MAX_MANUAL = 2000, MAX_AUTO = 5000, MAX_NOTE = 500;
 const FIN = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
 const TRADE = /^t[a-z0-9]{1,20}$/;
 const ID = /^[a-z0-9-]{1,100}$/i, GOAL = /^[a-z0-9]{1,20}$/, COPY = /^c[a-z0-9]{1,15}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -57,8 +65,15 @@ export function cleanManual(list) {
     // value at trade time (USD, all copies), so the trade's paper result can be shown
     const trade = e.trade == null || e.trade === "" ? null : String(e.trade), val = e.val == null || e.val === "" ? null : num(e.val, 0, 1e9);
     if ((trade !== null && !TRADE.test(trade)) || (e.val != null && e.val !== "" && val === null)) return null;
+    const opt = k => e[k] == null || e[k] === "" ? null : num(e[k], 0, 1e7), extras = {};
+    for (const k of ["tax", "ship", "extra", "mkt"]) { const v = opt(k); if (v === null) { if (e[k] != null && e[k] !== "") return null; } else if (v) extras[k] = v; }
+    if ((extras.tax || 0) + (e.type === "sell" ? 0 : extras.ship || 0) > fees + 0.011) return null;   // tax and shipping are part of fees
+    if (str(e.ref, 300)) extras.ref = str(e.ref, 300);
+    if (e.base && e.type === "buy" && goal === null) extras.base = true;
+    if (e.phys && e.kind === "physical" && n !== null) extras.phys = true;
+    if (e.way && e.type === "buy" && e.kind === "physical") extras.way = true;
     ids.add(id);
-    const rec = { id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, item: str(e.item, 40), market: str(e.market, 40), note: str(e.note, 200) };
+    const rec = { id, date: e.date, type: e.type, kind: e.kind, num: n, finish, qty, price, cur: e.cur, usd, fees, goal, copy, sets, item: str(e.item, 40), market: str(e.market, 40), note: str(e.note, MAX_NOTE), ...extras };
     if (trade) { rec.trade = trade; rec.val = val; rec.who = str(e.who, 40); }
     out.push(rec);
   }
@@ -80,7 +95,9 @@ export function cleanAssign(a) {
     const goal = v.goal == null || v.goal === "" ? null : String(v.goal);
     const copy = v.copy == null || v.copy === "" ? null : String(v.copy);
     if ((goal !== null && !GOAL.test(goal)) || (copy !== null && !COPY.test(copy))) return null;
-    out[k] = { goal, hidden: !!v.hidden, copy };
+    const usd = v.usd == null || v.usd === "" ? null : num(v.usd, 0, 1e9), fees = v.fees == null || v.fees === "" ? null : num(v.fees, 0, 1e7);
+    if ((v.usd != null && v.usd !== "" && usd === null) || (v.fees != null && v.fees !== "" && fees === null)) return null;
+    out[k] = { ...("goal" in v ? { goal } : {}), hidden: !!v.hidden, copy, ...(str(v.note, MAX_NOTE) ? { note: str(v.note, MAX_NOTE) } : {}), ...(str(v.ref, 300) ? { ref: str(v.ref, 300) } : {}), ...(usd !== null ? { usd } : {}), ...(fees ? { fees } : {}) };
   }
   return out;
 }
@@ -157,6 +174,7 @@ export async function handleLedger(req, env, json, readBody) {
     const manual = cleanManual(b.manual), assign = cleanAssign(b.assign || {}), rates = cleanRates(b.rates);
     if (!manual || !assign || !rates) return json({ error: "bad ledger" }, 400);
     const prev = await env.PHYS.get("owner:ledger", "json");
+    if (b.seen !== undefined && prev && (prev.updated || "") > (b.seen || "")) return json({ error: "changed", manual: prev.manual, assign: prev.assign, rates: prev.rates || {}, updated: prev.updated }, 409);
     if (prev && JSON.stringify([prev.manual, prev.assign, prev.rates || {}]) === JSON.stringify([manual, assign, rates])) return json({ updated: prev.updated });
     const updated = new Date().toISOString();
     await env.PHYS.put("owner:ledger", JSON.stringify({ manual, assign, rates, updated }));

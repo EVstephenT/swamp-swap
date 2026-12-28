@@ -9,7 +9,9 @@
 //                     through / from = newest / oldest sale time read; done = read back to the first sale ever
 //   sales/<num>.json = one card for its page: { updated, through, from, done, w, active: { Finish: [address…] },
 //                     s: { Finish: [[t, SOL, seller, buyer]…] } }
-//   last-sales.json = { updated, through, from, done, last: { "num|Finish": [unix s, SOL] } }
+//   last-sales.json = { updated, through, from, done, last: { "num|Finish": [unix s, SOL] }, typ: { "num|Finish":
+//                     [typical SOL or null when there are too few sales, sales used, days, trades left out] } }
+//                     typ = the card page's rule (cpTypical in index.html); tests/sales-history.test.js keeps them the same
 //   active = "very active wallets" (Stephen, Dec 28): in 10% or more of a finish's trades (as buyer or seller) over the last
 //            30 days. Their sales are shown but left out of the typical price. Worked out per finish.
 // Usage: node snapshot-sales.mjs <sales.json> <sales folder> <last-sales.json>
@@ -50,6 +52,20 @@ export function cardFiles(rows, active, head) {
 }
 export const lastOf = rows => { const o = {}; for (const r of rows) if (!o[r.key] || r.t > o[r.key][0]) o[r.key] = [r.t, r.v]; return o; };
 
+// Typical sale: the middle price of the last 30 days without the very active wallets' trades (60 days if fewer than 3)
+export function typicals(rows, active, now) {
+  const by = {}, out = {}; for (const r of rows) if (r.t > now - 60 * 86400) (by[r.key] ||= []).push(r);
+  for (const [key, L] of Object.entries(by)) {
+    const act = new Set(active[key.split("|")[1]] || []); let first = null;
+    for (const days of [30, 60]) {
+      const all = L.filter(r => r.t > now - days * 86400), use = all.filter(r => !act.has(r.s) && !act.has(r.b)).map(r => r.v).sort((a, b) => a - b), m = use.length >> 1, o = [null, use.length, days, all.length - use.length];
+      if (use.length >= 3) { o[0] = round(use.length % 2 ? use[m] : (use[m - 1] + use[m]) / 2); first = o; break; } first ||= o;
+    }
+    out[key] = first;
+  }
+  return out;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   let a = null; try { a = JSON.parse(await readFile(OUT, "utf8")); } catch {}
   let rows = unpack(a), { through = 0, from = 0, done = false } = a || {};
@@ -75,7 +91,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (rows.length) {   // always written, also when OpenSea couldn't be read: the site folder starts empty each run
     const head = { updated: new Date().toISOString(), through, from, done }, active = activeWallets(rows, now), files = cardFiles(rows, active, head);
     await writeFile(OUT, JSON.stringify({ v: 1, ...head, ...pack(rows) }) + "\n");
-    await writeFile(LAST, JSON.stringify({ ...head, last: lastOf(rows) }) + "\n");
+    await writeFile(LAST, JSON.stringify({ ...head, last: lastOf(rows), typ: typicals(rows, active, now) }) + "\n");
     await mkdir(DIR, { recursive: true });
     for (const [n, f] of Object.entries(files)) await writeFile(`${DIR}/${n}.json`, JSON.stringify(f) + "\n");
     console.log(`${rows.length} sales of ${Object.keys(files).length} cards kept. Very active wallets: ${Object.entries(active).map(([f, L]) => `${f} ${L.length}`).join(", ")}.`);

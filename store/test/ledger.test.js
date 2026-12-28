@@ -80,6 +80,20 @@ r = await call("PUT", "/ledger", { manual: [sale], assign: {}, rates: { Whatnot:
 check(r.status === 200 && (await call("GET", "/ledger", undefined, tok)).body.rates.Whatnot === 6.5, "fee rates are saved");
 check((await call("PUT", "/ledger", { manual: [sale], assign: {}, rates: { Whatnot: 45 } }, tok)).status === 400, "fee rate over 30% refused");
 check(cleanManual([{ ...sale, copy: "c2" }])[0].copy === "c2" && cleanManual([sale])[0].copy === null && cleanManual([{ ...sale, copy: "Copy 2" }]) === null, "manual entries can name a copy (c…), or none");
+console.log("hand-entered details, edits to automatic buys, two devices (Dec 28)");
+const ebay = { id: "m9", date: "2026-12-28", type: "buy", kind: "physical", num: "prm-07", finish: "Base", qty: 1, price: 220, cur: "USD", usd: 220, fees: 18.43, tax: 18.43, goal: null, base: true, copy: null, sets: 0, item: "", market: "eBay", note: "offer accepted", mkt: 280, ref: "https://www.ebay.com/itm/1", phys: true, way: true };
+const [c9] = cleanManual([ebay]);
+check(c9.tax === 18.43 && c9.mkt === 280 && c9.base && c9.phys && c9.way && c9.ref === ebay.ref && c9.note === "offer accepted", "tax, market price, base set, on the way, order link and note are kept", c9);
+check(!("tax" in cleanManual([{ ...ebay, tax: "", mkt: null, ref: "", base: false, phys: false, way: false }])[0]) && cleanManual([{ ...ebay, tax: 50 }]) === null && cleanManual([{ ...ebay, mkt: "abc" }]) === null, "left out when empty; tax above the fees total or a bad number is refused");
+check(!("base" in cleanManual([{ ...ebay, goal: "tarot" }])[0]), "a buy for a custom set isn't also a base set buy");
+r = await call("GET", "/ledger", undefined, tok); let seen = r.body.updated;
+await new Promise(z => setTimeout(z, 5));   // the next save gets a later time
+r = await call("PUT", "/ledger", { manual: [sale, ebay], assign: { "os-5xTx1abc": { note: "gift for Sam", usd: 25.5, fees: 2, hidden: false } }, seen }, tok);
+check(r.status === 200, "saving with the version it last read"); const newer = r.body.updated;
+r = await call("GET", "/ledger", undefined, tok); const as = r.body.assign["os-5xTx1abc"];
+check(as.note === "gift for Sam" && as.usd === 25.5 && as.fees === 2 && !("goal" in as) && r.body.auto.find(e => e.id === "os-5xTx1abc").usd !== 25.5, "his note and figures sit beside the logged buy, which stays as it was", as);
+r = await call("PUT", "/ledger", { manual: [sale], assign: {}, seen }, tok);
+check(r.status === 409 && r.body.manual.length === 2 && r.body.updated === newer, "saved from another device meanwhile: refused, with the current ledger");
 check((await call("PUT", "/ledger", { manual: [{ ...sale, type: "trade" }], assign: {} }, tok)).status === 400, "bad ledger → 400");
 check(cleanManual([{ ...sale, market: "x".repeat(80), note: "y".repeat(300) }])[0].market.length === 40, "long text is trimmed");
 

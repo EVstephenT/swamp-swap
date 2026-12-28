@@ -7,7 +7,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Mat
   const M = { "30|Foil": { listings: [0.22, 0.19, 0.197, 0.1899, 0.197, 0.197, 0.22, 0.3].map(v => L(v)) }, "31|Foil": { listings: [L(0.5), L(0.55, ME)] }, "32|Foil": { listings: [] }, "33|Foil": null, "34|Foil": { listings: Array.from({ length: 100 }, (_, i) => L(0.02 + i / 1000)), next: "more" }, "36|1/1": { listings: [L(12.5)] } };
   const prices = { "30|Foil": 0.25, "31|Foil": 0.5, "32|Foil": 0.4, "33|Foil": 0.3, "34|Foil": 0.02, "35|Foil": 0.2 }, calls = { best: [], ev: [] };
   const ev = (num, fin, v, t, serial) => ({ event_type: "sale", event_timestamp: t, payment: { symbol: "SOL", decimals: 9, quantity: String(Math.round(v * 1e9)) }, nft: { traits: [{ trait_type: "Card Number", value: String(num) }, { trait_type: "Finish", value: fin }, ...(serial ? [{ trait_type: "Serial", value: serial }] : [])] } });
-  const file = { updated: "x", through: now - 3 * day, from: now - 70 * day, done: true, last: { "30|Foil": [now - 5 * day, 0.21], "31|Foil": [now - 4 * day, 0.6] } };
+  const file = { updated: "x", through: now - 3 * day, from: now - 70 * day, done: true, last: { "30|Foil": [now - 5 * day, 0.21], "31|Foil": [now - 4 * day, 0.6] }, typ: { "30|Foil": [0.09, 13, 30, 2], "31|Foil": [0.62, 5, 60, 0], "34|Foil": [null, 1, 30, 4] } };
   let F = file;
   const base = fakeFetch({ wallets: { [ME]: wa }, prices });
   const net = async (u, o) => {
@@ -49,6 +49,21 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Mat
   // The site reloads his sets from the server while prices are being checked (new objects, same set): every row still gets the live price
   p.w.eval('DEPTH.clear(); prices.set("36|" + ICE, 1); prices.set("31|Foil", 1); renderGoals(); state.g.list = JSON.parse(JSON.stringify(state.g.list));'); await sleep(500);
   check(/12\.5/.test(txt(row(36).querySelector(".cprice"))) && /0\.5/.test(txt(row(31).querySelector(".cprice"))), "sets reloaded mid-check: the rows still end on the live price", txt(row(36).querySelector(".cprice")));
+  console.log("typical sale and Fill");
+  p.w.eval("DEPTH.clear()"); M["30|Foil"].listings = M["30|Foil"].listings.filter(l => l.price.current.value !== "150000000"); p.w.eval("lastSales.at = 0; renderGoals()"); await sleep(500);
+  const typ = n => { const b = boxes(n)[2]; return b ? txt(b) : ""; };
+  check(/^Typical Foil sale ↗0\.09 SOL13 sales in 30 daysFloor is 2\.1× typical$/.test(typ(30)) && /card=30&f=foil/.test(boxes(30)[2].querySelector("a").href), "typical sale beside the last one, linked to the card's page; the floor is marked when well above it", typ(30));
+  check(/0\.62 SOL5 sales in 60 daysFloor is 19% below typical/.test(typ(31)) && /Too few sales to say/.test(typ(34)) && !typ(32), "a floor below typical; too few sales says so; nothing made up without data", [typ(31), typ(34), typ(32)]);
+  const tg = () => JSON.parse(p.w.eval("JSON.stringify(state.g.list.find(g => g.id === state.g.open).cards.map(c => c.target))")), pick = (id, v) => { const e = $("#" + id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new p.w.Event("change", { bubbles: true })); };
+  const t0 = $('[data-gtarget="31"]'); t0.value = "0.99"; t0.dispatchEvent(new p.w.Event("change", { bubbles: true })); await sleep(50);
+  check(/Your Target is 60% above typical/.test(typ(31)), "a Target well above typical is pointed out", typ(31));
+  check($("#gFillBy").value === "low" && txt($("#gFillGo")) === "Fill 4", "Fill starts from the lower of floor and typical", txt($("#gFillBar")));
+  $("#gFillPct").value = "10"; $("#gFillGo").click(); await sleep(50);
+  check(tg()[0] === 0.081 && tg()[1] === 0.99 && tg()[2] === null && tg()[4] === 0.018, "typical where it's lower, the floor where there's no typical, nothing without a price; a typed Target stays", tg());
+  $("#gFillUndo").click(); await sleep(50); check(JSON.stringify(tg()) === "[null,0.99,null,null,null,null]" && !$("#gFillUndo"), "Undo puts them back", tg());
+  pick("gFillBy", "typ"); pick("gFillAll", true); check(txt($("#gFillGo")) === "Fill 2", "typical only: just the cards that have one", txt($("#gFillGo")));
+  $("#gFillGo").click(); await sleep(50); check(tg()[0] === 0.081 && tg()[1] === 0.558, "Replace changes a typed one too", tg());
+  $("#gFillUndo").click(); await sleep(50); check(tg()[1] === 0.99, "and Undo brings his own back"); pick("gFillAll", false); pick("gFillBy", "low");
   console.log("no file yet");
   F = null; p.w.eval("lastSales.at = 0; lastSales.map = null; DEPTH.clear(); renderGoals()"); await sleep(400);
   check(/0\.195 SOL/.test(dep(30)) && /None since /.test(dep(32)) && !/Never/.test(dep(32)), "without the file: the last 7 days live, and it never claims 'never sold'", dep(32));

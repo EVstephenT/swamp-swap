@@ -239,7 +239,7 @@ const SAVE_WAIT = 900;
   const goalRow = name => [...p.d.querySelectorAll("#goals .pltable tbody tr")].find(r => r.textContent.startsWith(name)).textContent;
   check(/\$600\.00.*\$870\.00.*\$270\.00/.test(goalRow("Arcana foils")) && /\$120\.00.*−\$120\.00/.test(goalRow("Tarot again")), "per goal: Arcana foils +$270, Tarot again −$120", [goalRow("Arcana foils"), goalRow("Tarot again")]);
   click(p, "#plAddBuy"); fill("plPrice", "40"); click(p, "#plSaveEntry");
-  check(/Pick the card\./.test(G(p).textContent), "add a buy without a card: asks for it");
+  check(/Pick the card\./.test(p.d.querySelector("#plBox").textContent), "add a buy without a card: asks for it");
   fill("plNum", "106"); fill("plQty", "2"); fill("plPrice", "40"); fill("plFees", "5"); fill("plGoal", TAR); click(p, "#plSaveEntry"); await sleep(300);
   check(st.ledger().manual.length === 2 && plCard("Spent") === "$765.00" && /4 cards bought/.test(G(p).textContent), "physical buy of 2 × #106 ($40 + $5 fees): Spent $765, 4 cards (hidden #50 not counted)", plCard("Spent"));
   let csv = null; p.w.URL.createObjectURL = b => { csv = b; return "blob:x"; }; p.w.HTMLAnchorElement.prototype.click = function () {};   // jsdom can't download
