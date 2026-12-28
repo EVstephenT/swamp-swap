@@ -31,7 +31,7 @@ import { signedIn } from "./goals.js";
 
 const MAX_LEDGER_BODY = 524288, MAX_MANUAL = 2000, MAX_AUTO = 5000, MAX_NOTE = 500;
 const FIN = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
-const TRADE = /^t[a-z0-9]{1,20}$/;
+const ORDER = /^o[a-z0-9]{1,20}$/, TRADE = /^t[a-z0-9]{1,20}$/;
 const ID = /^[a-z0-9-]{1,100}$/i, GOAL = /^[a-z0-9]{1,20}$/, COPY = /^c[a-z0-9]{1,15}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
@@ -52,7 +52,7 @@ export function cleanManual(list) {
     if (!e || typeof e !== "object") return null;
     const id = str(e.id, 100);
     if (!ID.test(id) || ids.has(id) || !DAY.test(String(e.date || ""))) return null;
-    if (!["buy", "sell", "cost", "open"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
+    if (!["buy", "sell", "cost", "open", "gift"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
     const promo = /^prm-0[1-8]$/.test(String(e.num));   // ApeFest promo cards (Dec 25)
     const n = e.num == null || e.num === "" ? null : promo ? String(e.num) : num(e.num, 1, 120);
     if (e.num != null && e.num !== "" && (n === null || (!promo && !Number.isInteger(n)))) return null;
@@ -71,6 +71,13 @@ export function cleanManual(list) {
     if (str(e.ref, 300)) extras.ref = str(e.ref, 300);
     // Opening sealed boxes (Dec 28): from = the buy it came out of, into = "packs" (24 each, to sell) or "cards" (ripped). No money moves.
     if (e.type === "open") { if (!ID.test(String(e.from || "")) || !["packs", "cards"].includes(e.into) || usd || price || fees || !str(e.item, 40)) return null; extras.from = String(e.from); extras.into = e.into; }
+    // Orders (Dec 28): one price for packs + cards, saved as buys linked by an order id; val = worth when logged, packs = in the order
+    if (e.order != null) { const v = e.val == null ? null : num(e.val, 0, 1e9), k = num(e.packs || 0, 0, 999); if (!ORDER.test(String(e.order)) || trade !== null || (e.val != null && v === null) || !Number.isInteger(k)) return null; Object.assign(extras, { order: String(e.order), packs: k, ...(v !== null ? { val: v } : {}), who: str(e.who, 40) }); }
+    // Gifts: the cards that left, no money but shipping
+    if (e.type === "gift") {
+      const L = Array.isArray(e.cards) && e.cards.length && e.cards.length <= 200 ? e.cards : null, ok = c => Array.isArray(c) && (/^prm-0[1-8]$/.test(String(c[0])) || (Number.isInteger(c[0]) && c[0] >= 1 && c[0] <= 120)) && FIN.includes(c[1]) && Number.isInteger(c[2]) && c[2] >= 1 && c[2] <= 999;
+      if (!L || !L.every(ok) || usd || price) return null; Object.assign(extras, { cards: L.map(c => c.slice(0, 3)), who: str(e.who, 40) }); if (e.phys) extras.phys = true;
+    }
     if (e.base && e.type === "buy" && goal === null) extras.base = true;
     if (e.phys && e.kind === "physical" && n !== null) extras.phys = true;
     if (e.way && e.type === "buy" && e.kind === "physical") extras.way = true;
