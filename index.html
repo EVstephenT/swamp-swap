@@ -639,9 +639,33 @@ a.phv:hover { text-decoration: underline; }
   .tray-pill .pill-wide { display: none; } .tray-pill .pill-narrow { display: inline; }
   .tray-pill { padding: 6px 10px; font-size: 12px; }
 }
+/* Card names and pictures link to the card's page (new tab) */
+.cardname { color: inherit; text-decoration: none; } .cardname:hover { text-decoration: underline; text-underline-offset: 3px; } .cardpic { display: contents; } .cardpic img { cursor: pointer; } .cardpic:hover img { filter: brightness(1.12); }
+/* Card page */
+.mode-card > .wrap { display: none; }
+#cardpage { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; } #cardpage h1, #cardpage h2, #cardpage p { margin: 0; } #cardpage h2 { font-size: 17px; font-weight: 600; } #cardpage small { color: var(--muted); font-weight: 400; }
+.cptop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; } .cphome { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-family: var(--display); font-size: 20px; } .cphome img { border-radius: 50%; box-shadow: 0 0 0 2px var(--mutant); } .cphome span span { color: var(--mutant); }
+.cptop nav { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 14px; } .cptop nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; } .cptop nav img { border-radius: 3px; object-fit: cover; }
+.cpgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: "art title" "art main" "side main"; grid-template-rows: auto auto 1fr; gap: 16px 24px; align-items: start; }
+.cptitle { grid-area: title; } .cptitle .num { color: var(--muted); font-size: 14px; } .cptitle h1 { font-family: var(--display); font-weight: 400; font-size: clamp(28px, 6vw, 38px); line-height: 1.1; overflow-wrap: anywhere; } .cpmwc { display: inline-block; font-size: 13px; padding-top: 6px; text-decoration: none; } .cpmwc:hover, .cphead a:hover, .cpcredit:hover { text-decoration: underline; }
+.cpart { grid-area: art; display: grid; gap: 6px; justify-items: center; } .cpart img { width: 100%; height: auto; border-radius: 14px; background: var(--panel-2); } .cpart a { font-size: 13px; text-decoration: none; padding: 4px; } .cpart .ph { width: 100%; aspect-ratio: 5 / 7; display: grid; place-items: center; border-radius: 14px; background: var(--panel-2); color: var(--muted); font-family: var(--mono); }
+.cpmain { grid-area: main; display: grid; gap: 16px; min-width: 0; } .cpside { grid-area: side; display: grid; gap: 14px; min-width: 0; }
+.cpx { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 14px; min-width: 0; } .cphead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; } .cphead a, .cpcredit { font-size: 13px; text-decoration: none; }
+.cpfins { display: flex; flex-wrap: wrap; gap: 8px; } .cpfins button { flex: 1 1 96px; min-height: 58px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: transparent; padding: 8px 12px; display: grid; gap: 1px; align-content: center; } .cpfins button[aria-pressed="true"] { border-color: var(--mutant); background: var(--panel-2); } .cpfins small { font-size: 12px; }
+.cpbigs { display: flex; flex-wrap: wrap; gap: 14px 24px; } .cpbig { flex: 1 1 170px; display: grid; gap: 1px; align-content: start; } .cpbig span { font-size: 13px; color: var(--muted); } .cpbig b { font-family: var(--mono); font-size: 24px; line-height: 1.25; font-weight: 600; } .cpbig.fl b { color: var(--mutant); }
+.cpfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; } .cpfacts:empty { display: none; } .cpfacts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cpfacts span { font-size: 12px; color: var(--muted); } .cpfacts b { display: block; font-weight: 500; font-size: 15px; } .cpfacts b span { font-size: 15px; color: inherit; } .cpfacts b .soft { color: var(--muted); }
+.cpset, .cpbuy { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; } .cpset > div { flex: 1 1 220px; } .cpset small { display: block; font-size: 13px; } .cpset .gtarget { font-size: 14px; } .cpset .gtarget input { width: 88px; min-height: 40px; font-size: 16px; } .cpbuy span { flex: 1 1 220px; font-size: 14px; } .cpbuy .btn { min-height: 44px; }
+#cardpage .cdepth { margin: 0; grid-column: auto; flex-direction: row; } #cpAll { justify-self: start; } .cpphys a { font-size: 15px; } .cpphys b { font-size: 20px; } .cpphys small { display: block; font-size: 13px; }
+.cpchart { position: relative; height: 190px; margin: 4px 6px 0; border-bottom: 1px solid var(--line); } .cpchart i, .cpkey i { width: 9px; height: 9px; border-radius: 50%; background: var(--you); box-sizing: border-box; } .cpchart i { position: absolute; margin: 0 0 -4px -4px; opacity: .75; } .cpchart i.act, .cpkey i.act { background: var(--panel); border: 2px solid var(--warn); opacity: 1; }
+.cpl { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--mutant); color: var(--mutant); font-size: 12px; } .cpl span { position: absolute; right: 0; bottom: 2px; } .cpl.ty { border-top: 1px dotted var(--muted); color: var(--muted); } .cpl.lo span { bottom: auto; top: 2px; }
+.cpaxis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: -8px 6px 0; } .cpkey { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--muted); } .cpkey span { display: inline-flex; align-items: center; gap: 6px; } .cpkey i { display: inline-block; flex: none; }
+.cpt { width: 100%; border-collapse: collapse; font-size: 14px; } .cpt th { text-align: left; font-weight: 400; font-size: 12px; color: var(--muted); } .cpt th, .cpt td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; } .cpt td:nth-child(3) { font-size: 12px; color: var(--muted); } .cpt td:last-child { font-size: 12px; color: var(--muted); padding-right: 0; } .cpt td span + span { margin-left: 8px; } .cpt .act { color: var(--warn); }
+.cptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px 12px; } .cptile { color: var(--fg); text-decoration: none; display: grid; gap: 2px; align-content: start; font-size: 13px; } .cptile img { width: 100%; height: auto; border-radius: 8px; background: var(--panel-2); margin-bottom: 4px; } .cptile:hover span { text-decoration: underline; } .cptile:hover img { filter: brightness(1.1); } .cptile .ph { aspect-ratio: 5 / 7; display: grid; place-items: center; background: var(--panel-2); border-radius: 8px; }
+@media (max-width: 760px) { .cpgrid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "art" "main" "side"; grid-template-rows: none; } .cpart img { width: min(62vw, 260px); } .cpx { padding: 14px; } .cpt td span { display: block; } .cpt td span + span { margin-left: 0; } .cptop nav { width: 100%; justify-content: space-between; font-size: 13px; } }
 </style>
 </head>
 <body>
+<main id="cardpage" hidden></main>
 <div class="wrap">
   <header class="mast">
     <div class="brandrow">
@@ -1142,8 +1166,8 @@ function itemRow(x, dir) {
   const v = prices.get(k);
   return `<label class="item${on ? " on" : ""}">
     <input type="checkbox" data-sel="${esc(id)}"${on ? " checked" : ""}>
-    ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb ph">#${x.num}</span>`}
-    <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
+    ${cardPic(x.num, x.finish, img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb ph">#${x.num}</span>`)}
+    <span class="meta"><span class="nm">${cardName(x.num, x.finish, `#${x.num} ${esc(c.name)}`)}</span>
       <span class="sub">${finishChip(x.finish)}${SRC_CHIP[x.src] || ""}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span><span class="dup">${dupLabel(x.fins, x.phys)}</span></span></span>
     <span class="price${v === null ? " na" : ""}" data-price="${esc(k)}" data-usd${x.src === "physical" ? " data-est" : ""}>${priceHtml(k, x.src === "physical")}</span>
   </label>`;
@@ -1356,8 +1380,8 @@ function renderBinder() {
         else if (both && !owns(B, n) && hasSpare(A, n)) flag = "flag-them";
         else if (both && !owns(A, n) && !owns(B, n)) flag = "unowned";
         return `<div class="tile ${flag}">
-          <div class="art">${img ? `<img src="${esc(img)}" alt="${esc(c.name)}" loading="lazy">` : `<span class="ph">${n}</span>`}<span class="no">#${n}</span></div>
-          <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
+          <div class="art">${cardPic(n, "Base", img ? `<img src="${esc(img)}" alt="${esc(c.name)}" loading="lazy">` : `<span class="ph">${n}</span>`)}<span class="no">#${n}</span></div>
+          <div class="tn" title="${esc(c.name)}">${cardName(n, "Base", esc(c.name))}</div>
           <div class="sub" style="font-size:11px"><span class="rar ${c.rarity}">${c.rarity}</span></div>
           ${both ? `<div class="own">${holdings(A, n, state.nameA, "you")}${holdings(B, n, state.nameB, "them")}</div>` : ""}
           ${both && state.values && state.filter === "canGet" ? tilePrices(B, n) : ""}${both && state.values && state.filter === "canGive" ? tilePrices(A, n) : ""}${both && state.values && (state.filter === "needYou" || state.filter === "needThem") ? tileMarket(n) : ""}
@@ -1424,8 +1448,8 @@ function renderFoilBinder() {
         else if (!ownsFoil(A, n) && !ownsFoil(B, n)) flag = "unowned";
         const f = state.foilFilter, v = state.values;
         return `<div class="tile ${flag}">
-          <div class="art">${img ? `<img src="${esc(img)}" alt="${esc(c.name)} (Foil)" loading="lazy">` : `<span class="ph">${n}</span>`}<span class="no">#${n}</span></div>
-          <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
+          <div class="art">${cardPic(n, "Foil", img ? `<img src="${esc(img)}" alt="${esc(c.name)} (Foil)" loading="lazy">` : `<span class="ph">${n}</span>`)}<span class="no">#${n}</span></div>
+          <div class="tn" title="${esc(c.name)}">${cardName(n, "Foil", esc(c.name))}</div>
           <div class="sub" style="font-size:11px"><span class="rar ${c.rarity}">${c.rarity}</span></div>
           <div class="own">${foilHoldings(A, n, "you")}${foilHoldings(B, n, "them")}</div>
           ${v && f === "canGet" ? tilePrices(B, n, true) : ""}${v && f === "canGive" ? tilePrices(A, n, true) : ""}${v && (f === "needYou" || f === "needThem") ? tileMarket(n, true) : ""}
@@ -1934,8 +1958,8 @@ function renderCost() {
   const pickable = !soon && !!state.snap;
   const rows = need.map(x => {
     const c = CARD[x.num], can = pickable && x.v != null;
-    return `<div class="crow${pickable ? " pick" : ""}">${pickable ? `<input type="checkbox" class="cpick" data-cpick="${x.num}"${state.cpick[state.goal].has(x.num) && can ? " checked" : ""}${can ? "" : " disabled"} aria-label="Select #${x.num} ${esc(c.name)} to add up its cost">` : ""}<img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">
-      <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
+    return `<div class="crow${pickable ? " pick" : ""}">${pickable ? `<input type="checkbox" class="cpick" data-cpick="${x.num}"${state.cpick[state.goal].has(x.num) && can ? " checked" : ""}${can ? "" : " disabled"} aria-label="Select #${x.num} ${esc(c.name)} to add up its cost">` : ""}${cardPic(x.num, rowFin(x), `<img class="thumb" src="${esc(artFor(x.num, rowFin(x), 256))}" alt="" loading="lazy">`)}
+      <span class="meta"><span class="nm">${cardName(x.num, rowFin(x), `#${x.num} ${esc(c.name)}`)}</span>
         <span class="sub">${soon && state.goal === "any" ? "" : finishChip(rowFin(x))}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span></span>
       <span class="cprice${x.v == null || soon ? " na" : ""}">${soon ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.id ? `<a class="oslink" href="${esc(osItemUrl(x.id))}" target="_blank" rel="noopener" aria-label="Open the ${sol(x.v)} listing of #${x.num} ${esc(c.name)} on OpenSea">OpenSea ↗</a>` : ""}`}${soon ? "" : physSmall(x.num, rowFin(x))}</span></div>`;
   }).join("");
@@ -2035,8 +2059,8 @@ function renderCBinder() {
         const foilOwned = t !== "base" && ph.f > 0;   // foil frame: physical foils only (Stephen, Dec 26); digital foils keep their F/S/I badges
         const fl = got || state.src === "physical" ? null : floorFor(n, t);
         return `<div class="tile${got ? "" : " unowned"}${foilOwned ? " hasfoil" : ""}">
-          <div class="art"><img src="${esc(artFor(n, t === "foil" ? "Foil" : "Base"))}" alt="${esc(c.name)}" loading="lazy"><span class="no">#${n}</span></div>
-          <div class="tn" title="${esc(c.name)}">${esc(c.name)}</div>
+          <div class="art">${cardPic(n, t === "foil" ? "Foil" : "Base", `<img src="${esc(artFor(n, t === "foil" ? "Foil" : "Base"))}" alt="${esc(c.name)}" loading="lazy">`)}<span class="no">#${n}</span></div>
+          <div class="tn" title="${esc(c.name)}">${cardName(n, t === "foil" ? "Foil" : "Base", esc(c.name))}</div>
           <div class="own"><div>${chips || `<span class="miss">${t === "base" ? "no Base" : t === "foil" ? "no foil" : "not collected"}</span>`}</div></div>
           ${fl && fl.v !== undefined ? `<div class="tcp${fl.v == null ? " na" : ""}" title="Cheapest listing on OpenSea"><span>${fl.v == null ? "no listing" : sol(fl.v)}</span><span>${fl.v == null ? "" : usd(fl.v)}</span></div>` : ""}
           ${state.physEdit ? `<div class="physrow"><span class="phead">Physical</span>${[["b", "Base"], ["f", "Foil"]].map(([kd, lb]) => `<div class="pstep"><span>${lb}</span><button type="button" data-pstep="${n}|${kd}|-1" aria-label="One less physical ${lb} of #${n}"${ph[kd] ? "" : " disabled"}>−</button><b>${ph[kd]}</b><button type="button" data-pstep="${n}|${kd}|1" aria-label="One more physical ${lb} of #${n}"${ph[kd] >= MAX_PHYS ? " disabled" : ""}>+</button></div>`).join("")}</div>` : ""}
@@ -2081,8 +2105,8 @@ function promoSection() {
   const tiles = list.map(p => {
     const n = promoCount(p.id), nb = promoCount(p.id, "b"), nf = promoCount(p.id, "f"), info = promoInfo(p.id) || {}, img = info.thumb;
     return `<div class="tile promo${n ? "" : " unowned"}">
-      <div class="art">${img ? `<img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy">` : `<span class="ph">ApeFest promo</span>`}<span class="no">${esc(p.label)}</span></div>
-      <div class="tn" title="${esc(p.name)}">${esc(p.name)}</div>
+      <div class="art">${cardPic(p.id, "Foil", img ? `<img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy">` : `<span class="ph">ApeFest promo</span>`)}<span class="no">${esc(p.label)}</span></div>
+      <div class="tn" title="${esc(p.name)}">${cardName(p.id, "Foil", esc(p.name))}</div>
       <div class="own"><div>${n ? [nb && `<span class="cnt phys" title="Physical Base promo (marked by hand)">B×${nb}</span>`, nf && `<span class="cnt phys foil" title="Physical Foil promo (marked by hand)">F×${nf}</span>`].filter(Boolean).join("") : `<span class="miss">not marked</span>`}${PROMO_FOIL_ONLY.has(p.id) ? `<small class="ponly">Foil only</small>` : ""}</div></div>
       ${info.v != null ? `<div class="tcp" title="Physical value from MudwaterCards.com${info.low != null ? ` · cheapest copy $${info.low.toFixed(2)}${info.venue ? " on " + (VENUE[info.venue] || info.venue) : ""}` : ""} · one price per promo (not split by Base or Foil)"><span>${money(info.v)}</span>${info.url ? `<a href="${esc(info.url)}" target="_blank" rel="noopener" aria-label="${esc(p.name)} promo on MudwaterCards.com">↗</a>` : ""}</div>` : physSnap ? `<div class="tcp na"><span>not priced</span></div>` : ""}
       ${state.physEdit ? `<div class="physrow">${promoFins(p.id).map(k => { const c = k === "b" ? nb : nf, lb = k === "b" ? "Base" : "Foil"; return `<div class="pstep"><span>${lb}</span><button type="button" data-promostep="${p.id}|-1|${k}" aria-label="One less ${lb} ${esc(p.name)} promo"${c ? "" : " disabled"}>−</button><b>${c}</b><button type="button" data-promostep="${p.id}|1|${k}" aria-label="One more ${lb} ${esc(p.name)} promo"${c >= MAX_PHYS ? " disabled" : ""}>+</button></div>`; }).join("")}</div>` : ""}
@@ -2145,8 +2169,8 @@ function renderDupes() {
   const rows = list.map(x => {
     const c = CARD[x.num], show = Object.keys(x.extra).sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b))[0];
     const price = soon ? "" : x.unknown && !state.snap ? "—" : x.v ? `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${x.unlisted ? `<small>+ ${x.unlisted} no listing</small>` : ""}` : x.unlisted ? "no listing" : "—";
-    return `<div class="crow"><img class="thumb" src="${esc(artFor(x.num, show, 256))}" alt="" loading="lazy">
-      <span class="meta"><span class="nm">#${x.num} ${esc(c.name)}</span>
+    return `<div class="crow">${cardPic(x.num, show, `<img class="thumb" src="${esc(artFor(x.num, show, 256))}" alt="" loading="lazy">`)}
+      <span class="meta"><span class="nm">${cardName(x.num, show, `#${x.num} ${esc(c.name)}`)}</span>
         <span class="sub"><span class="dcount" title="${x.n} duplicate${x.n === 1 ? "" : "s"}">+${x.n}</span>${Object.keys(x.extra).sort((a, b) => FINISH_ORDER(a) - FINISH_ORDER(b)).map(finishChip).join("")}<span class="rar ${c.rarity}">${c.rarity}</span><span>${esc(c.set)}</span></span>
         <span class="sub dline">Extra: ${esc(extraText(x))} · owns ${x.total} (${esc(finishList(x.fins))}${x.nPhys ? `, incl. ${x.nPhys} physical` : ""}) · keeps 1 ${esc(x.keep)} for Primary</span></span>
       <span class="cprice${soon || (!x.v && x.unlisted) ? " na" : ""}">${price}${soon ? "" : physSmall(x.num, show)}</span></div>`;
@@ -2234,14 +2258,26 @@ async function gUseKey(key) {
   if (!r.ok) { state.g.err = "That backup key isn't right."; return renderGoals(); }
   gSignedIn(r.j.token);
 }
+const gTake = j => Object.assign(state.g, { list: j.goals || [], promoAlerts: !!j.promoAlerts, bigAlerts: !!j.bigAlerts, practice: !!j.practice, cares: j.cares || null, inv: j.inv || null });
+// Card pages open in their own tabs (Dec 28), and every save sends the whole list: so after a save the other tabs read it
+// again, and a Target typed on a card page is put on a fresh copy. Only reads here (no gSyncMissing), so two tabs with
+// different Count settings can't keep saving over each other.
+async function gReload() {
+  if (gUnsaved || state.g.status !== "in") return;
+  const r = await gApi("/goals"); if (!r.ok || gUnsaved || state.g.status !== "in") return;
+  gTake(r.j); state.g.list.forEach(gCopiesOf);
+  const a = document.activeElement; if (state.cp) cpRender(); else if (!state.g.edit && !(a && a.matches && a.matches('#goals input:not([type="checkbox"])'))) renderGoals();
+}
+window.addEventListener("storage", e => { if (e.key === "swampswap.gsaved") gReload(); });
 async function gLoad() {
   renderGoals();
   const r = await gApi("/goals");
   if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your custom sets. Try again in a moment."; } return renderGoals(); }
-  state.g.list = r.j.goals || []; state.g.promoAlerts = !!r.j.promoAlerts; state.g.bigAlerts = !!r.j.bigAlerts; state.g.practice = !!r.j.practice; state.g.cares = r.j.cares || null; state.g.inv = r.j.inv || null; state.g.status = "in";
+  gTake(r.j); state.g.status = "in";
   const migrate = state.g.list.filter(g => !Array.isArray(g.copies)); migrate.forEach(gCopiesOf);
   if (migrate.length) gSave();   // older custom sets: their Sets target becomes copies
   renderGoals();
+  if (state.cp) return;   // a card page only reads (and saves a Target when he types one)
   gSyncMissing();
   movesLoad();
 }
@@ -2361,7 +2397,7 @@ function baseSetCard() {
   return `<article class="set gbase">
     <div class="set-head"><h4>Base set <span class="rng">${have}/${total} kept</span></h4><div class="ctools"><button type="button" class="linkish" id="gBaseToggle">${open ? "Hide missing" : "Show missing"}</button></div></div>
     <div class="gbrows">${st.map(x => `<div class="gbrow"><span class="gbfin">${x.fin === ICE ? "Cracked Ice 1/1" : x.fin}</span><span class="bar"><i style="width:${x.have / x.total * 100}%"></i></span><span class="num">${x.have}/${x.total}</span><span class="gbcost">${x.have === x.total ? "✓ complete" : x.unl === x.missing.length ? "no listings" : `${sol(x.cost)}${x.unl ? ` + ${x.unl} unlisted` : ""}`}</span></div>
-      ${open && x.missing.length ? `<div class="gbmiss">${x.missing.map(n => `<span title="${esc(CARD[n].name)}">#${n}</span>`).join("")}</div>` : ""}`).join("")}</div>
+      ${open && x.missing.length ? `<div class="gbmiss">${x.missing.map(n => `<span title="${esc(CARD[n].name)}">${cardName(n, x.fin, "#" + n)}</span>`).join("")}</div>` : ""}`).join("")}</div>
     <p class="pnote">You keep 1 Base and 1 Foil of every card (digital or physical), plus 1 digital Serialized of every card and the 8 Cracked Ice. Custom sets only count copies beyond these; ApeFest promos keep 1 Base + 1 Foil back too. Costs are OpenSea floors.</p>
   </article>`;
 }
@@ -2671,7 +2707,7 @@ function reportHtml() {
     const ref = repRef(x), img = ref ? cardArt(ref.num, ref.fin, 256) : "";
     const it = pick && ref && state.C ? repItem(ref) : null, k = it && repKey(ref);
     const box = !it ? "" : it.can ? `<input type="checkbox" class="cpick" data-reppick="${esc(k)}"${it.on ? " checked" : ""} aria-label="Select ${esc(x.card)}">` : `<input type="checkbox" class="cpick" disabled aria-label="${esc(x.card)}: no price">`;
-    return `<tr><td class="repcard"><div class="rc">${box}${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : ""}<div><div>${esc(x.card)}</div>${repOwn(ref)}</div></div></td><td>${esc(x.detail)}</td><td class="n">${esc(x.price)}${it && it.can ? estPick(it.x, s => `data-repsrc="${esc(k)}|${s}"`) : ""}</td></tr>`;
+    return `<tr><td class="repcard"><div class="rc">${box}${img ? cardPic(ref.num, ref.fin, `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">`) : ""}<div><div>${ref ? cardName(ref.num, ref.fin, esc(x.card)) : esc(x.card)}</div>${repOwn(ref)}</div></div></td><td>${esc(x.detail)}</td><td class="n">${esc(x.price)}${it && it.can ? estPick(it.x, s => `data-repsrc="${esc(k)}|${s}"`) : ""}</td></tr>`;
   }).join("")}</table>` : `<p class="pnote">Nothing today.</p>`;
   // Checked against his live cards: restock = single cards he really needs (Base only when missing from the whole
   // collection); a custom set copy is "ready" only if one is complete
@@ -2842,7 +2878,7 @@ function gInv() {
   return { cards, promos, sealed };
 }
 function gSyncMissing() {
-  if (!state.g.list || !isGoalsOwner()) return;
+  if (!state.g.list || !isGoalsOwner() || state.cp) return;
   let changed = false;
   for (const g of state.g.list) { const m = gMissing(g); if (JSON.stringify(m.left) !== JSON.stringify(g.left || {}) || JSON.stringify(m.missing) !== JSON.stringify(g.missing || [])) { Object.assign(g, m); changed = true; } }
   const cares = gCares();   // big-move alerts (Dec 26): base set gaps and spares, for Swamp Watch
@@ -2905,10 +2941,10 @@ function copiesHtml(g, st) {
   }).join("");
   return `<div class="gcopies"><div class="gch"><b>Copies</b><span class="rng">${st.target} in progress${st.sold ? ` · ${st.sold} sold` : ""}</span><button type="button" class="btn small" id="gAddCopy">+ Start another copy</button></div>${rows}</div>`;
 }
-let gSaveTimer = null;
+let gSaveTimer = null, gUnsaved = 0, gSaveSeq = 0;
 function gSave(now) {
-  clearTimeout(gSaveTimer);
-  const go = async () => { const r = await gApi("/goals", "PUT", Object.assign({ goals: state.g.list, promoAlerts: !!state.g.promoAlerts, bigAlerts: !!state.g.bigAlerts, practice: !!state.g.practice }, state.g.cares ? { cares: state.g.cares } : {}, state.g.inv ? { inv: state.g.inv } : {})); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
+  clearTimeout(gSaveTimer); const id = ++gSaveSeq; gUnsaved = id;
+  const go = async () => { const r = await gApi("/goals", "PUT", Object.assign({ goals: state.g.list, promoAlerts: !!state.g.promoAlerts, bigAlerts: !!state.g.bigAlerts, practice: !!state.g.practice }, state.g.cares ? { cares: state.g.cares } : {}, state.g.inv ? { inv: state.g.inv } : {})); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } if (gUnsaved === id) gUnsaved = 0; if (r.ok) store.set("gsaved", Date.now()); return r.ok; };
   if (now) return go(); gSaveTimer = setTimeout(go, 600);
 }
 const gNewId = () => Math.random().toString(36).slice(2, 10);
@@ -2975,8 +3011,8 @@ function goalDetail(g) {
     const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
     const promo = isPromoNum(x.num), later = x.have && x.left > 0, off = x.have && !later;   // later: enough for this copy, a later copy still needs it
     return `<div class="crow pick${off ? " ghave" : ""}">${gPickable(x) ? `<input type="checkbox" class="cpick" data-gpick="${x.num}"${state.g.picks.has(pickKey(g, x.num)) ? " checked" : ""} aria-label="Select ${cardNo(x.num)} ${esc(c.name)}">` : `<span></span>`}
-      <img class="thumb" src="${esc(cardArt(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
-      <span class="meta"><span class="nm">${cardNo(x.num)} ${esc(c.name)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
+      ${cardPic(x.num, x.finish, `<img class="thumb" src="${esc(cardArt(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">`)}
+      <span class="meta"><span class="nm">${cardName(x.num, x.finish, `${cardNo(x.num)} ${esc(c.name)}`)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
           ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>${promo ? "" : tgt(x)}` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `${tgt(x)}${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
       <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${depthSol(x.v)} SOL</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span>${depthRow(x)}</div>`;
@@ -3084,7 +3120,7 @@ const buyBtn = (list, id) => { const n = buySplit(list).can.length; return n && 
 // Depth is live from OpenSea (best listing per card, cheapest first; checked Dec 27 against all 6,573 listings), kept 2
 // minutes (also read again when he comes back to the tab), and also refreshes the row's own floor price. Last sale = last-sales.json (built on GitHub from the complete
 // sales feed) plus any sales since. OpenSea's trait-filtered sales aren't used: they miss about 80%.
-const DEPTH = new Map(), DEPTH_TTL = 120000, lastSales = { at: 0, busy: null, map: null, from: null, done: false };
+const DEPTH = new Map(), DEPTH_TTL = 120000, lastSales = { at: 0, busy: null, map: null, recent: [], cut: 0, from: null, done: false };
 const traitQ = (num, fin) => encodeURIComponent(JSON.stringify([{ traitType: "Card Number", value: String(num) }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }])));
 const depthKey = x => isPromoNum(x.num) ? null : x.key || x.num + "|" + (x.finish === "any" ? "Foil" : x.finish === "Ice" ? ICE : x.finish);
 // Prices written the way OpenSea writes them: at least 2 decimals, up to 4 (3.50, 0.197, 0.1485)
@@ -3097,6 +3133,11 @@ function osCardUrl(key, sales) {
 }
 const daysAgo = t => { const a = new Date(t * 1000), b = new Date(), n = Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000); return n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`; };
 const saleDay = t => { const d = new Date(t * 1000); return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
+// One box per listed copy, in OpenSea's order, then how many more (custom set rows: 6; card page: 12)
+function depthTiles(d, max) {
+  const L = d.p.slice(0, max), more = d.n - L.length, mine = d.mine - L.filter(l => l.mine).length;
+  return `<span class="dps">${L.map((l, i) => { const t = `${i ? "" : "<em>Floor</em> "}<b>${depthSol(l.v)}</b> SOL${l.mine ? " <em>yours</em>" : ""}`, c = `dp${i ? "" : " df"}`; return l.id ? `<a class="${c}" href="${esc(osItemUrl(l.id))}" target="_blank" rel="noopener" title="Open this copy on OpenSea">${t}</a>` : `<span class="${c}">${t}</span>`; }).join("")}${more > 0 ? `<span class="dn">+${more}${d.more ? "+" : ""} more${mine > 0 ? ` (${mine} yours)` : ""}</span>` : ""}</span>`;
+}
 // Two labelled blocks, laid out like OpenSea (Stephen, Dec 27: "I need to know it matches with open sea and … understand it at
 // a glance"): one box per listed copy in OpenSea's order, each with SOL; then the last sale. Headings open OpenSea to check.
 function depthHtml(key) {
@@ -3106,8 +3147,7 @@ function depthHtml(key) {
   else if (d.err) a = `${link(0, `${F} on OpenSea`)}<span class="dn">Couldn't load the listings. Tap ↻ Refresh.</span>`;
   else if (!d.n) a = `${link(0, `${F} on OpenSea`)}<span class="dn">None for sale</span>`;
   else {
-    const more = d.n - d.p.length, mine = d.mine - d.p.filter(l => l.mine).length;
-    a = `${link(0, `${d.n}${d.more ? "+" : ""} ${F} for sale on OpenSea`)}<span class="dps">${d.p.map((l, i) => { const t = `${i ? "" : "<em>Floor</em> "}<b>${depthSol(l.v)}</b> SOL${l.mine ? " <em>yours</em>" : ""}`, c = `dp${i ? "" : " df"}`; return l.id ? `<a class="${c}" href="${esc(osItemUrl(l.id))}" target="_blank" rel="noopener" title="Open this copy on OpenSea">${t}</a>` : `<span class="${c}">${t}</span>`; }).join("")}${more > 0 ? `<span class="dn">+${more}${d.more ? "+" : ""} more${mine > 0 ? ` (${mine} yours)` : ""}</span>` : ""}</span>`;
+    a = `${link(0, `${d.n}${d.more ? "+" : ""} ${F} for sale on OpenSea`)}${depthTiles(d, 6)}`;
   }
   let b = "";
   if (lastSales.map) {
@@ -3122,25 +3162,28 @@ function depthNote(g) {
   return at.some(d => !d) ? "Checking OpenSea…" : `OpenSea prices checked ${new Date(Math.min(...at.map(d => d.read || d.at))).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. “Last sold” is the latest sale of any copy; the “Last sale” on an OpenSea tile is only that copy's.`;
 }
 const depthRow = x => { const k = depthKey(x); return k ? `<div class="cdepth" data-depth="${esc(k)}">${depthHtml(k)}</div>` : ""; };
-const depthPaint = key => { document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth); }); const n = $("#gDepthNote"), g = state.g && state.g.list.find(x => x.id === state.g.open); if (n && g) n.textContent = depthNote(g); };
+const depthPaint = key => { document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth); }); const n = $("#gDepthNote"), g = state.g && state.g.list && state.g.list.find(x => x.id === state.g.open); if (n && g) n.textContent = depthNote(g); };
+// Reads one card + finish live; true if its floor changed
+async function depthRead(k) {
+  let moved = false; const me = state.cp ? state.cp.addr : state.C && state.C.addr;
+  const [num, fin] = k.split("|"); let d;
+  try {
+    const j = await os(`/listings/collection/${SLUG}/best?limit=100&traits=${traitQ(num, fin)}`); if (!j || !Array.isArray(j.listings)) throw new Error("shape");
+    const L = j.listings.filter(l => l.price && l.price.current && l.price.current.currency === "SOL" && (!l.status || l.status === "ACTIVE")).map(l => ({ v: Number(l.price.current.value) / 10 ** (l.price.current.decimals ?? 9), id: l.asset && l.asset.identifier, mine: !!(me && l.svm_order && l.svm_order.maker === me) })).sort((a, b) => a.v - b.v);
+    d = { at: Date.now(), n: L.length, more: !!j.next, mine: L.filter(l => l.mine).length, p: L.slice(0, 12) };
+    const v = L.length ? L[0].v : null;   // the row, estimates and totals use this newer floor too
+    if (prices.get(k) !== v) { prices.set(k, v); moved = true; }
+    if (L.length && L[0].id) items.set(k, L[0].id); else items.delete(k);
+  } catch (e) { d = { at: Date.now() - DEPTH_TTL + 60000, read: Date.now(), err: true }; }   // try again in a minute
+  DEPTH.set(k, d); depthPaint(k); return moved;
+}
 let depthBusy = false;
 async function depthLoad(g) {
   if (depthBusy) return;
   const keys = [...new Set(gStats(g).rows.map(depthKey).filter(k => k && !(DEPTH.has(k) && Date.now() - DEPTH.get(k).at < DEPTH_TTL)))];
   lastLoad(); if (!keys.length) return;
   depthBusy = true; let moved = false;
-  await buyEach(keys, async k => {
-    const [num, fin] = k.split("|"); let d;
-    try {
-      const j = await os(`/listings/collection/${SLUG}/best?limit=100&traits=${traitQ(num, fin)}`); if (!j || !Array.isArray(j.listings)) throw new Error("shape");
-      const L = j.listings.filter(l => l.price && l.price.current && l.price.current.currency === "SOL" && (!l.status || l.status === "ACTIVE")).map(l => ({ v: Number(l.price.current.value) / 10 ** (l.price.current.decimals ?? 9), id: l.asset && l.asset.identifier, mine: !!(state.C && l.svm_order && l.svm_order.maker === state.C.addr) })).sort((a, b) => a.v - b.v);
-      d = { at: Date.now(), n: L.length, more: !!j.next, mine: L.filter(l => l.mine).length, p: L.slice(0, 6) };
-      const v = L.length ? L[0].v : null;   // the row, estimates and totals use this newer floor too
-      if (prices.get(k) !== v) { prices.set(k, v); moved = true; }
-      if (L.length && L[0].id) items.set(k, L[0].id); else items.delete(k);
-    } catch (e) { d = { at: Date.now() - DEPTH_TTL + 60000, read: Date.now(), err: true }; }   // try again in a minute
-    DEPTH.set(k, d); depthPaint(k);
-  });
+  await buyEach(keys, async k => { if (await depthRead(k)) moved = true; });
   depthBusy = false;
   const a = document.activeElement, cur = state.g && state.g.list.find(x => x.id === state.g.open);
   if (!cur) return;
@@ -3154,16 +3197,17 @@ function lastLoad() {
     try {
       let base = null; try { const r = await fetch("last-sales.json", { cache: "no-cache" }); if (r.ok) base = await r.json(); } catch (e) {}
       const map = Object.assign({}, base && base.last), after = base && base.through ? base.through - 600 : Math.floor(Date.now() / 1000) - 7 * 86400;
-      let next = null, n = 0; do {   // everything sold since the file was made (unfiltered feed)
+      const recent = []; let next = null, n = 0; do {   // everything sold since the file was made (unfiltered feed)
         const j = await os(`/events/collection/${SLUG}?event_type=sale&after=${after}&limit=200${next ? "&next=" + encodeURIComponent(next) : ""}`); if (!j || !Array.isArray(j.asset_events)) break;
         for (const ev of j.asset_events) {
           const a = ev.nft || ev.asset, p = ev.payment; if (!a || !p || p.symbol !== "SOL") continue;
           const t = Object.fromEntries((a.traits || []).map(x => [x.trait_type, x.value])), fin = t.Finish === "Serialized" && /^1\s*\/\s*1$/.test(String(t.Serial || "")) ? ICE : t.Finish, k = Number(t["Card Number"]) + "|" + fin, v = Number(p.quantity) / 10 ** (p.decimals ?? 9);
-          if (v > 0 && (!map[k] || ev.event_timestamp > map[k][0])) map[k] = [ev.event_timestamp, v];
+          if (!(v > 0)) continue; if (!map[k] || ev.event_timestamp > map[k][0]) map[k] = [ev.event_timestamp, v];
+          recent.push({ key: k, t: ev.event_timestamp, v, s: ev.seller, b: ev.buyer });   // for the card pages
         }
         next = j.next; n++;
       } while (next && n < 8);
-      Object.assign(lastSales, { map, from: (base && base.from) || after, done: !!(base && base.done), at: Date.now() });
+      Object.assign(lastSales, { map, recent, cut: after + 1, from: (base && base.from) || after, done: !!(base && base.done), at: Date.now() });
     } catch (e) { lastSales.at = Date.now() - DEPTH_TTL + 60000; }
     lastSales.busy = null; depthPaint();
   })();
@@ -3478,7 +3522,7 @@ function renderPL() {
       ${Object.entries(inv).map(([k, x]) => `<tr><td>${esc(k)}<small>${x.bought - x.sold} in stock · ${x.bought} bought · ${x.sold} sold${(() => { const m = sealedFor(k); return m && m.v != null ? ` · market ${money(m.v)} each${x.bought - x.sold > 1 ? ` (${money(m.v * (x.bought - x.sold))} in stock)` : ""}` : ""; })()}</small></td><td>${money(x.cost)}</td><td>${money(x.net)}</td><td class="${x.net - x.cost >= 0 ? "plup" : "pldown"}">${money(x.net - x.cost)}</td></tr>`).join("")}</tbody></table></article>` : "";
   const rows = shown.map(e => `<div class="plrow${e.hidden ? " plhidden" : ""}${e.type === "sell" ? " plsell" : ""}">
       <span class="pld">${esc(e.date)}</span>
-      <span class="plwhat"><span class="pltag ${e.trade ? "trade" : e.type}">${e.trade ? (e.type === "sell" ? "Trade · gave" : "Trade · got") : e.type === "sell" ? "Sell" : e.type === "cost" ? "Cost" : "Buy"}</span> ${e.num ? `${cardNo(e.num)} ${esc(CARD[e.num].name)}` : e.item ? esc(e.item) : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}${e.copy && e.goal ? (() => { const g = state.g.list.find(x => x.id === e.goal), c = g && gCopiesOf(g).find(x => x.id === e.copy); return c ? " · copy " + copyLabel(g, c) : ""; })() : ""}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
+      <span class="plwhat"><span class="pltag ${e.trade ? "trade" : e.type}">${e.trade ? (e.type === "sell" ? "Trade · gave" : "Trade · got") : e.type === "sell" ? "Sell" : e.type === "cost" ? "Cost" : "Buy"}</span> ${e.num ? cardName(e.num, e.finish || "Base", `${cardNo(e.num)} ${esc(CARD[e.num].name)}`) : e.item ? esc(e.item) : e.sets ? `${e.sets} set${e.sets === 1 ? "" : "s"}${e.copy && e.goal ? (() => { const g = state.g.list.find(x => x.id === e.goal), c = g && gCopiesOf(g).find(x => x.id === e.copy); return c ? " · copy " + copyLabel(g, c) : ""; })() : ""}` : "Sale"}${e.finish ? ` · ${esc(e.finish)}` : ""}${e.qty > 1 ? ` ×${e.qty}` : ""}
         <small>${e.auto ? "OpenSea (automatic)" : e.type === "cost" ? "Cost" : `${e.kind === "physical" ? "Physical" : "Digital"}${e.trade ? `${e.who ? " · with " + esc(e.who) : ""}${e.val != null ? " · worth " + money(e.val) + " at the time" : ""}` : e.market ? " · " + esc(e.market) : ""}`}${e.note ? " · " + esc(e.note) : ""}</small></span>
       <span class="plamt">${e.sol != null ? `<span>${sol(e.sol)}</span>` : ""}<b>${money(e.usd)}</b>${e.est ? `<small>today's rate</small>` : ""}${e.fees ? `<small>fees ${money(e.fees)}</small>` : ""}</span>
       <span class="plgoal">${e.item && e.type !== "cost" ? "" : `${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []), e.base ? "Base set" : "")}</select>`}</span>
@@ -3887,7 +3931,7 @@ async function refreshCollection() {
     await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
     const G = state.g;
     if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.open) await plLoad(); }
-    renderCollection(); setStatus("");
+    renderCollection(); setStatus(""); if (state.cp) cpDepth();
     const d = inv.total - before;
     note.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d ? ` · ${d > 0 ? "+" : ""}${d} card${Math.abs(d) === 1 ? "" : "s"} in your wallet` : ""}`;
   } catch (e) { note.textContent = "Couldn't refresh just now. Try again in a moment."; }
@@ -4025,6 +4069,195 @@ document.addEventListener("change", e => {
   renderPickBar();
 });
 
+// ---------- Card pages (Stephen, Dec 27) ----------
+// "anytime I click on a card I want a new tab window to open with all of that cards info", with the card art for it and every
+// other card on the page. ?card=110&f=foil (&c=wallet): the same page, showing only this card. Mockup and decisions:
+// claude/card-page-plan.md. Sales come from sales/<num>.json (every sale, built on GitHub) plus anything newer, read live.
+// Facts, print runs and physical copies come from MudwaterCards.com's free API when the page opens (credited).
+const CP_FIN = { base: "Base", foil: "Foil", serialized: "Serialized", ice: ICE }, cpF = fin => Object.keys(CP_FIN).find(k => CP_FIN[k] === fin) || "foil";
+const CP_MWC_LINK = true;   // small "#110 on MudwaterCards.com" link: "until we decide to remove it". The supply credit stays either way
+const cpFinName = fin => fin === ICE ? "Cracked Ice" : fin;
+function cardUrl(num, fin) {
+  const u = new URL(location.href.split("?")[0].split("#")[0]);
+  u.searchParams.set("card", num); u.searchParams.set("f", cpF(fin === "any" ? "Foil" : fin === "Ice" ? ICE : fin));
+  const cp = state.cp, addr = cp ? cp.linkAddr : state.C && state.C.addr, name = cp ? cp.linkName : state.nameC !== "You" ? state.nameC : "";
+  if (addr) { u.searchParams.set("c", addr); if (name) u.searchParams.set("cn", name); }
+  return u.toString();
+}
+// A card's name or picture as a link to its page, in a new tab. The picture is a second link to the same place, so the
+// keyboard and screen readers only stop at the name.
+const cardName = (num, fin, html) => `<a class="cardname" href="${esc(cardUrl(num, fin))}" target="_blank" rel="noopener">${html}</a>`;
+const cardPic = (num, fin, html) => `<a class="cardpic" href="${esc(cardUrl(num, fin))}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${html}</a>`;
+
+// This card's sales in a finish, newest first: { t, v, s: seller, b: buyer }
+function cpSales(cp) {
+  const F = cp.sales, cut = lastSales.map ? lastSales.cut : Infinity, key = cp.num + "|" + cp.fin;
+  const old = F ? (F.s[cp.fin] || []).map(([t, v, s, b]) => ({ t, v, s: F.w[s], b: F.w[b] })).filter(x => x.t < cut) : [];
+  return (lastSales.map ? lastSales.recent.filter(x => x.key === key && x.t >= cut) : []).concat(old).sort((a, b) => b.t - a.t);
+}
+// The usual price: median of the last 30 days without the very active wallets' trades (60 days if there are fewer than 3)
+function cpTypical(rows, active, now = Date.now() / 1000) {
+  const med = L => { const v = L.map(x => x.v).sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  let first = null;
+  for (const days of [30, 60]) {
+    const all = rows.filter(x => x.t > now - days * 86400), L = all.filter(x => !active.has(x.s) && !active.has(x.b)), o = { days, n: L.length, out: all.length - L.length };
+    if (L.length >= 3) return { ...o, v: med(L) }; first ||= o;
+  }
+  return first;
+}
+function cpCompare(floor, typ, F) {
+  const r = floor / typ;
+  return r >= 1.95 ? `The floor is about <b>${r.toFixed(1)} times</b> what this ${F} typically sells for.` : r > 1.1 ? `The floor is about <b>${Math.round((r - 1) * 100)}% above</b> what this ${F} typically sells for.`
+    : r >= .9 ? `The floor is <b>close to</b> what this ${F} typically sells for.` : `The floor is about <b>${Math.round((1 - r) * 100)}% below</b> what this ${F} typically sells for.`;
+}
+function cpChart(rows, active, floor, typ) {
+  if (rows.length < 3) return "";
+  const v = rows.map(x => x.v).sort((a, b) => a - b), p95 = v[Math.floor((v.length - 1) * .95)], t0 = Math.min(...rows.map(x => x.t)), t1 = Date.now() / 1000;
+  let top = v[v.length - 1]; if (top > 4 * p95) top = p95 * 1.5;   // one wild sale doesn't flatten the rest: it's drawn at the top edge
+  if (floor && floor <= 3 * p95) top = Math.max(top, floor); top *= 1.08;
+  const y = x => Math.min(100, x / top * 100).toFixed(1) + "%", over = rows.filter(x => x.v > top).length, day = t => saleDay(t);
+  const dots = rows.map(x => `<i class="${active.has(x.s) || active.has(x.b) ? "act" : ""}" style="left:${((x.t - t0) / (t1 - t0) * 100).toFixed(1)}%;bottom:${y(x.v)}" title="${depthSol(x.v)} SOL · ${day(x.t)}"></i>`).join("");
+  const line = (c, x, label) => x && x <= top ? `<span class="cpl ${c}" style="bottom:${y(x)}"><span>${label} ${depthSol(x)}</span></span>` : "";
+  return `<div class="cpchart" role="img" aria-label="${rows.length} sales since ${day(t0)}, from ${depthSol(v[0])} to ${depthSol(v[v.length - 1])} SOL">${line(typ && floor && floor <= typ ? "fl lo" : "fl", floor, "Floor now")}${line(typ && floor && typ < floor ? "ty lo" : "ty", typ, "Typical sale")}${dots}</div>
+    <div class="cpaxis"><span>${day(t0)}</span><span>${day((t0 + t1) / 2)}</span><span>${day(t1)}</span></div>
+    <div class="cpkey"><span><i></i>Sale</span>${active.size ? `<span><i class="act"></i>Sale by a very active wallet: may not be a market price</span>` : ""}${over ? `<span>${over} sale${over === 1 ? "" : "s"} above the chart</span>` : ""}</div>`;
+}
+const cpFact = (k, v) => v == null || v === "" ? "" : `<div><span>${k}</span><b>${v}</b></div>`;
+const cpDay = s => { const t = Date.parse(/^\d{4}-\d\d-\d\d$/.test(s) ? s + "T12:00:00" : s); return isNaN(t) ? "" : saleDay(t / 1000); };
+const cpN = n => Number(n).toLocaleString("en-US");
+
+function cpRender() {
+  const cp = state.cp, box = $("#cardpage"); if (!cp || !box) return;
+  const a = document.activeElement; if (a && a.matches && a.matches("#cardpage input")) return;   // not while he's typing a Target
+  const n = cp.num, c = CARD[n], fin = cp.fin, F = cpFinName(fin), promo = isPromoNum(n), key = n + "|" + fin, X = cp.facts, fx = X && X.finishes && (promo ? X.finishes.any : X.finishes[fin === ICE ? "serialized" : cpF(fin)]) || {};
+  const d = DEPTH.get(key), floor = promo ? null : d && !d.err ? (d.n ? d.p[0].v : null) : prices.has(key) ? prices.get(key) : undefined;
+  const rows = promo ? [] : cpSales(cp), active = new Set(cp.sales && cp.sales.active[fin] || []), typ = rows.length ? cpTypical(rows, active) : null, ready = !!cp.salesReady, all = !!((cp.sales && cp.sales.done) || lastSales.done);
+  const usdOf = v => state.usd ? `≈ ${usd(v)}` : "", mwUrl = cpMwUrl(cp), set = promo ? PROMOS.map(p => p.id) : (DATA.sets.find(s => s.cards.includes(n)) || { cards: [] }).cards;
+  // physical: the API's cheapest copy, or the price file's until it answers
+  const pf = cp.px && cp.px.finishes && cp.px.finishes[promo ? "any" : fin === ICE ? "serialized" : cpF(fin)], ph = pf && pf.physical, snapP = promo ? promoInfo(n) : physP.get(key), low = ph ? ph.lowest && ph.lowest.usd : snapP && snapP.low;
+  const lowVenue = ph && ph.lowest ? VENUE[ph.lowest.venue] || ph.lowest.venue : snapP && (VENUE[snapP.venue] || snapP.venue), physKnown = !!ph || !!physSnap;
+  const big = (k, v, sub, cls = "") => `<div class="cpbig ${cls}"><span>${k}</span><b>${v}</b><span>${sub}</span></div>`;
+  const glance = `<section class="cpx"><h2>At a glance</h2><div class="cpbigs">
+    ${big("Floor on OpenSea", floor === undefined ? "Checking…" : floor == null ? "None for sale" : `${depthSol(floor)} SOL`, floor ? `${usdOf(floor)}${d && d.n ? ` · ${d.n}${d.more ? "+" : ""} for sale` : ""}` : "", "fl")}
+    ${big(`Typical sale, ${typ ? typ.days : 30} days`, typ && typ.v ? `${depthSol(typ.v)} SOL` : !ready ? "Checking…" : "Too few sales", typ && typ.v ? `${usdOf(typ.v)} · ${typ.n} sales` : ready ? (typ && typ.out ? `${typ.n} regular sale${typ.n === 1 ? "" : "s"} in 30 days` : rows[0] ? `last one ${daysAgo(rows[0].t)}` : all ? "never sold" : "") : "")}
+    ${big("Cheapest physical", low != null ? money(low) : physKnown ? "None for sale" : "Checking…", low != null ? esc(`${lowVenue ? "on " + lowVenue : ""}${ph && ph.listed > 1 ? ` · ${ph.listed} for sale` : ""}`) : ph && ph.last_sold ? `last sold ${money(ph.last_sold.usd)}` : "")}</div>
+    ${floor && typ && typ.v ? `<p class="cpsay">${cpCompare(floor, typ.v, F)}${typ.out ? ` <small>${typ.out} trade${typ.out === 1 ? "" : "s"} by very active wallets left out.</small>` : ""}</p>` : ""}</section>`;
+  const forSale = promo ? "" : `<section class="cpx"><div class="cphead"><h2>${d && d.n ? `${d.n}${d.more ? "+" : ""} ` : ""}${F} for sale on OpenSea</h2><a href="${esc(osCardUrl(key))}" target="_blank" rel="noopener">Check on OpenSea ↗</a></div>
+    <div class="cdepth">${!d ? `<span class="dn">Checking…</span>` : d.err ? `<span class="dn">Couldn't load the listings. Reload the page to try again.</span>` : d.n ? depthTiles(d, 12) : `<span class="dn">None for sale right now.</span>`}</div>
+    ${d && !d.err ? `<p class="gdnote">Checked ${new Date(d.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Tap a price to open that copy.</p>` : ""}</section>`;
+  const L = ph && ph.lowest, val = ph && ph.value;
+  const physical = fin === ICE ? "" : `<section class="cpx"><h2>Physical${promo ? "" : " " + F}</h2>${low != null ? `<p class="cpphys">${physLink(n, promo ? "any" : fin, `<b>${money(low)}</b> ${esc(lowVenue ? "on " + lowVenue : "")}`)}<small>Cheapest copy${L ? esc(`${L.shipping_at_checkout ? ", shipping added at checkout" : L.shipping > 0 ? `, including ${money(L.shipping)} shipping` : L.shipping === 0 ? ", free shipping" : ""}${L.condition ? " · " + L.condition : ""}${L.estimate ? " · estimate" : ""}`) : ""}</small></p>` : `<p class="gdnote">${physKnown ? `No printed ${promo ? "copy" : F} for sale right now on eBay, BAYC P2P or Grimy's.` : "Checking…"}</p>`}
+    <div class="cpfacts">${ph ? cpFact("For sale in all", ph.listed ? cpN(ph.listed) : "") + cpFact("Last sold", ph.last_sold ? `${money(ph.last_sold.usd)} <small>${cpDay(ph.last_sold.at)}</small>` : "") + cpFact("Value", val && val.usd != null ? `${money(val.usd)} <small>${val.basis === "lowest_listing" ? "cheapest copy" : val.basis === "rarity_median" ? "estimate from its rarity" : "from sales"}</small>` : "") : ""}</div>${promo ? `<p class="gdnote">One price per promo: check whether a copy is Base or Foil.</p>` : ""}</section>`;
+  const at = x => rows.filter(o => o.b === x.b && Math.abs(o.t - x.t) <= 60).length, who = w => w && cp.addr === w ? (cp.mine ? "you" : esc(cp.name || "this wallet")) : esc((w || "?").slice(0, 4));
+  const shown = cp.allSales ? rows : rows.slice(0, 8);
+  const sales = promo ? "" : `<section class="cpx"><div class="cphead"><h2>${F} sales</h2><a href="${esc(osCardUrl(key, 1))}" target="_blank" rel="noopener">Check on OpenSea ↗</a></div>
+    ${rows.length ? `${cpChart(rows, active, floor, typ && typ.v)}<table class="cpt"><thead><tr><th>Sold</th><th>Price (SOL)</th><th>From → to</th><th>Note</th></tr></thead><tbody>${shown.map(x => { const k = at(x); return `<tr><td>${saleDay(x.t)}</td><td class="num"><b>${depthSol(x.v)}</b></td><td class="num" title="${esc(x.s)} → ${esc(x.b)}">${who(x.s)} → ${who(x.b)}</td><td>${active.has(x.s) || active.has(x.b) ? `<span class="act">Active wallet</span>` : ""}${k > 1 ? `<span>${k} at once</span>` : ""}</td></tr>`; }).join("")}</tbody></table>
+      ${rows.length > 8 ? `<button type="button" class="btn" id="cpAll">${cp.allSales ? "Show fewer" : `Show all ${cpN(rows.length)} sales`}</button>` : ""}` : `<p class="gdnote">${!ready ? "Loading sales…" : all ? `No ${F} has sold yet.` : "No recent sales."}</p>`}
+    ${cp.salesDone && !cp.sales ? `<p class="gdnote">The full sales history couldn't be loaded, so this shows the latest sales only.</p>` : ""}</section>`;
+  const pct = fx.printed && fx.on_chain != null ? ` <small>${(fx.on_chain / fx.printed * 100).toFixed(fx.on_chain / fx.printed < .1 ? 1 : 0)}%</small>` : "";
+  const art = cardArt(n, promo ? "Foil" : fin, 1024), full = !promo && OFFICIAL_ART[n - 1] ? "https://assets.mudwater.bayc.com/art/" + artFor(n, fin, 256).split("/").pop().replace(".webp", "") : "";
+  const facts = `<section class="cpx"><div class="cpfacts three">${cpFact("Type", `<span style="color:${TRIBE_COLOR[c.tribe]}">${esc(c.tribe)}</span>`)}${cpFact("Rarity", `<span class="rar ${c.rarity}">${c.rarity}</span>`)}${X ? cpFact("Level", ["", "I", "II", "III", "IV", "V"][X.level]) : ""}${cpFact("Set", promo ? "ApeFest 2026" : esc(c.set))}${X ? cpFact("Artist", esc(X.artist || "")) : ""}${X && X.edges ? cpFact("Edges", `<span title="Top, right, bottom, left">${["top", "right", "bottom", "left"].map(k => Number(X.edges[k])).join(" ")}</span>`) : ""}</div></section>`;
+  const supply = X || cp.factsDone ? `<section class="cpx"><h2>${promo ? "" : F + " s"}${promo ? "S" : ""}upply</h2>${fx.printed != null || fx.on_chain != null ? `<div class="cpfacts">${cpFact("Printed", fx.printed != null ? cpN(fx.printed) : "")}${cpFact("On chain so far", fx.on_chain != null ? cpN(fx.on_chain) + pct : "")}${cpFact("Wallets holding one", fx.holders != null ? cpN(fx.holders) : "")}${cpFact("For sale now", d && d.n ? cpN(d.n) + (d.more ? "+" : "") : "")}</div>` : `<p class="gdnote">${X ? "Not published for this card." : "Couldn't load this just now."}</p>`}${fx.printed != null && fin === ICE ? `<p class="gdnote">Counts are for all Serialized copies, including the 1/1.</p>` : ""}${mwUrl ? `<a class="cpcredit" href="${esc(mwUrl)}" target="_blank" rel="noopener">Supply and physical prices by MudwaterCards.com ↗</a>` : ""}</section>` : "";
+  const tile = m => { const p = CARD[m], f = isPromoNum(m) ? null : prices.get(m + "|" + fin), img = cardArt(m, isPromoNum(m) ? "Foil" : fin, 256), pi = isPromoNum(m) ? promoInfo(m) : null;
+    return `<a class="cptile" href="${esc(cardUrl(m, fin))}">${img ? `<img src="${esc(img)}" alt="" loading="lazy" width="256" height="355">` : `<span class="ph">${cardNo(m)}</span>`}<span>${cardNo(m)} ${esc(p.name)}</span><small>${pi ? (pi.low != null ? "from " + money(pi.low) : "") : f ? `${depthSol(f)} SOL` : f === null ? "none for sale" : ""}</small></a>`; };
+  const others = set.filter(m => m !== n), more = others.length ? `<section class="cpx"><h2>More ${promo ? "ApeFest promos" : "from " + esc(c.set)}</h2><div class="cptiles">${others.map(tile).join("")}</div></section>` : "";
+  const near = (m, back) => { if (m == null || !CARD[m]) return "<span></span>"; const img = cardArt(m, isPromoNum(m) ? "Foil" : fin, 256), pic = img ? `<img src="${esc(img)}" alt="" width="28" height="39">` : ""; return `<a href="${esc(cardUrl(m, fin))}">${back ? "‹ " + pic : ""}<span>${cardNo(m)} ${esc(CARD[m].name)}</span>${back ? "" : pic + " ›"}</a>`; };
+  const pi = promo ? set.indexOf(n) : 0, prev = promo ? set[pi - 1] : n - 1, next = promo ? set[pi + 1] : n + 1;
+  const fins = promo ? [] : ["Base", "Foil", "Serialized"].concat(c.rarity === "Legendary" ? [ICE] : []), have = f => digCount(n, f) + (f === "Base" ? physOf(n).b : f === "Foil" ? physOf(n).f : 0);
+  const pr = f => { const o = X && X.finishes && f !== ICE && X.finishes[cpF(f)]; return o && o.printed != null ? `${cpN(o.printed)} printed` : f === ICE ? "1 of 1" : ""; };
+  const sw = fins.length ? `<div class="cpfins" role="group" aria-label="Finish">${fins.map(f => `<button type="button" data-cpfin="${cpF(f)}" aria-pressed="${f === fin}"><b>${cpFinName(f)}</b><small>${[state.C ? `${cp.mine ? "You own" : "Owns"} ${have(f)}` : "", pr(f)].filter(Boolean).join(" · ")}</small></button>`).join("")}</div>` : "";
+  const html = `<header class="cptop"><a class="cphome" href="${esc(cp.home)}"><img src="logo.png" alt="" width="40" height="40"><span>Swamp <span>Swap</span></span></a><nav aria-label="Other cards">${near(prev, 1)}${near(next, 0)}</nav></header>
+    <div class="cpgrid">
+      <div class="cptitle"><span class="num">${cardNo(n)}</span><h1>${esc(c.name)}</h1>${CP_MWC_LINK && mwUrl ? `<a class="cpmwc" href="${esc(mwUrl)}" target="_blank" rel="noopener">${cardNo(n)} on MudwaterCards.com ↗</a>` : ""}</div>
+      <div class="cpart">${art ? `<img src="${esc(art)}" alt="${esc(`${c.name}, ${promo ? "ApeFest promo" : F} card art`)}" width="1024" height="1421">` : `<span class="ph">${cardNo(n)}</span>`}${full ? `<a href="${esc(full)}" target="_blank" rel="noopener">Full size art ↗</a>` : ""}</div>
+      <div class="cpmain">${sw}${promo ? physical : glance}${cpYours(cp)}${forSale}${sales}</div>
+      <div class="cpside">${facts}${supply}${promo ? "" : physical}</div>
+    </div>${more}`;
+  if (html === cp.html) return;   // nothing changed: leave the page (and the pictures) alone
+  const f = a && box.contains(a) ? (a.id ? "#" + a.id : a.dataset.cpfin ? `[data-cpfin="${a.dataset.cpfin}"]` : a.getAttribute("href") ? `a[href="${CSS.escape(a.getAttribute("href"))}"]` : "") : "";
+  box.innerHTML = cp.html = html;
+  if (f) { const el = box.querySelector(f); if (el) el.focus({ preventScroll: true }); }
+}
+const cpMwUrl = cp => { const u = isPromoNum(cp.num) ? (promoInfo(cp.num) || {}).url : physSnap && physSnap.urls[cp.num], x = u || (cp.facts && cp.facts.url); if (typeof x !== "string" || !x.startsWith("https://mudwatercards.com/")) return ""; return isPromoNum(cp.num) || cp.fin === "Base" ? x : x.split("?")[0] + "?f=" + (cp.fin === ICE ? "serialized" : cpF(cp.fin)); };
+// What this wallet has of the card. Sets, Target, cost and Buy only for Stephen, signed in; nothing private is even loaded otherwise.
+function cpYours(cp) {
+  if (!state.C) return cp.addr ? `<section class="cpx"><h2>${cp.mine ? "Yours" : "In this wallet"}</h2><p class="gdnote" role="status">${cp.noWallet ? "Couldn't read this wallet just now. Reload the page to try again." : "Loading the wallet's cards…"}</p></section>` : "";
+  const n = cp.num, fin = cp.fin, F = cpFinName(fin), promo = isPromoNum(n), floor = prices.get(n + "|" + fin), G = state.g, mine = cp.mine && G.status === "in" && G.list, p = physOf(n);
+  const head = side => `<div class="cphead"><h2>${cp.mine ? "Yours" : `In ${esc(cp.name ? poss(cp.name) + " wallet" : "this wallet")}`}</h2>${side}</div>`;
+  if (promo) {
+    const b = promoCount(n, "b"), f = promoCount(n, "f"), sets = mine ? G.list.filter(g => g.cards.some(x => x.num === n)) : [];
+    return `<section class="cpx">${head("")}<div class="cpfacts">${PROMO_FOIL_ONLY.has(n) ? "" : cpFact("Physical Base", b)}${cpFact("Physical Foil", f)}</div>${sets.map(g => cpSetRow(cp, g)).join("")}</section>`;
+  }
+  const d = digCount(n, fin), ph = fin === "Base" ? p.b : fin === "Foil" ? p.f : 0, total = d + ph, spare = Math.max(0, total - 1);
+  const buys = mine && G.ledger ? plEntries().filter(e => e.type === "buy" && !e.hidden && e.num === n && e.finish === fin && e.usd != null) : [], qty = buys.reduce((t, e) => t + e.qty, 0), paid = qty ? buys.reduce((t, e) => t + e.usd + (e.fees || 0), 0) / qty : null;
+  const sets = mine ? G.list.filter(g => g.cards.some(x => x.num === n)) : [], fits = sets.filter(g => fin !== "Base" && cpFits(g.cards.find(x => x.num === n).finish, fin));
+  const gap = mine && buyGap(n, fin), need = fits.map(g => ({ g, x: gStats(g).rows.find(r => r.num === n) })).filter(o => o.x && o.x.left > 0);
+  return `<section class="cpx">${head(mine ? `<small>Only you see your sets, Target and cost</small>` : "")}<div class="cpfacts">${cpFact("Digital " + F, `${d}${cp.own && cp.mine && total && d ? ` <small>${total > 1 ? "1 " : ""}kept for your base set</small>` : ""}`)}${fin === "Base" || fin === "Foil" ? cpFact("Physical " + F, ph) : ""}${cpFact(cp.mine ? "Spare" : "Extra copies", spare)}${mine ? cpFact("You paid", paid != null ? `${money(paid)}${qty > 1 ? ` <small>average of ${qty}</small>` : ""}` : `<span class="soft">${G.ledger ? "Not recorded" : "Checking…"}</span>`) : ""}</div>
+    ${fits.map(g => cpSetRow(cp, g)).join("")}${cp.saved ? `<p class="gdnote" role="status">${esc(cp.saved)}</p>` : ""}${mine && fin === "Base" && sets.length ? `<p class="gdnote">${sets.map(g => esc(g.name)).join(", ")} use${sets.length === 1 ? "s" : ""} foils. <button type="button" class="linkish" data-cpfin="foil">See Foil</button></p>` : ""}
+    ${mine && floor ? `<div class="cpbuy"><span>${gap ? `You don't have a ${F} yet, so the first one goes to your base set${need.length ? ` and the next to ${esc(need[0].g.name)}` : ""}.` : need.length ? `Your next ${F} goes to ${esc(need[0].g.name)}.` : `No custom set needs another ${F}.`}</span><button type="button" class="btn primary" id="cpBuy">Review and buy</button></div>` : ""}
+    ${cp.own && cp.mine && !mine && (G.status === "out" || !G.token) ? `<p class="gdnote"><a href="${esc(cp.home)}">Sign in under Custom sets</a> to see your sets, Target and cost here.</p>` : cp.own && cp.mine && !mine ? `<p class="gdnote">${G.status === "error" ? "Couldn't load your custom sets just now." : "Loading your custom sets…"}</p>` : ""}</section>`;
+}
+const cpFits = (want, fin) => want === "any" ? fin !== "Base" : want === "Ice" ? fin === ICE : want === fin;
+function cpSetRow(cp, g) {
+  const st = gStats(g), x = st.rows.find(r => r.num === cp.num), promo = isPromoNum(cp.num); if (!x) return "";
+  return `<div class="cpset"><div><b>${esc(g.name)}</b> ${x.left > 0 ? `needs ${x.left}` : `<span class="gok">✓ has it</span>`}<small>${gSetLabel(st, g)} · ${st.have} of ${g.cards.length} cards</small></div>${promo || !(x.left > 0) ? "" : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-cptarget="${esc(g.id)}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>`}</div>`;
+}
+async function cpSwitch(f) {
+  const cp = state.cp; if (!cp || !CP_FIN[f]) return; cp.fin = CP_FIN[f]; cp.allSales = false;
+  history.replaceState(null, "", cardUrl(cp.num, cp.fin)); cpTitle(); cpRender();
+  const b = document.querySelector(`[data-cpfin="${f}"][aria-pressed]`); if (b) b.focus();
+  await cpDepth();
+}
+const cpTitle = () => { const cp = state.cp; document.title = `${cardNo(cp.num)} ${CARD[cp.num].name}${isPromoNum(cp.num) ? "" : " " + cpFinName(cp.fin)} · Swamp Swap`; };
+async function cpDepth() {
+  const cp = state.cp, k = cp.num + "|" + cp.fin; if (isPromoNum(cp.num)) return;
+  if (!(DEPTH.has(k) && Date.now() - DEPTH.get(k).at < DEPTH_TTL)) await depthRead(k);
+  cpRender();
+}
+async function cpOpen(q) {
+  const raw = String(q.get("card")).trim().toLowerCase(), num = isPromoNum(raw) ? raw : /^\d{1,3}$/.test(raw) ? +raw : null, box = $("#cardpage");
+  document.body.classList.add("mode-card"); box.hidden = false;
+  if (!num || !CARD[num]) { box.innerHTML = `<section class="cpx"><h1>No such card</h1><p>Mudwater cards are #1 to #120, and PRM-01 to PRM-08.</p><p><a href="${esc(location.pathname)}">Back to Swamp Swap</a></p></section>`; return; }
+  const legal = CP_FIN[String(q.get("f") || "").toLowerCase()] || "Foil", fin = legal === ICE && CARD[num].rarity !== "Legendary" ? "Serialized" : legal;
+  const given = B58.test(q.get("c") || "") ? q.get("c") : "", addr = given || (state.g.token ? GOALS_WALLET : ""), name = given ? (q.get("cn") || "").slice(0, 20) : "";
+  const home = location.pathname + (addr ? `?c=${encodeURIComponent(addr)}${name ? "&cn=" + encodeURIComponent(name) : ""}` : "");
+  // mine: Stephen's own wallet on a browser where he's signed in, or anyone's own saved wallet. Only the first loads anything private.
+  const me = store.get("me", null), cp = state.cp = { num, fin, addr, name, linkAddr: given, linkName: name, home, own: addr === GOALS_WALLET, mine: !!(me && me.addr === addr) || (addr === GOALS_WALLET && !!state.g.token) };
+  cpTitle(); cpRender();
+  const api = p => { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 12000); return fetch(`https://mudwatercards.com/api/v1/cards/${num}${p}?app=swamp-swap`, { headers: { accept: "application/json" }, signal: stop.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
+  const jobs = [
+    snapReady.then(cpRender), ensureUsd().then(cpRender),
+    api("").then(j => { cp.facts = j && (j.data || j); cp.factsDone = true; cpRender(); }), api("/prices").then(j => { cp.px = j && (j.data || j); cpRender(); }),
+    snapReady.then(cpDepth)
+  ];
+  if (!isPromoNum(num)) jobs.push(fetch(`sales/${num}.json`, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => { cp.sales = j && j.s && Array.isArray(j.w) ? Object.assign({ active: {} }, j) : null; cp.salesDone = true; }).then(() => lastLoad()).then(() => { cp.salesReady = true; cpRender(); }));
+  if (addr) jobs.push((async () => {
+    try { await snapReady; state.C = await loadWallet(addr, name || "your"); state.nameC = name || "You"; await loadPhys(addr); } catch (e) { state.C = null; cp.noWallet = true; cpRender(); return; }
+    cpRender();
+    if (cp.own && isGoalsOwner() && state.g.token) { await gLoad(); cpRender(); if (state.g.status === "in") { await plLoad(); cpRender(); } }
+  })());
+  await Promise.all(jobs.map(j => Promise.resolve(j).catch(() => {}))); cpRender();
+}
+function cpBuy() {
+  const cp = state.cp, k = cp.num + "|" + cp.fin, v = prices.get(k); if (!v || !cp.mine || state.g.status !== "in") return;
+  const need = state.g.list.filter(g => cp.fin !== "Base" && cpFits((g.cards.find(x => x.num === cp.num) || {}).finish, cp.fin)).map(g => ({ g, x: gStats(g).rows.find(r => r.num === cp.num) })).filter(o => o.x.left > 0);
+  buyOpen([{ x: Object.assign({}, need[0] ? need[0].x : {}, { num: cp.num, v, key: k, src: "digital", est: { use: "digital", d: v, e: v } }), key: k, picks: need.map(o => pickKey(o.g, cp.num)), sets: need.map(o => ({ name: o.g.name, left: o.x.left })) }]);
+}
+document.addEventListener("click", e => {
+  if (!state.cp || !e.target.closest) return;
+  const f = e.target.closest("[data-cpfin]"); if (f) { cpSwitch(f.dataset.cpfin); return; }
+  if (e.target.closest("#cpAll")) { state.cp.allSales = !state.cp.allSales; cpRender(); const b = $("#cpAll"); if (b) b.focus(); return; }
+  if (e.target.closest("#cpBuy")) cpBuy();
+});
+document.addEventListener("change", async e => {
+  const id = e.target.dataset && e.target.dataset.cptarget, cp = state.cp; if (!id || !cp || state.g.status !== "in") return;
+  const v = Number(e.target.value), target = v > 0 && v < 100000 ? Math.round(v * 10000) / 10000 : null, put = () => { const g = state.g.list.find(x => x.id === id), c = g && g.cards.find(x => x.num === cp.num); if (c) c.target = target; return !!c; };
+  cp.saved = "Saving…"; put(); await gReload();   // the newest list first, so nothing changed in another tab is lost
+  cp.saved = put() && await gSave(true) ? "Target saved" : "Couldn't save the Target. Try again."; cpRender();
+});
+document.addEventListener("focusout", e => { if (e.target.dataset && e.target.dataset.cptarget) setTimeout(cpRender, 0); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state.cp && !state.buy && CARD[state.cp.num]) { cpDepth(); if (!isPromoNum(state.cp.num)) Promise.resolve(lastLoad()).then(cpRender); } });
+
 // ---------- Boot ----------
 (function boot() {
   const q = new URLSearchParams(location.search);
@@ -4038,8 +4271,9 @@ document.addEventListener("change", e => {
   if (q.get("bn")) $("#nameB").value = q.get("bn");
   const me = store.get("me", null);
   if (me && !q.get("a") && !q.get("b")) { $("#nameA").value = me.name || ""; $("#addrA").value = me.addr; }
-  renderRecent();
+  if (!q.get("card")) renderRecent();
   snapReady = Promise.all([loadSnapshot(), loadPhysical().then(() => { try { if (state.C) renderPhysStatus(); } catch (e) {} })]);
+  if (q.get("card")) { cpOpen(q); return; }
   setValues(false);   // each person chooses whether to show prices; always starts off
   renderBinder();
   $("#binder").hidden = false;

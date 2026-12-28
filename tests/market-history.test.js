@@ -3,7 +3,7 @@
 const { check, done } = require("./lib");
 (async () => {
   process.env.OPENSEA_API_KEY = "test";
-  const { saleOf, addSales, noteLast, trim, pacificDay, marketStats } = await import("../snapshot-market.mjs");
+  const { saleOf, addSales, trim, pacificDay, marketStats } = await import("../snapshot-market.mjs");
   const ev = (tx, ts, num, fin, sol, extra = {}) => ({ event_type: "sale", transaction: tx, event_timestamp: ts, nft: { identifier: "m" + tx, traits: [{ trait_type: "Card Number", value: String(num) }, { trait_type: "Finish", value: fin }, ...(extra.serial ? [{ trait_type: "Serial", value: extra.serial }] : [])] }, payment: { quantity: String(Math.round(sol * 1e9)), decimals: 9, symbol: extra.symbol || "SOL" } });
   console.log("market history");
   check(saleOf(ev("a", 1798300000, 115, "Base", 0.0108)).key === "115|Base" && Math.abs(saleOf(ev("a", 1, 115, "Base", 0.0108)).sol - 0.0108) < 1e-9, "a sale: card + finish and SOL from the event");
@@ -18,10 +18,6 @@ const { check, done } = require("./lib");
   m.days["2026-11-01"] = { n: 1, sol: 1, cards: {} }; m.floors["2026-11-01"] = {}; m.floors["2026-12-20"] = {};
   trim(m, "2026-12-26");
   check(!m.days["2026-11-01"] && !m.floors["2026-11-01"] && m.floors["2026-12-20"], "older than 35 days: dropped");
-
-  const L = noteLast({}, [ev("a1", T - 100, 60, "Foil", 0.5), ev("a2", T, 60, "Foil", 0.4), ev("a3", T - 900, 60, "Foil", 9), ev("a4", T, 60, "Base", 0.01), ev("a5", T, 7, "Serialized", 3, { serial: "1/1" })]);
-  check(JSON.stringify(L) === JSON.stringify({ "60|Foil": [T, 0.4], "60|Base": [T, 0.01], "7|Cracked Ice 1/1": [T, 3] }), "last sale per card + finish: the newest, in any order", L);
-  check(noteLast(L, [ev("a6", T - 5000, 60, "Foil", 1)])["60|Foil"][1] === 0.4, "reading older sales later doesn't replace a newer one");
 
   console.log("market.json summary");
   const day = n => pacificDay(Math.floor((Date.UTC(2026, 11, 27, 20) - n * 86400000) / 1000));   // day(0) = Dec 27
