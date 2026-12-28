@@ -120,7 +120,7 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
   world.gone.clear(); p.w.eval(`state.C.cards.get(${e2}).Foil = 1; state.g.view = "goals"; state.g.open = state.g.list[0].id; renderGoals()`); await sleep(100);
 
   console.log("missed and unsure");
-  p.w.eval("state.g.picks.clear(); renderGoals()"); list(a, "Foil", { price: 0.4 }); list(e2, "Foil", { price: 0.4 }); world.gone.clear(); await sleep(100); tick(a, e2); await openBuy();
+  list(a, "Foil", { price: 0.4 }); list(e2, "Foil", { price: 0.4 }); world.gone.clear(); p.w.eval("state.g.picks.clear(); DEPTH.clear(); renderGoals()"); await sleep(150); tick(a, e2); await openBuy();
   const aa = world.listings[a + "|Foil"][0].asset, ae = world.listings[e2 + "|Foil"][0].asset; ph.miss = [aa, ae]; world.status = { ["sig" + aa]: { err: { x: 1 } } }; click("#buyGo"); await settled();
   check(/someone else got it first/.test(txt(row(a))) && /Not confirmed yet\. Check your wallet/.test(txt(row(e2))) && /Nothing bought/.test(txt($("#buyTitle"))), "failed on the network: missed; no answer in time: not confirmed, check before retrying", txt(box()));
   click("#buyClose"); ph.miss = []; world.status = {};

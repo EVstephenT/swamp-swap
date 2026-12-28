@@ -522,6 +522,9 @@ a.phv:hover { text-decoration: underline; }
 .gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0 8px; }
 .gbar .fxnote { font-size: 12px; color: var(--muted); flex: 1 1 260px; }
 .gedit { font-size: 13px; }
+.cdepth { grid-column: 3 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 18px; margin-top: -4px; font-size: 13px; color: var(--muted); }
+.cdepth b, .cdepth .df { color: var(--fg); font-weight: 600; } .cdepth .dp { font-variant-numeric: tabular-nums; } .cdepth .dp > span { margin-left: 9px; white-space: nowrap; } .cdepth .dp > .df { margin-left: 2px; } .cdepth i { font-style: normal; font-size: 11px; margin-left: 1px; color: var(--muted); }
+@media (max-width: 640px) { .cdepth { grid-column: 2 / -1; flex-direction: column; } }
 .crow.ghave { opacity: .55; }
 .gfin { font-size: 11px; border-radius: 4px; padding: 0 5px; border: 1px solid var(--line); }
 .gfin.f-any { border-color: transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--holo) border-box; }
@@ -2935,7 +2938,7 @@ function renderGoals() {
   if (pl) { box.innerHTML = top + renderPL(); return; }
   if (G.view === "ask") { if (!G.report && !G.reportStatus) { reportLoad(); } box.innerHTML = top + renderAsk(); return; }
   const open = G.open && G.list.find(g => g.id === G.open);
-  if (open) { if (!G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; } box.innerHTML = top + goalDetail(open); renderGoalPick(); return; }
+  if (open) { if (!G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; } box.innerHTML = top + goalDetail(open); renderGoalPick(); depthLoad(open); return; }
   const cards = G.list.map(g => {
     const st = gStats(g), n = g.cards.length;
     return `<button type="button" class="gcard" data-gopen="${g.id}">
@@ -2965,7 +2968,7 @@ function goalDetail(g) {
       <span class="meta"><span class="nm">${cardNo(x.num)} ${esc(c.name)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
           ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
-      <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span></div>`;
+      <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span>${depthRow(x)}</div>`;
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
@@ -3060,6 +3063,79 @@ function buyBal(list) {   // for the total bars: "Wallet 3.44 SOL ≈ $208", amb
 }
 const buyBtn = (list, id) => { const n = buySplit(list).can.length; return n && state.C ? `<button type="button" class="btn small primary" id="${id}">Buy ${n} on OpenSea</button>` : ""; };
 
+// ---------- Market depth and last sale (Stephen, Dec 27) ----------
+// "I need to know more about the depth of the market on open sea for those cards. include how many are listed and show the
+// floor + 5 deep … also show last sale price and date. all nice and concise". One line per card in an open custom set.
+// Depth is live from OpenSea (best listing per card, cheapest first; checked Dec 27 against all 6,573 listings), kept 5
+// minutes, and also refreshes the row's own floor price. Last sale = last-sales.json (built on GitHub from the complete
+// sales feed) plus any sales since. OpenSea's trait-filtered sales aren't used: they miss about 80%.
+const DEPTH = new Map(), DEPTH_TTL = 300000, lastSales = { at: 0, busy: null, map: null, from: null, done: false };
+const traitQ = (num, fin) => encodeURIComponent(JSON.stringify([{ traitType: "Card Number", value: String(num) }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }])));
+const depthKey = x => isPromoNum(x.num) ? null : x.key || x.num + "|" + (x.finish === "any" ? "Foil" : x.finish === "Ice" ? ICE : x.finish);
+const depthSol = v => String(+v.toFixed(v < 0.1 ? 5 : v < 10 ? 4 : 2));
+const saleDay = t => { const d = new Date(t * 1000); return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
+function depthHtml(key) {
+  const d = DEPTH.get(key), out = [];
+  if (!d) out.push("Checking OpenSea…");
+  else if (d.err) out.push("Couldn't load the listings");
+  else if (!d.n) out.push("None listed");
+  else {   // floor + the next 5; equal prices in a row are shown once with ×n
+    const run = []; for (const v of d.p.slice(0, 6)) { const s = depthSol(v), l = run[run.length - 1]; if (l && l[0] === s) l[1]++; else run.push([s, 1]); }
+    out.push(`<b>${d.n}${d.more ? "+" : ""}</b> listed${d.mine ? ` (${d.mine} yours)` : ""}: <span class="dp" title="Cheapest ${Math.min(6, d.p.length)} on OpenSea, in SOL">${run.map(([s, n], i) => `<span${i ? "" : ' class="df"'}>${s}${n > 1 ? `<i>×${n}</i>` : ""}</span>`).join("")}</span>`);
+  }
+  if (lastSales.map) {
+    const l = lastSales.map[key];
+    out.push(l ? `Last sale <b>${depthSol(l[1])}</b> · ${saleDay(l[0])}` : lastSales.done ? "Never sold" : lastSales.from ? `No sale since ${saleDay(lastSales.from)}` : "");
+  }
+  return out.filter(Boolean).map(s => `<span>${s}</span>`).join("");
+}
+const depthRow = x => { const k = depthKey(x); return k ? `<div class="cdepth" data-depth="${esc(k)}">${depthHtml(k)}</div>` : ""; };
+const depthPaint = key => document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth); });
+let depthBusy = false;
+async function depthLoad(g) {
+  if (depthBusy) return;
+  const keys = [...new Set(gStats(g).rows.map(depthKey).filter(k => k && !(DEPTH.has(k) && Date.now() - DEPTH.get(k).at < DEPTH_TTL)))];
+  lastLoad(); if (!keys.length) return;
+  depthBusy = true; let moved = false;
+  await buyEach(keys, async k => {
+    const [num, fin] = k.split("|"); let d;
+    try {
+      const j = await os(`/listings/collection/${SLUG}/best?limit=100&traits=${traitQ(num, fin)}`); if (!j || !Array.isArray(j.listings)) throw new Error("shape");
+      const L = j.listings.filter(l => l.price && l.price.current && l.price.current.currency === "SOL" && (!l.status || l.status === "ACTIVE")).map(l => ({ v: Number(l.price.current.value) / 10 ** (l.price.current.decimals ?? 9), id: l.asset && l.asset.identifier, mine: !!(state.C && l.svm_order && l.svm_order.maker === state.C.addr) })).sort((a, b) => a.v - b.v);
+      d = { at: Date.now(), n: L.length, more: !!j.next, mine: L.filter(l => l.mine).length, p: L.slice(0, 6).map(l => l.v) };
+      const v = L.length ? L[0].v : null;   // the row, estimates and totals use this newer floor too
+      if (prices.get(k) !== v) { prices.set(k, v); moved = true; }
+      if (L.length && L[0].id) items.set(k, L[0].id); else items.delete(k);
+    } catch (e) { d = { at: Date.now() - DEPTH_TTL + 60000, err: true }; }   // try again in a minute
+    DEPTH.set(k, d); depthPaint(k);
+  });
+  depthBusy = false;
+  const a = document.activeElement, cur = state.g && state.g.list.find(x => x.id === state.g.open);
+  if (!cur) return;
+  if (moved && !(a && a.matches && a.matches('#goals input:not([type="checkbox"])'))) renderGoals();   // (loads what's missing too) not while he's typing a Target
+  else if (cur.id !== g.id) depthLoad(cur);   // he opened another set meanwhile
+}
+function lastLoad() {
+  if (lastSales.busy || (lastSales.map && Date.now() - lastSales.at < DEPTH_TTL)) return lastSales.busy;
+  return lastSales.busy = (async () => {
+    try {
+      let base = null; try { const r = await fetch("last-sales.json", { cache: "no-cache" }); if (r.ok) base = await r.json(); } catch (e) {}
+      const map = Object.assign({}, base && base.last), after = base && base.through ? base.through - 600 : Math.floor(Date.now() / 1000) - 7 * 86400;
+      let next = null, n = 0; do {   // everything sold since the file was made (unfiltered feed)
+        const j = await os(`/events/collection/${SLUG}?event_type=sale&after=${after}&limit=200${next ? "&next=" + encodeURIComponent(next) : ""}`); if (!j || !Array.isArray(j.asset_events)) break;
+        for (const ev of j.asset_events) {
+          const a = ev.nft || ev.asset, p = ev.payment; if (!a || !p || p.symbol !== "SOL") continue;
+          const t = Object.fromEntries((a.traits || []).map(x => [x.trait_type, x.value])), fin = t.Finish === "Serialized" && /^1\s*\/\s*1$/.test(String(t.Serial || "")) ? ICE : t.Finish, k = Number(t["Card Number"]) + "|" + fin, v = Number(p.quantity) / 10 ** (p.decimals ?? 9);
+          if (v > 0 && (!map[k] || ev.event_timestamp > map[k][0])) map[k] = [ev.event_timestamp, v];
+        }
+        next = j.next; n++;
+      } while (next && n < 8);
+      Object.assign(lastSales, { map, from: (base && base.from) || after, done: !!(base && base.done), at: Date.now() });
+    } catch (e) { lastSales.at = Date.now() - DEPTH_TTL + 60000; }
+    lastSales.busy = null; depthPaint();
+  })();
+}
+
 async function buyRpc(method, params) {
   let err;
   for (let i = 0; i < 3; i++) {
@@ -3125,9 +3201,8 @@ async function buyLook() {
     buyRpc("getBalance", [B.addr, { commitment: "confirmed" }]).then(r => { B.balance = r.value; Object.assign(solBal, { addr: B.addr, lam: r.value, at: Date.now() }); }).catch(() => {}),
     buyEach([...new Set(B.items.map(i => i.num + "|" + i.fin))], async k => {
       const [num, fin] = k.split("|");
-      const tr = [{ traitType: "Card Number", value: num }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }]);
       try {
-        const j = await os(`/listings/collection/${SLUG}/best?limit=10&traits=${encodeURIComponent(JSON.stringify(tr))}`);
+        const j = await os(`/listings/collection/${SLUG}/best?limit=10&traits=${traitQ(num, fin)}`);
         found.set(k, !j || !Array.isArray(j.listings) ? null : j.listings.filter(l => l.svm_order && l.svm_order.id && l.svm_order.maker !== B.addr && l.asset && l.asset.identifier && l.protocol_address === BUY.market
           && (!l.status || l.status === "ACTIVE") && l.price && l.price.current && l.price.current.currency === "SOL" && /^\d+$/.test(l.price.current.value)).sort((a, b) => a.price.current.value - b.price.current.value));
       } catch (e) { found.set(k, null); }
@@ -3764,7 +3839,7 @@ async function refreshCollection() {
     if (!state.C || state.C.addr !== a) return;
     const before = state.C.total;
     state.C = inv;
-    prices.clear(); items.clear(); physP.clear(); solBal.at = 0;
+    prices.clear(); items.clear(); physP.clear(); solBal.at = 0; DEPTH.clear(); lastSales.at = 0;
     await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
     const G = state.g;
     if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.open) await plLoad(); }

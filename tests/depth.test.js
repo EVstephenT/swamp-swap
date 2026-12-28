@@ -1,0 +1,51 @@
+// Market depth and last sale in custom set rows (Stephen, Dec 27): "how many are listed … floor + 5 deep … last sale price and date".
+const { open, fakeFetch, fakeStore, fakePasskey, parseHoldings, nftsFrom, sleep, check, done } = require("./lib");
+const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Math.floor(Date.now() / 1000);
+(async () => {
+  const wa = nftsFrom(parseHoldings("60=B1")), J = (b, status = 200) => ({ ok: status < 300, status, json: async () => b });
+  const L = (v, maker = "x", cur = "SOL") => ({ status: "ACTIVE", asset: { identifier: "id" + v }, svm_order: { id: "o" + v, maker }, price: { current: { currency: cur, decimals: 9, value: String(Math.round(v * 1e9)) } } });
+  const M = { "30|Foil": { listings: [0.22, 0.19, 0.197, 0.1899, 0.197, 0.197, 0.22, 0.3].map(v => L(v)) }, "31|Foil": { listings: [L(0.5), L(0.55, ME)] }, "32|Foil": { listings: [] }, "33|Foil": null, "34|Foil": { listings: Array.from({ length: 100 }, (_, i) => L(0.02 + i / 1000)), next: "more" }, "36|1/1": { listings: [L(12.5)] } };
+  const prices = { "30|Foil": 0.25, "31|Foil": 0.5, "32|Foil": 0.4, "33|Foil": 0.3, "34|Foil": 0.02, "35|Foil": 0.2 }, calls = { best: [], ev: [] };
+  const ev = (num, fin, v, t, serial) => ({ event_type: "sale", event_timestamp: t, payment: { symbol: "SOL", decimals: 9, quantity: String(Math.round(v * 1e9)) }, nft: { traits: [{ trait_type: "Card Number", value: String(num) }, { trait_type: "Finish", value: fin }, ...(serial ? [{ trait_type: "Serial", value: serial }] : [])] } });
+  const file = { updated: "x", through: now - 3 * day, from: now - 70 * day, done: true, last: { "30|Foil": [now - 5 * day, 0.21], "31|Foil": [now - 4 * day, 0.6] } };
+  let F = file;
+  const base = fakeFetch({ wallets: { [ME]: wa }, prices });
+  const net = async (u, o) => {
+    if (u === "last-sales.json") return F ? J(F) : J({}, 404);
+    if (typeof u === "string" && u.includes("/best")) { const q = new URL(u).searchParams, t = JSON.parse(q.get("traits")), k = t[0].value + "|" + t[t.length - 1].value; if (q.get("limit") === "100") { calls.best.push(k); if (M[k] === null) return J({}, 500); return J(M[k] || { listings: [] }); } }
+    if (typeof u === "string" && u.includes("event_type=sale")) { calls.ev.push(u); return J({ asset_events: [ev(30, "Foil", 0.195, now - 2 * 3600), ev(36, "Serialized", 11, now - day, "1/1"), ev(36, "Serialized", 0.5, now - 60, "44/500")], next: null }); }
+    return base(u, o);
+  };
+  const st = await fakeStore("https://store.test"), pk = fakePasskey();
+  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
+  const $ = s => p.d.querySelector(s), txt = e => e ? e.textContent.replace(/\s+/g, " ").trim() : "", row = n => [...p.d.querySelectorAll("#goals .crow")].find(r => txt(r).includes(`#${n} `)), dep = n => [...((row(n) && row(n).querySelector(".cdepth")) || { childNodes: [] }).childNodes].map(e => { const dp = e.querySelector(".dp"); return dp ? txt(e).replace(txt(dp), [...dp.children].map(txt).join(" · ")) : txt(e); }).join(" ");
+  const d = t => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  check(calls.best.length === 0 && calls.ev.length === 0, "nothing extra is loaded for visitors, or until a custom set is open");
+  $("#ctab-goals").click(); $("#gSignIn").click(); await sleep(200); $("#gSetupIn").value = await st.setupCode(); $("#gSetupGo").click(); await sleep(600);
+  const cards = [[30, "any"], [31, "any"], [32, "any"], [33, "any"], [34, "any"], [36, "Ice"]].map(([num, finish]) => ({ num, finish, target: null }));
+  p.w.eval(`{ const g = { id: gNewId(), alerts: false, name: "Depth", cards: ${JSON.stringify(cards)} }; gCopiesOf(g); state.g.list.push(g); state.g.open = g.id; renderGoals(); gSave(); }`); await sleep(500);
+  const has = n => p.w.eval(`!!DATA.cards.find(c => c.number === ${n})`);
+  check([30, 31, 32, 33, 34].every(has), "the test's card numbers exist");
+  const r30 = dep(30);
+  check(/^8 listed: 0\.1899 · 0\.19 · 0\.197×3 · 0\.22/.test(r30) && !/0\.3\b/.test(r30), "how many are listed, then the floor + the next 5, cheapest first, equal prices grouped", r30);
+  check(r30.includes(`Last sale 0.195 · ${d(now - 2 * 3600)}`), "last sale: one newer than the file wins, with its date", r30);
+  check(/0\.1899|0\.190/.test(txt(row(30).querySelector(".cprice"))), "the row's own price follows the live floor (was 0.25)", txt(row(30).querySelector(".cprice")));
+  check(/^2 listed \(1 yours\): 0\.5 · 0\.55/.test(dep(31)) && dep(31).includes(`Last sale 0.6 · ${d(now - 4 * day)}`), "his own listing is pointed out; fewer than 6 shows them all; last sale from the file", dep(31));
+  check(/^None listed/.test(dep(32)) && /Never sold/.test(dep(32)), "none listed, never sold", dep(32));
+  check(/^Couldn't load the listings/.test(dep(33)), "OpenSea error: says so, doesn't claim none", dep(33));
+  check(/^100\+ listed: 0\.02 · 0\.021/.test(dep(34)), "more than 100: 100+", dep(34));
+  if (has(36) && row(36)) check(/^1 listed: 12\.5/.test(dep(36)) && /Last sale 11 /.test(dep(36)), "Cracked Ice: the 1/1 only, not other serials", dep(36));
+  check(calls.ev.length === 1 && !/traits/.test(calls.ev[0]) && calls.ev[0].includes(`after=${file.through - 600}`), "sales: one unfiltered request from where the file ends", calls.ev);
+  const n = calls.best.length; p.w.eval("state.g.open = null; renderGoals(); state.g.open = state.g.list[0].id; renderGoals()"); await sleep(200);
+  check(calls.best.length === n && /^8 listed/.test(dep(30)), "opening it again within 5 minutes doesn't ask OpenSea again", calls.best.length - n);
+  M["30|Foil"].listings.push(L(0.15)); $("#cRefresh").click(); await sleep(1500);
+  check(/^9 listed: 0\.15 · /.test(dep(30)), "↻ Refresh reads it again", dep(30));
+  // The site reloads his sets from the server while prices are being checked (new objects, same set): every row still gets the live price
+  p.w.eval('DEPTH.clear(); prices.set("36|" + ICE, 1); prices.set("31|Foil", 1); renderGoals(); state.g.list = JSON.parse(JSON.stringify(state.g.list));'); await sleep(500);
+  check(/12\.5/.test(txt(row(36).querySelector(".cprice"))) && /0\.5/.test(txt(row(31).querySelector(".cprice"))), "sets reloaded mid-check: the rows still end on the live price", txt(row(36).querySelector(".cprice")));
+  console.log("no file yet");
+  F = null; p.w.eval("lastSales.at = 0; lastSales.map = null; DEPTH.clear(); renderGoals()"); await sleep(400);
+  check(/Last sale 0\.195/.test(dep(30)) && /No sale since /.test(dep(32)) && !/Never/.test(dep(32)), "without the file: the last 7 days live, and it never claims 'never sold'", dep(32));
+  check(p.errs.length === 0, "no page errors", p.errs);
+  done("depth");
+})().catch(e => { console.log("  FAIL crashed:", e); process.exit(1); });

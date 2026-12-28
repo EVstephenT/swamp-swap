@@ -14,12 +14,17 @@
 //                   floors: { "YYYY-MM-DD": { "num|Base" / "num|Foil": SOL } } }
 //   market.json = { updated, today, historyFrom, floorsFrom, totals { d1, d7, d30: { sales, sol } },
 //                   cards { "num|Finish": { floor, floor1d, floor7d, d1/d7/d30: { sales, avg, low, high } } } }
-// Usage: node snapshot-market.mjs <market-history.json> <prices.json> <market.json>
+//   last-sales.json = { updated, through, from, done, last: { "num|Finish": [unix s, SOL] } } (Dec 27, for custom sets): the
+//                   latest sale of every card + finish. Kept in market-history.json as last / lastFrom / lastDone and read
+//                   back to the first sale a bit per run. NOT from OpenSea's trait-filtered events: checked Dec 27, those
+//                   miss about 80% of sales (68 of 360 Foil sales, Dec 6-26); the unfiltered feed is complete.
+// Usage: node snapshot-market.mjs <market-history.json> <prices.json> <market.json> <last-sales.json>
 
 import { readFile, writeFile } from "node:fs/promises";
 
 const API = "https://api.opensea.io/api/v2", SLUG = "mudwater-cards";
-const OUT = process.argv[2] || "market-history.json", PRICES = process.argv[3] || "prices.json", SUMMARY = process.argv[4] || "market.json";
+const OUT = process.argv[2] || "market-history.json", PRICES = process.argv[3] || "prices.json", SUMMARY = process.argv[4] || "market.json", LAST = process.argv[5] || "last-sales.json";
+const BACK_MS = 150000;   // longest time one run spends reading older sales for last-sales.json
 const KEEP_DAYS = 35, BACKFILL_DAYS = 30, OVERLAP = 600, MAX_PAGES = 200;
 const KEY = process.env.OPENSEA_API_KEY;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -70,6 +75,15 @@ export function addSales(m, events) {
   m.through = latest;
   m.recent = events.filter(e => e.event_timestamp >= latest - OVERLAP).map(e => e.transaction || `${(e.nft || {}).identifier}:${e.event_timestamp}`);
   return added;
+}
+
+// Latest sale per card + finish (pure; tested): keeps the newest, whatever order events come in
+export function noteLast(last, events) {
+  for (const ev of events) {
+    const s = saleOf(ev); if (!s) continue;
+    const o = last[s.key]; if (!o || ev.event_timestamp > o[0]) last[s.key] = [ev.event_timestamp, round(s.sol)];
+  }
+  return last;
 }
 
 const r2 = v => Math.round(v * 100) / 100, r4 = v => Math.round(v * 10000) / 10000;
@@ -125,6 +139,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (next) console.warn(`Stopped after ${pages} pages: older sales in this window are missing from the history.`);
   events.sort((a, b) => a.event_timestamp - b.event_timestamp);
   const added = addSales(m, events);
+  m.last ||= {}; noteLast(m.last, events);
+  // Older sales, newest first, until the first one ever (an empty page): carries on next run if time runs out
+  if (!m.lastDone) try {
+    const t0 = Date.now(); let cur = null, n = 0; const before = (m.lastFrom || after) + 1;
+    while (Date.now() - t0 < BACK_MS) {
+      const j = await os(`/events/collection/${SLUG}?event_type=sale&before=${before}&limit=200${cur ? "&next=" + encodeURIComponent(cur) : ""}`), E = j.asset_events || [];
+      noteLast(m.last, E); n += E.length;
+      if (E.length) m.lastFrom = Math.min(m.lastFrom || Infinity, ...E.map(e => e.event_timestamp));
+      cur = j.next; if (!E.length || !cur) { m.lastDone = true; break; }
+    }
+    console.log(`Last sales: read ${n} older sales back to ${m.lastFrom ? new Date(m.lastFrom * 1000).toISOString() : "?"}${m.lastDone ? " (all)" : ", more next run"}.`);
+  } catch (e) { console.warn("Older sales: " + e.message); }
   // The oldest day of a cut-off back-fill is partial: count from the next full day (Dec 26: the first run read 6,000
   // sales, about 22 days, and stopped mid-day)
   if (!m.completeFrom || next) { const first = Object.keys(m.days).sort()[0]; if (first) m.completeFrom = pacificDay(Math.floor(Date.parse(first + "T12:00:00Z") / 1000) + 86400); }
@@ -137,6 +163,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   trim(m, pacificDay(now));
   m.updated = new Date().toISOString();
   await writeFile(OUT, JSON.stringify(m) + "\n");
+  await writeFile(LAST, JSON.stringify({ updated: m.updated, through: m.through, from: m.lastFrom || null, done: !!m.lastDone, last: m.last }) + "\n");
   let prices = null; try { prices = JSON.parse(await readFile(PRICES, "utf8")); } catch {}
   await writeFile(SUMMARY, JSON.stringify({ updated: m.updated, today: pacificDay(now), ...marketStats(m, prices, pacificDay(now)) }) + "\n");
   console.log(`Read ${events.length} sale events in ${pages} pages, added ${added}; ${Object.keys(m.days).length} days kept.`);

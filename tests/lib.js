@@ -61,7 +61,7 @@ function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["
       const t = JSON.parse(u.searchParams.get("traits"));
       (calls.bestTraits = calls.bestTraits || []).push(t);
       const key = t[0].value + "|" + t[1].value, v = prices[key], id = items && items[key];
-      return json({ listings: v == null ? [] : [{ ...(id ? { asset: { identifier: id, contract: id } } : {}), price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] });
+      return json({ listings: v == null ? [] : [{ ...(id ? { asset: { identifier: id, contract: id } } : {}), price: { current: { currency: "SOL", decimals: 9, value: String(Math.round(v * 1e9)) } } }] });
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };

@@ -30,6 +30,7 @@ const MOVES = [   // one redemption waiting for an answer, one on the way
     ...Array.from({ length: 38 }, (_, i) => ({ id: "B" + i, name: "The Skipper", num: 9, finish: "Base" })), ...Array.from({ length: 17 }, (_, i) => ({ id: "F" + i, name: "The Swamp", num: 108, finish: "Foil" })), { id: "P", name: "Mudwater Pack", num: null, finish: null, pack: true }] }];
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, est: "cheapest", sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null, ...(n === 111 ? { src: "digital" } : {}) })) },
+  { id: "depth", name: "Market depth", alerts: false, missing: [], cards: [25, 36, 109, 14, 60, 34, 52, 1].map(n => ({ num: n, finish: "any", target: null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
 const REPORT = { at: "2026-12-27T14:30:46Z", usage: { input: 36854, output: 8112 }, data: {}, report: { headline: "Quiet day; two cheap Foils you need.", numbers: [], selling: [], moves: [], trends: [], dataNotes: [],
   opportunities: [[105, "Foil"], [61, "Foil"], [80, "Foil"]].map(([n, f]) => ({ num: String(n), finish: f, card: `#${n} · ${f}`, detail: "Floor under its 7-day and 30-day averages. Only 3 sales, so thin data.", price: "0.47 SOL ($28.40)" })),
@@ -45,15 +46,21 @@ const FONTS = process.env.FONTS;
 const fontFiles = [["Bungee", "bungee/files/bungee-latin-400-normal.woff2", 400], ["IBM Plex Sans", "ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2", 400], ["IBM Plex Sans", "ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2", 600], ["IBM Plex Mono", "ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2", 400]];
 const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';font-weight:${w};src:url(https://fontfile.test/${f})}`).join("");
 
+// Real OpenSea numbers for these Foil cards, Dec 27 2026: [cheapest listings], how many are listed, last sale (unix s, SOL)
+const DEPTHS = { 25: [[0.1899, 0.19, 0.197, 0.197, 0.197, 0.22], 18, 1798236902, 0.1881], 36: [[0.1485, 0.1485, 0.15, 0.17, 0.17, 0.17], 15, 1798232488, 0.1484], 109: [[0.46, 0.46, 0.4653, 0.5, 0.57, 0.7], 8, 1798025874, 0.2], 14: [[0.37, 0.52, 0.54, 0.57, 1.6], 5, 1798124439, 0.297], 60: [[9.7, 100], 2, 1796173824, 5.69], 52: [[0.42, 0.42], 2, 1798241323, 0.32], 1: [[0.35, 0.47, 0.7, 0.8, 3.33], 5, 1796482561, 0.348] };
+const LAST = { updated: "x", through: 1798420000, from: 1792000000, done: true, last: Object.fromEntries(Object.entries(DEPTHS).map(([n, d]) => [n + "|Foil", [d[2], d[3]]])) };
+const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value: String(Math.round(v * 1e9)) } } });
+
 (async () => {
   const br = await chromium.launch(); const report = {};
   for (const [name, opts] of [["desktop", { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 }], ["iphone", devices["iPhone 13"]], ["w320", { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
     const ctx = await br.newContext(opts), pg = await ctx.newPage(), errs = [];
     pg.on("pageerror", e => errs.push(e.message));
-    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (u.pathname.endsWith("physical.json")) return r.fulfill({ json: PHYSICAL }); if (u.pathname.endsWith("solana-web3.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "solana-web3.js")) }); if (u.pathname.endsWith("qrcode.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "qrcode.js")) }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
+    await pg.route("https://site.test/**", r => { const u = new URL(r.request().url()); if (u.pathname.endsWith("prices.json")) return r.fulfill({ json: snap }); if (u.pathname.endsWith("last-sales.json")) return r.fulfill({ json: LAST }); if (u.pathname.endsWith("physical.json")) return r.fulfill({ json: PHYSICAL }); if (u.pathname.endsWith("solana-web3.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "solana-web3.js")) }); if (u.pathname.endsWith("qrcode.js")) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "qrcode.js")) }); if (/\.(png|jpg)$/.test(u.pathname)) return r.fulfill({ status: 404, body: "" }); r.fulfill({ contentType: "text/html", body: html }); });
     await pg.route("https://api.opensea.io/**", r => { const u = new URL(r.request().url());
       if (u.pathname.includes("/account/")) return r.fulfill({ json: { nfts: u.pathname.includes(A) ? wa : wb, next: null } });
-      if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value]; return r.fulfill({ json: { listings: v == null ? [] : [{ price: { current: { decimals: 9, value: String(Math.round(v * 1e9)) } } }] } }); }
+      if (u.pathname.includes("/best")) { const t = JSON.parse(u.searchParams.get("traits")); const v = snap.prices[t[0].value + "|" + t[1].value], d = t[1].value === "Foil" && u.searchParams.get("limit") === "100" && DEPTHS[t[0].value]; return r.fulfill({ json: { listings: d ? Array.from({ length: d[1] }, (_, i) => listing(d[0][i] ?? d[0][d[0].length - 1] * 2)) : v == null ? [] : [listing(v)] } }); }
+      if (u.pathname.includes("/events/")) return r.fulfill({ json: { asset_events: [], next: null } });
       r.fulfill({ status: 404, body: "" }); });
     // Physical-card store: starts empty, then keeps whatever the page saves (edit code TEST-CODE-1234)
     let saved = null, goals = GOALS.map(g => ({ ...g, cards: g.cards.map(c => ({ ...c })) }));
@@ -228,6 +235,10 @@ const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';
     await pg.click("#buyGo"); await pg.waitForFunction(() => window.__approve || (window.state === undefined && document.querySelector("#buyWhy") && document.querySelector("#buyWhy").textContent), null, { timeout: 15000 }); await pg.screenshot({ path: `${OUT}/${name}-13c-buy-approve.png` });
     bought = true; await pg.evaluate(() => window.__approve && window.__approve()); await pg.waitForFunction(() => /^Done$/.test(document.querySelector("#buyClose").textContent)); await pg.screenshot({ path: `${OUT}/${name}-13d-buy-done.png` });
     r.buy = await pg.evaluate(() => document.querySelector("#buyTitle").textContent + " | tx bytes " + window.__txs);
+    // Market depth and last sale (Dec 27)
+    await pg.click("#buyClose"); await pg.unroute("https://api.opensea.io/api/v2/listings/**"); await pg.evaluate(() => { DEPTH.clear(); state.g.picks.clear(); state.g.open = "depth"; renderGoals(); }); await pg.waitForTimeout(700);
+    await pg.locator("#goals .clist").screenshot({ path: `${OUT}/${name}-14-depth.png` });
+    r.noSidewaysDepth = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width && [...document.querySelectorAll(".cdepth")].every(e => e.scrollWidth <= e.clientWidth));
     r.errors = errs; report[name] = r; await ctx.close();
   }
   await br.close();
