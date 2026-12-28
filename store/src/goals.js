@@ -19,6 +19,7 @@
 // Challenges and sessions are signed (HMAC) with a random key the store makes for itself the first time and keeps in KV
 // (owner:signkey), so they need no storage. Sessions last 30 days. No secrets to set by hand (Stephen, Dec 24, 2026).
 // Vars (wrangler.toml): RP_ID, ORIGIN.
+import { mergeBuys } from "./ledger.js";
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 
 const SESSION_DAYS = 30, CHALLENGE_SECONDS = 300, MAX_BODY = 65536, MAX_GOALS = 30, FINISHES = ["any", "Serialized", "Ice"];
@@ -188,6 +189,34 @@ export async function bigWatch(env) {
   return { on: true, need: [...need].map(([key, why]) => ({ key, why })), spare: (g.cares && g.cares.spare) || [] };
 }
 
+// Auto agent, practice run (Dec 27): what the agent would be allowed to buy, for Swamp Watch. A card is on the list only if a
+// custom set still needs it AND it has a Target (= his max price, in SOL); no Target = never bought. "Any foil" = Foil only:
+// a first Serialized would go to the base set (as every first copy does) without helping the set.
+//   { on, since, needs: [{ key "num|Finish", gap (his first copy would go to the base set), got (copies bought since the page
+//     last counted his cards), sets: [{ goal, max, left }] }] }
+const INV_FINS = ["Base", "Foil", "Serialized", "Cracked Ice 1/1"];
+export async function practiceWatch(env) {
+  const g = (await env.PHYS.get("owner:goals", "json")) || { goals: [] };
+  if (!g.practice) return { on: false };
+  const needs = new Map();
+  for (const goal of g.goals) for (const c of goal.cards) {
+    if (typeof c.num !== "number" || c.target == null || !goal.missing.includes(c.num)) continue;
+    const fin = c.finish === "any" ? "Foil" : c.finish === "Ice" ? "Cracked Ice 1/1" : c.finish, key = c.num + "|" + fin;
+    if (!needs.has(key)) needs.set(key, { key, gap: false, got: 0, sets: [] });
+    needs.get(key).sets.push({ goal: goal.name, max: c.target, left: (goal.left && goal.left[c.num]) || 1 });
+  }
+  if (needs.size) {
+    const rows = new Map(((g.inv && g.inv.cards) || []).map(r => [r[0], r]));
+    const buys = mergeBuys(((await env.PHYS.get("owner:ledger:auto", "json")) || { auto: [] }).auto, ((await env.PHYS.get("owner:ledger:page", "json")) || { auto: [] }).auto).filter(e => g.invAt && e.date > g.invAt);
+    for (const n of needs.values()) {
+      const [num, fin] = n.key.split("|"), k = INV_FINS.indexOf(fin), r = rows.get(Number(num));
+      n.gap = !!g.inv && !(r && ((r[1][k] || 0) + (k < 2 ? r[2][k] || 0 : 0)) > 0);
+      n.got = buys.filter(e => e.num === Number(num) && e.finish === fin).length;
+    }
+  }
+  return { on: true, since: g.practice, needs: [...needs.values()] };
+}
+
 export async function handleGoals(req, env, url, json, readBody) {
   const path = url.pathname;
   const setupOk = b => setupValid(env, b && b.setup);
@@ -259,15 +288,16 @@ export async function handleGoals(req, env, url, json, readBody) {
       const prev = await env.PHYS.get("owner:goals", "json");
       const promoAlerts = typeof b.promoAlerts === "boolean" ? b.promoAlerts : !!(prev && prev.promoAlerts);   // ApeFest promo alerts (Dec 25)
       const bigAlerts = typeof b.bigAlerts === "boolean" ? b.bigAlerts : !!(prev && prev.bigAlerts);       // big-move alerts (Dec 26)
+      const practice = typeof b.practice === "boolean" ? (b.practice ? (prev && prev.practice) || new Date().toISOString() : null) : (prev && prev.practice) || null;   // practice run: when it was switched on (Dec 27)
       const cares = b.cares === undefined ? (prev && prev.cares) || null : cleanCares(b.cares);
       if (b.cares !== undefined && !cares) return json({ error: "bad cares" }, 400);
       const inv = b.inv === undefined ? (prev && prev.inv) || null : cleanInv(b.inv);   // daily report (Dec 26)
       if (b.inv !== undefined && !inv) return json({ error: "bad inv" }, 400);
       const invChanged = JSON.stringify((prev && prev.inv) || null) !== JSON.stringify(inv);
-      if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals) && !!prev.promoAlerts === promoAlerts && !!prev.bigAlerts === bigAlerts
+      if (prev && JSON.stringify(prev.goals) === JSON.stringify(goals) && !!prev.promoAlerts === promoAlerts && !!prev.bigAlerts === bigAlerts && (prev.practice || null) === practice
         && JSON.stringify(prev.cares || null) === JSON.stringify(cares) && !invChanged) return json({ updated: prev.updated });   // unchanged: save a write
       const updated = new Date().toISOString(), invAt = invChanged ? updated : (prev && prev.invAt) || null;
-      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, bigAlerts, cares, inv, invAt, updated }));
+      await env.PHYS.put("owner:goals", JSON.stringify({ goals, promoAlerts, bigAlerts, practice, cares, inv, invAt, updated }));
       return json({ updated });
     }
     return json({ error: "method" }, 405);

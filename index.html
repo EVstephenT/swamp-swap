@@ -323,6 +323,7 @@ body.buying { overflow: hidden; }
 .cpickbar .cpbal { font-size: 13px; color: var(--muted); } .cpickbar .cpbal b { font-family: var(--mono); color: var(--fg); } .cpickbar .cpbal.short, .cpickbar .cpbal.short b, .buybal.short { color: var(--warn); }
 .buybal { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
 .buyrow .linkish { padding: 2px 0; text-align: left; }
+.gfill { font-size: 14px; } .gfill .gfillrow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; } .gfill input { width: 58px; background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; font-size: 16px; } .gtgt.none { color: var(--warn); }
 .buyback { position: absolute; inset: 0; background: rgba(4, 8, 7, .78); }
 .buycard { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
 .buycard h3 { margin: 0 0 8px; outline: none; }
@@ -2174,7 +2175,7 @@ const GOALS_WALLET = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
 const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1" };
 const PFIN = { Base: "Base", Foil: "Foil" };   // promo cards in custom sets
 const finLabel = f => GFIN[f] || PFIN[f] || f;
-Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, justBought: [], justLogged: [], setup: false, backup: false, newKey: "" } });
+Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, justBought: [], justLogged: [], practice: false, fillPct: 10, setup: false, backup: false, newKey: "" } });
 const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
 
 // base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
@@ -2233,7 +2234,7 @@ async function gLoad() {
   renderGoals();
   const r = await gApi("/goals");
   if (!r.ok) { if (state.g.status !== "out") { state.g.status = "error"; state.g.err = "Couldn't load your custom sets. Try again in a moment."; } return renderGoals(); }
-  state.g.list = r.j.goals || []; state.g.promoAlerts = !!r.j.promoAlerts; state.g.bigAlerts = !!r.j.bigAlerts; state.g.cares = r.j.cares || null; state.g.inv = r.j.inv || null; state.g.status = "in";
+  state.g.list = r.j.goals || []; state.g.promoAlerts = !!r.j.promoAlerts; state.g.bigAlerts = !!r.j.bigAlerts; state.g.practice = !!r.j.practice; state.g.cares = r.j.cares || null; state.g.inv = r.j.inv || null; state.g.status = "in";
   const migrate = state.g.list.filter(g => !Array.isArray(g.copies)); migrate.forEach(gCopiesOf);
   if (migrate.length) gSave();   // older custom sets: their Sets target becomes copies
   renderGoals();
@@ -2903,7 +2904,7 @@ function copiesHtml(g, st) {
 let gSaveTimer = null;
 function gSave(now) {
   clearTimeout(gSaveTimer);
-  const go = async () => { const r = await gApi("/goals", "PUT", Object.assign({ goals: state.g.list, promoAlerts: !!state.g.promoAlerts, bigAlerts: !!state.g.bigAlerts }, state.g.cares ? { cares: state.g.cares } : {}, state.g.inv ? { inv: state.g.inv } : {})); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
+  const go = async () => { const r = await gApi("/goals", "PUT", Object.assign({ goals: state.g.list, promoAlerts: !!state.g.promoAlerts, bigAlerts: !!state.g.bigAlerts, practice: !!state.g.practice }, state.g.cares ? { cares: state.g.cares } : {}, state.g.inv ? { inv: state.g.inv } : {})); if (!r.ok && state.g.status === "in") { state.g.err = "Couldn't save just now. Your last change may not be kept."; renderGoals(); } };
   if (now) return go(); gSaveTimer = setTimeout(go, 600);
 }
 const gNewId = () => Math.random().toString(36).slice(2, 10);
@@ -2954,12 +2955,18 @@ function renderGoals() {
       <span class="fxnote">${G.promoAlerts ? "Telegram message when any of the 8 promos gets a cheaper physical copy, or one is listed where none was (MudwaterCards.com, every 30 minutes)." : "Off: no messages about the ApeFest promos."}</span></div></article>`;
   const bigAl = `<article class="set gpromoal gbigal"><div class="gbar"><button type="button" class="vswitch fx" data-gbigalerts role="switch" aria-checked="${!!G.bigAlerts}"><span class="track" aria-hidden="true"></span><span>Big-move alerts</span></button>
       <span class="fxnote">${G.bigAlerts ? "Telegram message when an OpenSea floor drops 25%+ on a card you need (base set gap or custom set), jumps 25%+ on a card you have spares of, or a sale goes for 2× floor or more." : "Off: no big-move messages."}</span></div></article>`;
-  box.innerHTML = top + movesCard() + baseSetCard() + promoAl + bigAl + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
+  // Auto agent, practice run (Dec 27): Swamp Watch plays the rules with a pretend $200; a card's Target is the agent's max price
+  const tg = gTargets(G.list), pracAl = `<article class="set gpromoal gprac"><div class="gbar"><button type="button" class="vswitch fx" data-gpractice role="switch" aria-checked="${!!G.practice}"><span class="track" aria-hidden="true"></span><span>Auto agent: practice run</span></button>
+      <span class="fxnote">${G.practice ? "On: with a pretend $200, it tells you on Telegram what it would have bought. Nothing is spent. Send /practice to the bot for a summary." : "Off. Switched on, it plays your buying rules with a pretend $200 and tells you on Telegram what it would have bought. Nothing is spent."} <span class="gtgt${tg.set ? "" : " none"}">${tg.set} of ${tg.need} cards your sets need have a Target.</span> The Target is its max price; without one it never buys that card.</span></div></article>`;
+  box.innerHTML = top + movesCard() + baseSetCard() + promoAl + bigAl + pracAl + (G.list.length ? `<div class="ggrid">${cards}</div>` : `<p class="cdone">No custom sets yet. Tap <b>+ New custom set</b> to build your first one.</p>`);
 }
+// Cards that copies in progress still need on OpenSea, and how many of them have a Target (max price)
+function gTargets(list) { const rows = list.flatMap(g => gStats(g).rows).filter(x => x.left > 0 && !isPromoNum(x.num)); return { need: rows.length, set: rows.filter(x => x.target != null).length }; }
 function goalDetail(g) {
   const st = gStats(g), by = state.g.sort;
   const nk = (a, b) => numKey(a.num) - numKey(b.num), rk = (a, b) => (RARITY_RANK[CARD[a.num].rarity] - RARITY_RANK[CARD[b.num].rarity]) || nk(a, b);
   const order = st.rows.slice().sort((a, b) => (a.have - b.have) || (by === "num" ? nk(a, b) : by === "rarity" ? rk(a, b) : (a.v == null) - (b.v == null) || (by === "desc" ? (b.v || 0) - (a.v || 0) : (a.v || 0) - (b.v || 0)) || nk(a, b)));
+  const tgt = x => `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>`;
   const rows = order.map(x => {
     const c = CARD[x.num], id = x.key && items.get(x.key), under = !x.have && x.v != null && x.target != null && x.v <= x.target;
     const promo = isPromoNum(x.num), later = x.have && x.left > 0, off = x.have && !later;   // later: enough for this copy, a later copy still needs it
@@ -2967,7 +2974,7 @@ function goalDetail(g) {
       <img class="thumb" src="${esc(cardArt(x.num, x.finish === "any" ? "Foil" : "Serialized", 256))}" alt="" loading="lazy">
       <span class="meta"><span class="nm">${cardNo(x.num)} ${esc(c.name)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
-          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `<label class="gtarget">Target <input type="number" min="0" step="0.01" inputmode="decimal" data-gtarget="${x.num}" value="${x.target == null ? "" : x.target}" placeholder="SOL"></label>${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
+          ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>${promo ? "" : tgt(x)}` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `${tgt(x)}${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
       <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span>${depthRow(x)}</div>`;
   }).join("");
   return `<article class="set clist">
@@ -2978,6 +2985,9 @@ function goalDetail(g) {
       <span class="gedit"><button type="button" class="linkish" id="gEdit">Edit cards</button> · <button type="button" class="linkish" id="gDel">Delete</button></span></div>
     <div class="gbar"><button type="button" class="vswitch fx" data-gphysalerts role="switch" aria-checked="${!!g.physAlerts}"><span class="track" aria-hidden="true"></span><span>Physical alerts</span></button>
       <span class="fxnote">${g.physAlerts ? `Telegram message when an any-foil card a copy still needs gets a cheaper physical copy (eBay, BAYC P2P, Grimy's), or one is listed where none was. Checked every 30 minutes from MudwaterCards.com; Serialized and Cracked Ice have no physical prices.` : "Off: no physical-copy messages for this custom set."}</span></div>
+    ${(() => { const t = gTargets([g]), empty = st.rows.filter(x => x.left > 0 && x.target == null && x.v > 0).length; return !t.need ? "" : `<div class="gbar gfill"><span><b>${t.set} of ${t.need}</b> needed cards have a Target (your max price, also for the auto agent).</span>
+      ${empty ? `<span class="gfillrow">Fill the empty ones at today's floor minus <input type="number" id="gFillPct" min="0" max="90" step="1" inputmode="numeric" value="${state.g.fillPct}" aria-label="Percent under today's floor"> % <button type="button" class="btn small" id="gFillGo">Fill ${empty}</button></span>` : ""}
+      ${t.set ? `<button type="button" class="linkish" id="gFillClear">Clear Targets</button>` : ""}</div>`; })()}
     ${copiesHtml(g, st)}
     ${st.done ? "" : `<div class="gest"><span class="lbl">Estimate with</span><span class="seg" role="group" aria-label="Estimate with">${Object.entries(EST).map(([k, l]) => `<button type="button" data-gest="${k}" aria-pressed="${(g.est || "digital") === k}">${l}</button>`).join("")}</span>
       <span class="fxnote">${physSnap ? "Tap D or P on a card to price just that card differently. Physical = cheapest printed copy (eBay, BAYC P2P, Grimy's) incl. stated shipping." : "Physical prices aren't available right now, so estimates use OpenSea."}${g.cards.some(c => c.src) ? ` <button type="button" class="linkish" id="gEstReset">Clear card picks</button>` : ""}</span></div>`}
@@ -3737,6 +3747,17 @@ document.addEventListener("click", e => {
   const gs = at("[data-gsort]"); if (gs) { G.sort = gs.dataset.gsort; return renderGoals(); }
   if (at("[data-gphysalerts]")) { const g = G.list.find(x => x.id === G.open); g.physAlerts = !g.physAlerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
   if (at("[data-gpromoalerts]")) { G.promoAlerts = !G.promoAlerts; gSave(); return renderGoals(); }
+  if (at("[data-gpractice]")) { G.practice = !G.practice; gSave(true); return renderGoals(); }
+  if (at("#gFillGo")) {   // empty Targets at today's floor minus a percentage; Targets already typed stay as they are
+    const g = G.list.find(x => x.id === G.open), pct = Number($("#gFillPct").value); if (!g || !(pct >= 0 && pct <= 90)) return;
+    G.fillPct = pct;
+    for (const x of gStats(g).rows) if (x.left > 0 && x.target == null && x.v > 0) g.cards.find(c => c.num === x.num).target = Math.max(0.0001, Math.round(x.v * (1 - pct / 100) * 1e4) / 1e4);
+    gSave(true); return renderGoals();
+  }
+  if (at("#gFillClear")) {
+    const g = G.list.find(x => x.id === G.open), b = at("#gFillClear"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Clear all Targets in this set? Tap again"; return; }
+    g.cards.forEach(c => { c.target = null; }); gSave(true); return renderGoals();
+  }
   if (at("[data-gbigalerts]")) { G.bigAlerts = !G.bigAlerts; gSave(); return renderGoals(); }
   if (at("[data-galerts]")) { const g = G.list.find(x => x.id === G.open); g.alerts = !g.alerts; Object.assign(g, gMissing(g)); gSave(); return renderGoals(); }
   if (at("#gEdit")) { const g = G.list.find(x => x.id === G.open); G.edit = { id: g.id, name: g.name, cards: g.cards.map(c => ({ ...c })), tribe: "all", rar: "all", set: "all" }; G.err = ""; return renderGoals(); }

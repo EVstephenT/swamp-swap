@@ -359,6 +359,26 @@ const SAVE_WAIT = 900;
     check(doc().bigAlerts === false, "off again");
   }
 
+  console.log("Auto agent: practice run and Targets");
+  {
+    const doc = () => JSON.parse(st.kv.get("owner:goals")), T = s => (p.d.querySelector(s) || { textContent: "" }).textContent.replace(/\s+/g, " ");
+    const sw = () => p.d.querySelector("[data-gpractice]");
+    check(sw().getAttribute("aria-checked") === "false" && /Nothing is spent/.test(T(".gprac")) && !doc().practice, "switch starts off and says nothing is spent");
+    click(p, "[data-gpractice]"); await sleep(SAVE_WAIT); const on = doc().practice;
+    check(/^\d{4}-.*Z$/.test(on) && sw().getAttribute("aria-checked") === "true" && /\d+ of \d+ cards your sets need have a Target/.test(T(".gprac")), "on: saved with its start time; says how many cards have a Target", [on, T(".gprac")]);
+    p.w.eval(`{ const g = state.g.list.find(g => gStats(g).rows.some(x => x.left > 0 && x.v > 0)); g.cards.forEach(c => { c.target = null; }); state.g.open = g.id; renderGoals(); }`);
+    const rows = () => JSON.parse(p.w.eval(`JSON.stringify(gStats(state.g.list.find(g => g.id === state.g.open)).rows.filter(x => x.left > 0 && !isPromoNum(x.num)).map(x => [x.num, x.v, x.target]))`)), fillable = rows().filter(r => r[1] > 0);
+    check(/0 of \d+ needed cards have a Target/.test(T(".gfill")) && T("#gFillGo") === "Fill " + fillable.length && !p.d.querySelector("#gFillClear"), "custom set: how many have a Target, and a Fill button", T(".gfill"));
+    const box = p.d.querySelector(`[data-gtarget="${fillable[0][0]}"]`); box.value = "0.07"; box.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+    p.d.querySelector("#gFillPct").value = "20"; if (p.d.querySelector("#gFillGo")) click(p, "#gFillGo"); await sleep(SAVE_WAIT);
+    const r = rows();
+    check(r[0] && r.find(x => x[0] === fillable[0][0])[2] === 0.07 && r.filter(x => x[1] > 0 && x[0] !== fillable[0][0]).every(x => x[2] === Math.round(x[1] * 0.8 * 1e4) / 1e4), "Fill: 20% under today's floor; a typed Target stays", r.slice(0, 4));
+    check(doc().practice === on && doc().goals.some(g => g.cards.some(c => c.target === 0.07)), "saved; the practice run's start time is unchanged");
+    click(p, "#gFillClear"); check(/Tap again/.test(T("#gFillClear")) && rows().some(x => x[2] != null), "Clear asks first"); click(p, "#gFillClear"); await sleep(SAVE_WAIT);
+    check(rows().every(x => x[2] == null), "Clear: all Targets gone");
+    p.w.eval(`state.g.open = null; renderGoals()`); click(p, "[data-gpractice]"); await sleep(SAVE_WAIT); check(doc().practice === null, "off again");
+  }
+
   console.log("Refresh picks up new buys");
   {
     p.w.eval(`state.g.view = "pl"; state.g.open = null; state.g.ledger = null; state.g.plStatus = ""; renderGoals();`); await sleep(600);

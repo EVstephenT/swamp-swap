@@ -1,7 +1,7 @@
 // Tests for passkey sign-in and private goals, with a simulated passkey (a software ES256 authenticator) and an
 // in-memory stand-in for Cloudflare KV. Run: npm test (in store/).
 import { handle } from "../src/index.js";
-import { cleanGoals, makeSetupCode, watchCards, physWatch, bigWatch, cleanCares } from "../src/goals.js";
+import { cleanGoals, makeSetupCode, watchCards, physWatch, bigWatch, cleanCares, practiceWatch } from "../src/goals.js";
 import { encodeCBOR } from "@levischuck/tiny-cbor";
 import { webcrypto as wc, createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 
@@ -214,6 +214,21 @@ const SETUP3 = await makeSetupCode(env);
 const rec = JSON.parse(env.PHYS.m.get("owner:setup")); rec.exp = Math.floor(Date.now() / 1000) - 1; env.PHYS.m.set("owner:setup", JSON.stringify(rec));
 r = await call("POST", "/auth/options", { purpose: "register", setup: SETUP3 });
 check(r.status === 403, "an expired setup code is refused");
+console.log("auto agent practice run: allowed buys");
+{
+  const m = new Map(), e = { PHYS: { async get(k, t) { const v = m.get(k); return v == null ? null : t === "json" ? JSON.parse(v) : v; }, async put(k, v) { m.set(k, v); } } };
+  const card = (num, finish, target) => ({ num, finish, target }), doc = { practice: "2026-12-27T18:00:00.000Z", invAt: "2026-12-27T18:00:00.000Z",
+    inv: { cards: [[50, [1, 1, 0, 0], [0, 0], [0, 0, 0, 0]], [23, [0, 0, 0, 0], [0, 1], [0, 0, 0, 0]], [116, [7, 0, 0, 0], [0, 0], [6, 0, 0, 0]]], promos: [], sealed: [] },
+    goals: [{ id: "a", name: "All Skulls", cards: [card(116, "any", 0.35), card(50, "any", 0.2), card(23, "any", null), card(7, "Serialized", 2), card("prm-01", "Foil", 5)], missing: [116, 50, 23, 7, "prm-01"], left: { 116: 1, 50: 2, 23: 1, 7: 1 } },
+      { id: "b", name: "Holiday", cards: [card(50, "any", 0.15), card(116, "any", 0.5)], missing: [50], left: { 50: 1 } }] };
+  m.set("owner:goals", JSON.stringify(doc)); let w = await practiceWatch(e); const k = x => w.needs.find(n => n.key === x);
+  check(w.on && w.since === doc.practice && w.needs.map(n => n.key).join() === "116|Foil,50|Foil,7|Serialized", "only cards still needed that have a Target; no promos", w);
+  check(k("116|Foil").gap && !k("50|Foil").gap && k("7|Serialized").gap, "first copies (base set gaps) are marked", w.needs);
+  check(JSON.stringify(k("50|Foil").sets) === JSON.stringify([{ goal: "All Skulls", max: 0.2, left: 2 }, { goal: "Holiday", max: 0.15, left: 1 }]) && k("116|Foil").sets.length === 1, "each set's own max price and copies; a set that has the card isn't counted");
+  m.set("owner:ledger:auto", JSON.stringify({ auto: [{ id: "os-1", num: 116, finish: "Foil", date: "2026-12-27T19:00:00.000Z" }, { id: "os-2", num: 50, finish: "Foil", date: "2026-12-27T10:00:00.000Z" }] }));
+  w = await practiceWatch(e); check(k("116|Foil").got === 1 && k("50|Foil").got === 0, "buys since his cards were last counted are included, older ones aren't");
+  delete doc.practice; m.set("owner:goals", JSON.stringify(doc)); check((await practiceWatch(e)).on === false, "off: nothing");
+}
 // The public physical-card API still works alongside
 r = await call("GET", "/p/jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY");
 check(r.status === 404 && r.body.error === "none", "physical-card API unchanged");

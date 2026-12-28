@@ -4,7 +4,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker from "./index.js";
 import { scheduledReport } from "./report.js";
-import { makeSetupCode, watchCards, physWatch, bigWatch } from "./goals.js";
+import { makeSetupCode, watchCards, physWatch, bigWatch, practiceWatch } from "./goals.js";
 import { logBuy } from "./ledger.js";
 import { logMove } from "./moves.js";
 
@@ -13,6 +13,7 @@ export class GoalsAPI extends WorkerEntrypoint {
   async watchCards() { return watchCards(this.env); }
   async physWatch() { return physWatch(this.env); }   // physical alerts: custom set cards + promos (Dec 25)
   async bigWatch() { return bigWatch(this.env); }     // big-move alerts: cards needed / held as spares (Dec 26)
+  async practiceWatch() { return practiceWatch(this.env); }   // auto agent practice run: allowed buys (Dec 27)
   async logBuy(b) { return logBuy(this.env, b); }   // one of Stephen's OpenSea purchases, for the P/L ledger → { added, base }
   async logMove(m) { return logMove(this.env, m); } // cards that left his wallet (possible redemption)
 }

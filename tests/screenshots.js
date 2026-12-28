@@ -173,6 +173,7 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.evaluate(() => localStorage.setItem("swampswap.gtoken", JSON.stringify("test-session"))); await pg.reload(); await pg.waitForTimeout(1500);
     await pg.click("#ctab-goals"); await pg.waitForTimeout(400);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10b-goals-list.png` });
+    await pg.click("[data-gpractice]"); await pg.waitForTimeout(150); await pg.locator(".gprac").screenshot({ path: `${OUT}/${name}-10g-practice.png` });
     await pg.click('[data-gopen="arcana"]'); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10c-goal-detail.png` });
     // A set of ApeFest promos: each price links to the cheapest copy's listing (Dec 27)
@@ -180,6 +181,7 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.waitForTimeout(200); await pg.locator("#goals .clist").screenshot({ path: `${OUT}/${name}-10h-promo-set.png` });
     r.noSidewaysP = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     await pg.evaluate(() => { state.g.list = state.g.list.filter(g => g.id !== "promoset"); state.g.open = "arcana"; renderGoals(); });
+    await pg.locator(".gfill").first().screenshot({ path: `${OUT}/${name}-10f-targets.png` });
     r.noSidewaysG = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     await pg.click("#gEdit"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10d-goal-editor.png` });
