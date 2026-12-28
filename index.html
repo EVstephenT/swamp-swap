@@ -523,9 +523,13 @@ a.phv:hover { text-decoration: underline; }
 .gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0 8px; }
 .gbar .fxnote { font-size: 12px; color: var(--muted); flex: 1 1 260px; }
 .gedit { font-size: 13px; }
-.cdepth { grid-column: 3 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 18px; margin-top: -4px; font-size: 13px; color: var(--muted); }
-.cdepth b, .cdepth .df { color: var(--fg); font-weight: 600; } .cdepth .dp { font-variant-numeric: tabular-nums; } .cdepth .dp > span { margin-left: 9px; white-space: nowrap; } .cdepth .dp > .df { margin-left: 2px; } .cdepth i { font-style: normal; font-size: 11px; margin-left: 1px; color: var(--muted); }
-@media (max-width: 640px) { .cdepth { grid-column: 2 / -1; flex-direction: column; } }
+.cdepth { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 2px 0 4px; font-size: 13px; color: var(--muted); }
+.cdepth .dbox { display: grid; gap: 5px; align-content: start; } .cdepth .dh { color: var(--muted); font-size: 12px; text-decoration: none; justify-self: start; } .cdepth a.dh { color: var(--you); } .cdepth a.dh:hover { text-decoration: underline; }
+.cdepth .dps { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; } .cdepth .dn { white-space: nowrap; }
+.cdepth .dp, .cdepth .dl { font-family: var(--mono); font-size: 12px; white-space: nowrap; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; color: var(--muted); text-decoration: none; } .cdepth a.dp:hover { border-color: var(--fg); }
+.cdepth b { color: var(--fg); font-weight: 600; font-size: 13px; } .cdepth em { font-style: normal; font-family: inherit; font-size: 11px; } .cdepth .df { border-color: var(--mutant); }
+.gdnote { margin: 0; font-size: 12px; color: var(--muted); }
+@media (max-width: 640px) { .cdepth { grid-column: 1 / -1; flex-direction: column; } }
 .crow.ghave { opacity: .55; }
 .gfin { font-size: 11px; border-radius: 4px; padding: 0 5px; border: 1px solid var(--line); }
 .gfin.f-any { border-color: transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--holo) border-box; }
@@ -2975,7 +2979,7 @@ function goalDetail(g) {
       <span class="meta"><span class="nm">${cardNo(x.num)} ${esc(c.name)}${promo ? ` <small class="ponly">ApeFest promo</small>` : ""}</span>
         <span class="sub"><span class="gfin f-${x.finish}">${finLabel(x.finish)}</span><span class="rar ${c.rarity}">${c.rarity}</span>
           ${x.owned ? `<span class="gown" title="Copies owned">×${x.owned}</span>` : ""}${x.have ? `<span class="gok">✓ ${st.curCopy ? copyLabel(g, st.curCopy) : "done"}</span>${later ? `<span class="gpnote">needed for ${st.active.slice(x.owned).map(c => copyLabel(g, c)).join(", ")}</span>${promo ? "" : tgt(x)}` : ""}` : promo ? `<span class="gpnote">physical only</span>` : `${tgt(x)}${under ? `<span class="gunder">🎯 under target</span>` : ""}`}</span></span>
-      <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${sol(x.v)}</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span>${depthRow(x)}</div>`;
+      <span class="cprice${off || x.v == null ? " na" : ""}">${off || promo ? "" : x.v === undefined ? "—" : x.v == null ? "no listing" : `<span>${depthSol(x.v)} SOL</span>${state.usd ? `<small>≈ ${usd(x.v)}</small>` : ""}${id ? `<a class="oslink" href="${esc(osItemUrl(id))}" target="_blank" rel="noopener">OpenSea ↗</a>` : ""}`}${off ? (x.finish === "any" ? physSmall(x.num, "any") : "") : estPick(x)}</span>${depthRow(x)}</div>`;
   }).join("");
   return `<article class="set clist">
     <div class="set-head"><h4><button type="button" class="linkish" id="gBack">← Custom sets</button> ${esc(g.name)} <span class="rng">${gSetLabel(st, g)} · ${st.have}/${g.cards.length}</span></h4>
@@ -2991,6 +2995,7 @@ function goalDetail(g) {
     ${copiesHtml(g, st)}
     ${st.done ? "" : `<div class="gest"><span class="lbl">Estimate with</span><span class="seg" role="group" aria-label="Estimate with">${Object.entries(EST).map(([k, l]) => `<button type="button" data-gest="${k}" aria-pressed="${(g.est || "digital") === k}">${l}</button>`).join("")}</span>
       <span class="fxnote">${physSnap ? "Tap D or P on a card to price just that card differently. Physical = cheapest printed copy (eBay, BAYC P2P, Grimy's) incl. stated shipping." : "Physical prices aren't available right now, so estimates use OpenSea."}${g.cards.some(c => c.src) ? ` <button type="button" class="linkish" id="gEstReset">Clear card picks</button>` : ""}</span></div>`}
+    ${st.rows.some(depthKey) ? `<p class="gdnote" id="gDepthNote" role="status">${esc(depthNote(g))}</p>` : ""}
     ${(() => { const can = st.rows.filter(gPickable); return pickRow("g", can.length, can.filter(x => state.g.picks.has(pickKey(g, x.num))).length); })()}
     ${rows}
     ${st.done ? `<div class="ctotal"><span>${gSetLabel(st, g)}</span><span>${st.complete > st.target ? `spares for ${st.complete - st.target} more` : ""}</span></div>` : (state.usd ? `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span>${estTotal(st.est)}</span></div>` : `<div class="ctotal"><span>To finish copy ${copyLabel(g, st.curCopy)} (${st.miss.length})</span><span><b>${solUsd(st.cost)}</b>${st.unl ? ` + ${st.unl} with no listing` : ""}</span></div>`)}
@@ -3075,32 +3080,49 @@ const buyBtn = (list, id) => { const n = buySplit(list).can.length; return n && 
 
 // ---------- Market depth and last sale (Stephen, Dec 27) ----------
 // "I need to know more about the depth of the market on open sea for those cards. include how many are listed and show the
-// floor + 5 deep … also show last sale price and date. all nice and concise". One line per card in an open custom set.
-// Depth is live from OpenSea (best listing per card, cheapest first; checked Dec 27 against all 6,573 listings), kept 5
-// minutes, and also refreshes the row's own floor price. Last sale = last-sales.json (built on GitHub from the complete
+// floor + 5 deep … also show last sale price and date. all nice and concise". Shown under each card in an open custom set.
+// Depth is live from OpenSea (best listing per card, cheapest first; checked Dec 27 against all 6,573 listings), kept 2
+// minutes (also read again when he comes back to the tab), and also refreshes the row's own floor price. Last sale = last-sales.json (built on GitHub from the complete
 // sales feed) plus any sales since. OpenSea's trait-filtered sales aren't used: they miss about 80%.
-const DEPTH = new Map(), DEPTH_TTL = 300000, lastSales = { at: 0, busy: null, map: null, from: null, done: false };
+const DEPTH = new Map(), DEPTH_TTL = 120000, lastSales = { at: 0, busy: null, map: null, from: null, done: false };
 const traitQ = (num, fin) => encodeURIComponent(JSON.stringify([{ traitType: "Card Number", value: String(num) }].concat(fin === ICE ? [{ traitType: "Finish", value: "Serialized" }, { traitType: "Serial", value: "1/1" }] : [{ traitType: "Finish", value: fin }])));
 const depthKey = x => isPromoNum(x.num) ? null : x.key || x.num + "|" + (x.finish === "any" ? "Foil" : x.finish === "Ice" ? ICE : x.finish);
-const depthSol = v => String(+v.toFixed(v < 0.1 ? 5 : v < 10 ? 4 : 2));
+// Prices written the way OpenSea writes them: at least 2 decimals, up to 4 (3.50, 0.197, 0.1485)
+const depthSol = v => { let t = v.toFixed(v < 0.01 ? 5 : 4); while (/\.\d{3,}$/.test(t) && t.endsWith("0")) t = t.slice(0, -1); return t; };
+// The same card and finish on OpenSea's own site, already filtered: what's listed (cheapest first), or its sales.
+// Address format read from OpenSea's own filters, Dec 27 (Card Number is a "numericTraits" range there).
+function osCardUrl(key, sales) {
+  const [num, fin] = key.split("|"), t = fin === ICE ? [{ traitType: "Finish", values: ["Serialized"] }, { traitType: "Serial", values: ["1/1"] }] : [{ traitType: "Finish", values: [fin] }], q = o => encodeURIComponent(JSON.stringify(o));
+  return `https://opensea.io/collection/${SLUG}${sales ? "/activity?activityTypes=sale&" : "?status=listed&"}traits=${q(t)}&numericTraits=${q([{ traitType: "Card Number", min: +num, max: +num }])}`;
+}
+const daysAgo = t => { const a = new Date(t * 1000), b = new Date(), n = Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000); return n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`; };
 const saleDay = t => { const d = new Date(t * 1000); return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
+// Two labelled blocks, laid out like OpenSea (Stephen, Dec 27: "I need to know it matches with open sea and … understand it at
+// a glance"): one box per listed copy in OpenSea's order, each with SOL; then the last sale. Headings open OpenSea to check.
 function depthHtml(key) {
-  const d = DEPTH.get(key), out = [];
-  if (!d) out.push("Checking OpenSea…");
-  else if (d.err) out.push("Couldn't load the listings");
-  else if (!d.n) out.push("None listed");
-  else {   // floor + the next 5; equal prices in a row are shown once with ×n
-    const run = []; for (const v of d.p.slice(0, 6)) { const s = depthSol(v), l = run[run.length - 1]; if (l && l[0] === s) l[1]++; else run.push([s, 1]); }
-    out.push(`<b>${d.n}${d.more ? "+" : ""}</b> listed${d.mine ? ` (${d.mine} yours)` : ""}: <span class="dp" title="Cheapest ${Math.min(6, d.p.length)} on OpenSea, in SOL">${run.map(([s, n], i) => `<span${i ? "" : ' class="df"'}>${s}${n > 1 ? `<i>×${n}</i>` : ""}</span>`).join("")}</span>`);
+  const d = DEPTH.get(key), fin = key.split("|")[1], F = fin === ICE ? "Cracked Ice" : fin, link = (sales, t) => `<a class="dh" href="${esc(osCardUrl(key, sales))}" target="_blank" rel="noopener">${t} ↗</a>`;
+  let a;
+  if (!d) a = `<span class="dh">${F} on OpenSea</span><span class="dn">Checking…</span>`;
+  else if (d.err) a = `${link(0, `${F} on OpenSea`)}<span class="dn">Couldn't load the listings. Tap ↻ Refresh.</span>`;
+  else if (!d.n) a = `${link(0, `${F} on OpenSea`)}<span class="dn">None for sale</span>`;
+  else {
+    const more = d.n - d.p.length, mine = d.mine - d.p.filter(l => l.mine).length;
+    a = `${link(0, `${d.n}${d.more ? "+" : ""} ${F} for sale on OpenSea`)}<span class="dps">${d.p.map((l, i) => { const t = `${i ? "" : "<em>Floor</em> "}<b>${depthSol(l.v)}</b> SOL${l.mine ? " <em>yours</em>" : ""}`, c = `dp${i ? "" : " df"}`; return l.id ? `<a class="${c}" href="${esc(osItemUrl(l.id))}" target="_blank" rel="noopener" title="Open this copy on OpenSea">${t}</a>` : `<span class="${c}">${t}</span>`; }).join("")}${more > 0 ? `<span class="dn">+${more}${d.more ? "+" : ""} more${mine > 0 ? ` (${mine} yours)` : ""}</span>` : ""}</span>`;
   }
+  let b = "";
   if (lastSales.map) {
     const l = lastSales.map[key];
-    out.push(l ? `Last sale <b>${depthSol(l[1])}</b> · ${saleDay(l[0])}` : lastSales.done ? "Never sold" : lastSales.from ? `No sale since ${saleDay(lastSales.from)}` : "");
+    b = link(1, `Last ${F} sold`) + (l ? `<span class="dps"><span class="dl"><b>${depthSol(l[1])}</b> SOL</span><span class="dn">${saleDay(l[0])} · ${daysAgo(l[0])}</span></span>` : `<span class="dn">${lastSales.done ? "Never sold" : `None since ${saleDay(lastSales.from)}`}</span>`);
   }
-  return out.filter(Boolean).map(s => `<span>${s}</span>`).join("");
+  return `<div class="dbox">${a}</div>${b ? `<div class="dbox">${b}</div>` : ""}`;
+}
+// "Checked 10:41 PM" above the cards: the oldest reading among this set's rows
+function depthNote(g) {
+  const at = gStats(g).rows.map(depthKey).filter(Boolean).map(k => DEPTH.get(k)); if (!at.length) return "";
+  return at.some(d => !d) ? "Checking OpenSea…" : `OpenSea prices checked ${new Date(Math.min(...at.map(d => d.read || d.at))).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. “Last sold” is the latest sale of any copy; the “Last sale” on an OpenSea tile is only that copy's.`;
 }
 const depthRow = x => { const k = depthKey(x); return k ? `<div class="cdepth" data-depth="${esc(k)}">${depthHtml(k)}</div>` : ""; };
-const depthPaint = key => document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth); });
+const depthPaint = key => { document.querySelectorAll("#goals [data-depth]").forEach(e => { if (!key || e.dataset.depth === key) e.innerHTML = depthHtml(e.dataset.depth); }); const n = $("#gDepthNote"), g = state.g && state.g.list.find(x => x.id === state.g.open); if (n && g) n.textContent = depthNote(g); };
 let depthBusy = false;
 async function depthLoad(g) {
   if (depthBusy) return;
@@ -3112,11 +3134,11 @@ async function depthLoad(g) {
     try {
       const j = await os(`/listings/collection/${SLUG}/best?limit=100&traits=${traitQ(num, fin)}`); if (!j || !Array.isArray(j.listings)) throw new Error("shape");
       const L = j.listings.filter(l => l.price && l.price.current && l.price.current.currency === "SOL" && (!l.status || l.status === "ACTIVE")).map(l => ({ v: Number(l.price.current.value) / 10 ** (l.price.current.decimals ?? 9), id: l.asset && l.asset.identifier, mine: !!(state.C && l.svm_order && l.svm_order.maker === state.C.addr) })).sort((a, b) => a.v - b.v);
-      d = { at: Date.now(), n: L.length, more: !!j.next, mine: L.filter(l => l.mine).length, p: L.slice(0, 6).map(l => l.v) };
+      d = { at: Date.now(), n: L.length, more: !!j.next, mine: L.filter(l => l.mine).length, p: L.slice(0, 6) };
       const v = L.length ? L[0].v : null;   // the row, estimates and totals use this newer floor too
       if (prices.get(k) !== v) { prices.set(k, v); moved = true; }
       if (L.length && L[0].id) items.set(k, L[0].id); else items.delete(k);
-    } catch (e) { d = { at: Date.now() - DEPTH_TTL + 60000, err: true }; }   // try again in a minute
+    } catch (e) { d = { at: Date.now() - DEPTH_TTL + 60000, read: Date.now(), err: true }; }   // try again in a minute
     DEPTH.set(k, d); depthPaint(k);
   });
   depthBusy = false;
@@ -3125,6 +3147,7 @@ async function depthLoad(g) {
   if (moved && !(a && a.matches && a.matches('#goals input:not([type="checkbox"])'))) renderGoals();   // (loads what's missing too) not while he's typing a Target
   else if (cur.id !== g.id) depthLoad(cur);   // he opened another set meanwhile
 }
+document.addEventListener("visibilitychange", () => { const g = !document.hidden && state.g && state.g.status === "in" && state.g.view === "goals" && state.g.open && state.g.list.find(x => x.id === state.g.open); if (g) depthLoad(g); });
 function lastLoad() {
   if (lastSales.busy || (lastSales.map && Date.now() - lastSales.at < DEPTH_TTL)) return lastSales.busy;
   return lastSales.busy = (async () => {

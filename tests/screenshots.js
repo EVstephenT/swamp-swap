@@ -30,7 +30,7 @@ const MOVES = [   // one redemption waiting for an answer, one on the way
     ...Array.from({ length: 38 }, (_, i) => ({ id: "B" + i, name: "The Skipper", num: 9, finish: "Base" })), ...Array.from({ length: 17 }, (_, i) => ({ id: "F" + i, name: "The Swamp", num: 108, finish: "Foil" })), { id: "P", name: "Mudwater Pack", num: null, finish: null, pack: true }] }];
 const GOALS = [
   { id: "arcana", name: "Arcana foils", alerts: true, est: "cheapest", sets: 3, missing: [], copies: [{ id: "ca1", status: "sold", created: "2026-12-20", listed: { date: "2027-01-02", where: "Whatnot", price: 40 }, sale: "m2" }, { id: "ca2", status: "active", created: "2026-12-26", listed: null, sale: null }, { id: "ca3", status: "active", created: "2026-12-28", listed: null, sale: null }], cards: [101, 104, 106, 108, 111, 115, 118, 119, 120].map(n => ({ num: n, finish: n === 118 ? "Serialized" : n === 120 ? "Ice" : "any", target: n === 104 ? 0.5 : null, ...(n === 111 ? { src: "digital" } : {}) })) },
-  { id: "depth", name: "Market depth", alerts: false, missing: [], cards: [25, 36, 109, 14, 60, 34, 52, 1].map(n => ({ num: n, finish: "any", target: null })) },
+  { id: "depth", name: "Market depth", alerts: false, missing: [], cards: [22, 25, 36, 109, 14, 60, 34, 52, 1].map(n => ({ num: n, finish: "any", target: null })) },
   { id: "prest", name: "Club Prestige", alerts: false, missing: [], cards: [59, 60, 61, 62, 8, 21, 22, 33].map(n => ({ num: n, finish: "any", target: null })) }];
 const REPORT = { at: "2026-12-27T14:30:46Z", usage: { input: 36854, output: 8112 }, data: {}, report: { headline: "Quiet day; two cheap Foils you need.", numbers: [], selling: [], moves: [], trends: [], dataNotes: [],
   opportunities: [[105, "Foil"], [61, "Foil"], [80, "Foil"]].map(([n, f]) => ({ num: String(n), finish: f, card: `#${n} · ${f}`, detail: "Floor under its 7-day and 30-day averages. Only 3 sales, so thin data.", price: "0.47 SOL ($28.40)" })),
@@ -47,7 +47,7 @@ const fontFiles = [["Bungee", "bungee/files/bungee-latin-400-normal.woff2", 400]
 const fontCss = fontFiles.map(([fam, f, w]) => `@font-face{font-family:'${fam}';font-weight:${w};src:url(https://fontfile.test/${f})}`).join("");
 
 // Real OpenSea numbers for these Foil cards, Dec 27 2026: [cheapest listings], how many are listed, last sale (unix s, SOL)
-const DEPTHS = { 25: [[0.1899, 0.19, 0.197, 0.197, 0.197, 0.22], 18, 1798236902, 0.1881], 36: [[0.1485, 0.1485, 0.15, 0.17, 0.17, 0.17], 15, 1798232488, 0.1484], 109: [[0.46, 0.46, 0.4653, 0.5, 0.57, 0.7], 8, 1798025874, 0.2], 14: [[0.37, 0.52, 0.54, 0.57, 1.6], 5, 1798124439, 0.297], 60: [[9.7, 100], 2, 1796173824, 5.69], 52: [[0.42, 0.42], 2, 1798241323, 0.32], 1: [[0.35, 0.47, 0.7, 0.8, 3.33], 5, 1796482561, 0.348] };
+const DEPTHS = { 22: [[3.5, 3.87, 4], 3, 1796496720, 3.45], 25: [[0.1899, 0.19, 0.197, 0.197, 0.197, 0.22], 18, 1798236902, 0.1881], 36: [[0.1485, 0.1485, 0.15, 0.17, 0.17, 0.17], 15, 1798232488, 0.1484], 109: [[0.46, 0.46, 0.4653, 0.5, 0.57, 0.7], 8, 1798025874, 0.2], 14: [[0.37, 0.52, 0.54, 0.57, 1.6], 5, 1798124439, 0.297], 60: [[9.7, 100], 2, 1796173824, 5.69], 52: [[0.42, 0.42], 2, 1798241323, 0.32], 1: [[0.35, 0.47, 0.7, 0.8, 3.33], 5, 1796482561, 0.348] };
 const LAST = { updated: "x", through: 1798420000, from: 1792000000, done: true, last: Object.fromEntries(Object.entries(DEPTHS).map(([n, d]) => [n + "|Foil", [d[2], d[3]]])) };
 const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value: String(Math.round(v * 1e9)) } } });
 
