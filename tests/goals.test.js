@@ -15,7 +15,7 @@ const SAVE_WAIT = 900;
   const physCards = {}; for (let n = 1; n <= 120; n++) { physCards[n + "|Base"] = { v: 1, low: 1, venue: "grimys", basis: "lowest_listing" }; physCards[n + "|Foil"] = { v: 10, low: 10, venue: "ebay", basis: "lowest_listing" }; }
   const physical = { updated: new Date().toISOString(), cards: physCards, urls: {}, promos: { "prm-01": { name: "Away Game", v: 165.9, low: 186.99, venue: "ebay", url: "https://mudwatercards.com/apefest-2026/prm-01-away-game", thumb: null }, "prm-08": { name: "Blissfully Unbothered", v: 70.48, low: 75, venue: "ebay", url: null, thumb: null } }, sealed: { "booster-pack": { name: "Booster Pack", v: 55.99, low: 55.99, venue: "grimys", url: null } } };
   const fetch = st.wrap(usd(fakeFetch({ wallets: { [ME]: wa, [A]: wa }, prices, items, physical })));
-  const page = (opts = {}, addr = ME) => open(`https://x.test/swap/?c=${addr}`, { fetch, store: st.url, ...opts }).ready(1300);
+  const page = (opts = {}, addr = ME, door = "signin&") => open(`https://x.test/swap/?${door}c=${addr}`, { fetch, store: st.url, ...opts }).ready(1300);
   const G = p => p.d.querySelector("#goals");
   const click = (p, sel) => { const e = p.d.querySelector(sel); if (!e) throw new Error("missing " + sel); e.click(); };
 
@@ -23,6 +23,12 @@ const SAVE_WAIT = 900;
   const other = await page({}, A);
   check(other.d.querySelector("#ctab-goals").hidden && !G(other).textContent.trim(), "another wallet: no Goals tab, nothing rendered");
   check(!st.calls.some(c => /\/goals|\/auth/.test(c.url)), "…and nothing is asked of the goals service");
+
+  const guest = await page({ passkey: fakePasskey() }, ME, ""), away = e => e.closest("[hidden]") || e.closest("script, style");
+  check(guest.d.querySelector("#ctab-goals").hidden && !G(guest).textContent.trim() && !st.calls.some(c => /\/goals|\/auth/.test(c.url)), "someone else opening Stephen's wallet: no tab, no sign-in box, nothing asked");
+  const seen = [...guest.d.querySelectorAll("body *")].filter(e => !e.children.length && !away(e)).map(e => e.textContent + " " + (e.title || "")).join(" "); check(/Cost to complete/.test(seen) && !/custom sets?/i.test(seen), "…and custom sets aren't mentioned anywhere they can see", seen.match(/.{40}custom set.{40}/i));
+  const plain = await open("https://x.test/swap/?signin", { fetch, store: st.url, passkey: fakePasskey() }).ready(1500);
+  check(!G(plain).hidden && plain.d.querySelector("#gSignIn") && !/signin/.test(plain.w.location.href), "the ?signin address: opens his sign-in, and leaves the address bar", plain.w.location.href);
 
   console.log("first visit: set up a passkey");
   const pk = fakePasskey();
@@ -480,11 +486,11 @@ const SAVE_WAIT = 900;
   click(p4, "#gDel"); await sleep(200);
   check(st.goals().length === 0 && /No custom sets yet/.test(G(p4).textContent), "second tap deletes it online");
   click(p4, "#gOut");
-  check(!p4.w.localStorage.getItem("swampswap.gtoken") && /Your custom sets are private/.test(G(p4).textContent), "Sign out forgets the session");
-  const p5 = await page({ passkey: pk, storage: { "swampswap.gtoken": JSON.stringify("l.1.x.bad") } });
-  p5.d.querySelector("#ctab-goals").click(); await sleep(200);
+  check(!p4.w.localStorage.getItem("swampswap.gtoken") && p4.d.querySelector("#ctab-goals").hidden && !G(p4).textContent.trim() && !p4.w.localStorage.getItem("swampswap.owner"), "Sign out forgets the session and hides the tab");
+  const p5 = await page({ passkey: pk, storage: { "swampswap.gtoken": JSON.stringify("l.1.x.bad") } }, ME, "");
+  p5.d.querySelector("#ctab-goals").click(); await sleep(200); check(!p5.d.querySelector("#ctab-goals").hidden, "his own browser keeps the tab when the 30 days are up");
   check(/Your custom sets are private/.test(G(p5).textContent), "a bad or expired session goes back to sign in");
 
-  for (const x of [other, p, p2, p3, p4, p5]) check(!x.errs.length, "no page errors", x.errs);
+  for (const x of [other, guest, plain, p, p2, p3, p4, p5]) check(!x.errs.length, "no page errors", x.errs);
   done("goals");
 })();

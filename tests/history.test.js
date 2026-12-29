@@ -24,7 +24,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", BOB = "BobBobBobBobBob
     if (u === "sales.json") return J({ w, s: rows });
     if (u.includes("/best")) return J({ listings: [] }); if (u.includes("event_type=sale")) return J({ asset_events: [], next: null });
     return net0(u, o); };
-  const st = await fakeStore("https://store.test"), p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: fakePasskey() }).ready(1300);
+  const st = await fakeStore("https://store.test"), p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: fakePasskey() }).ready(1300);
   const $ = s => p.d.querySelector(s), T = e => e ? e.textContent.replace(/\s+/g, " ").trim() : "", G = () => T($("#goals")), click = s => { const e = $(s); if (!e) throw new Error("nothing to click: " + s); e.click(); }, set = (s, v) => { const e = $(s); if (!e) throw new Error("no field " + s); e.value = v; for (const k of ["input", "change"]) e.dispatchEvent(new p.w.Event(k, { bubbles: true })); };
   const saved = () => JSON.parse(st.kv.get("owner:history") || "null"), card = n => { const b = [...p.d.querySelectorAll("#goals .plsum .plcards > div")].find(d => T(d).startsWith(n)); return b && b.querySelector("b").textContent; };
   click("#ctab-goals"); click("#gSignIn"); await sleep(200); $("#gSetupIn").value = await st.setupCode(); click("#gSetupGo"); await sleep(600);

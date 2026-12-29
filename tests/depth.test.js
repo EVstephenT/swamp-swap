@@ -17,7 +17,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Mat
     return base(u, o);
   };
   const st = await fakeStore("https://store.test"), pk = fakePasskey();
-  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
+  const p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
   const $ = s => p.d.querySelector(s), txt = e => e ? e.textContent.replace(/\s+/g, " ").trim() : "", row = n => [...p.d.querySelectorAll("#goals .crow")].find(r => txt(r).includes(`#${n} `)), boxes = n => [...((row(n) && row(n).querySelectorAll(".dbox")) || [])], dep = n => boxes(n).map(b => txt(b.querySelector(".dh")) + ": " + [...b.querySelectorAll(".dp, .dl, .dn")].map(txt).join(" | ")).join(" // ");
   const d = t => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   check(calls.best.length === 0 && calls.ev.length === 0, "nothing extra is loaded for visitors, or until a custom set is open");

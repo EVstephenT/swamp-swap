@@ -773,7 +773,7 @@ a.phv:hover { text-decoration: underline; }
       <div class="srcs"><span class="lbl">Count</span><span class="seg" role="group" aria-label="Which cards to count">
         <button type="button" data-src="digital" aria-pressed="true" title="Cards in your wallet">Digital</button><button type="button" data-src="both" aria-pressed="false" title="Wallet cards plus the physical cards you marked">Both</button><button type="button" data-src="physical" aria-pressed="false" title="Only the physical cards you marked">Physical only</button></span>
         <span class="pcount" id="physCount"></span>
-        <span class="crefresh"><button type="button" class="btn small" id="cRefresh" title="Re-read your wallet, prices, physical cards, P/L and custom sets now">↻ Refresh</button><small id="cRefreshNote" aria-live="polite"></small></span></div>
+        <span class="crefresh"><button type="button" class="btn small" id="cRefresh" title="Re-read your wallet, prices and physical cards now">↻ Refresh</button><small id="cRefreshNote" aria-live="polite"></small></span></div>
       <div id="physSync"></div>
       <p class="pnote" id="cNote"></p>
     </div>
@@ -2226,7 +2226,12 @@ const GFIN = { any: "Any foil", Serialized: "Serialized", Ice: "Cracked Ice 1/1"
 const PFIN = { Base: "Base", Foil: "Foil" };   // promo cards in custom sets
 const finLabel = f => GFIN[f] || PFIN[f] || f;
 Object.assign(state, { g: { view: "goals", ledger: null, plStatus: "", plForm: null, plErr: "", plShowHidden: false, token: store.get("gtoken", ""), list: null, status: store.get("gtoken", "") ? "idle" : "out", err: "", open: null, edit: null, sort: "asc", picks: new Set(), repPicks: new Set(), repSrc: {}, justBought: [], justLogged: [], practice: false, fillBy: store.get("fillby", "low"), fillAll: false, fillPct: 10, setup: false, backup: false, newKey: "" } });
-const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE);
+// The tab shows only on Stephen's own browsers (Dec 29: "that tab does not show up for anyone else until further notice"): one that is
+// signed in, one that was before (so he can get back in when the 30 days are up; Sign out forgets it), or one opened with ?signin,
+// his way in on a new device. This only hides the door: the store still needs his passkey for everything behind it.
+const setsHere = () => !!(state.g.token || state.g.door || store.get("owner", false));
+const isGoalsOwner = () => !!(state.C && state.C.addr === GOALS_WALLET && STORE && setsHere());
+if (state.g.token) store.set("owner", true);
 
 // base64url <-> bytes, and the passkey options/response conversion (WebAuthn wants bytes; the server speaks base64url)
 const gB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -2248,7 +2253,7 @@ async function gApi(path, method = "GET", body) {
   return { ok: r.ok, status: r.status, j };
 }
 function gSignedOut(msg = "") { state.g.moves = null; state.g.justBought = []; state.g.justLogged = []; state.g.ledger = null; state.g.hist = undefined; state.g.histPrev = null; state.g.histF = null; plBase = null; plLast = null; state.g.plForm = null; renderPlBox(); state.g.token = ""; try { localStorage.removeItem("swampswap.gtoken"); } catch (e) {} state.g.list = null; state.g.status = "out"; state.g.err = msg; }
-function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
+function gSignedIn(token) { state.g.token = token; store.set("gtoken", token); store.set("owner", true); state.g.status = "loading"; state.g.err = ""; state.g.setup = false; state.g.backup = false; gLoad(); }
 const passkeysOk = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
 const gErr = e => e && e.name === "NotAllowedError" ? "Cancelled, or that passkey isn't saved on this device." : "Something went wrong. Try again.";
 async function gSignIn() {
@@ -2995,7 +3000,7 @@ function renderGoals() {
   const pl = G.view === "pl", dash = G.view === "dash";
   const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets, Dashboard, P/L or Market & Ask"><button type="button" data-gview="goals" aria-pressed="${!pl && !dash && G.view !== "ask"}">Custom sets</button><button type="button" data-gview="dash" aria-pressed="${dash}">Dashboard</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button><button type="button" data-gview="ask" aria-pressed="${G.view === "ask"}">Market &amp; Ask</button></span>
     ${G.view === "ask" || dash ? "" : pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button><button type="button" class="btn small" id="orNew">+ Add an order</button><button type="button" class="btn small" id="orGift">+ Log a gift</button><button type="button" class="btn small" id="trNew">+ Log a trade</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
-    <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
+    <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut" title="Also hides this tab in this browser. To come back: swamp.onehundred8.com/?signin">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}${G.plDone ? `<p class="psync ok" role="status">${esc(G.plDone)}</p>` : ""}`;
   if ((pl || dash) && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
@@ -4510,7 +4515,7 @@ document.addEventListener("click", e => {
   if (at("#gSetupGo")) return gSetupPasskey($("#gSetupIn").value);
   if (at("#gKeyShow")) { G.backup = true; renderGoals(); const i = $("#gKeyIn"); if (i) i.focus(); return; }
   if (at("#gKeyGo")) return gUseKey($("#gKeyIn").value);
-  if (at("#gOut")) { gSignedOut(); G.open = null; return renderGoals(); }
+  if (at("#gOut")) { gSignedOut(); G.door = false; try { localStorage.removeItem("swampswap.owner"); } catch (e) {} G.open = null; return renderGoals(); }
   if (at("#gBackup")) { gApi("/auth/backup", "POST", {}).then(r => { if (r.ok) { G.newKey = r.j.key; renderGoals(); } }); return; }
   if (at("#gCopyKey")) return copyText(G.newKey, "#gCopyKey", "Copied");
   if (at("#gKeyDone")) { G.newKey = ""; return renderGoals(); }
@@ -5006,7 +5011,7 @@ function cpYours(cp) {
     ${cpBuys(cp, mine)}
     ${mine && !floor ? `<div class="cpbuy"><span></span>${cpGot(cp)}</div>` : ""}
     ${mine && floor ? `<div class="cpbuy"><span>${gap ? `You don't have a ${F} yet, so the first one goes to your ${mainName(n, fin)}${need.length ? ` and the next to ${esc(need[0].g.name)}` : ""}.` : need.length ? `Your next ${F} goes to ${esc(need[0].g.name)}.` : `No custom set needs another ${F}.`}</span><span class="cpacts">${cpGot(cp)}<button type="button" class="btn primary" id="cpBuy">Review and buy</button></span></div>` : ""}
-    ${cp.own && cp.mine && !mine && (G.status === "out" || !G.token) ? `<p class="gdnote"><a href="${esc(cp.home)}">Sign in under Custom sets</a> to see your sets, Target and cost here.</p>` : cp.own && cp.mine && !mine ? `<p class="gdnote">${G.status === "error" ? "Couldn't load your custom sets just now." : "Loading your custom sets…"}</p>` : ""}</section>`;
+    ${cp.own && cp.mine && !mine && (G.status === "out" || !G.token) ? !setsHere() ? "" : `<p class="gdnote"><a href="${esc(cp.home)}">Sign in under Custom sets</a> to see your sets, Target and cost here.</p>` : cp.own && cp.mine && !mine ? `<p class="gdnote">${G.status === "error" ? "Couldn't load your custom sets just now." : "Loading your custom sets…"}</p>` : ""}</section>`;
 }
 // "I bought it" and what he has already logged for this card, each with Edit
 function cpGot(cp) {
@@ -5085,6 +5090,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
     if (q.get("c")) pendingKey = { addr: q.get("c"), code: q.get("k") };
     q.delete("k"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
   }
+  if (q.has("signin")) {   // Stephen's private way in on a new device; taken out of the address bar right away
+    state.g.door = true; q.delete("signin"); if (!q.get("c") && !q.get("card")) { q.delete("a"); q.delete("b"); q.set("c", GOALS_WALLET); }
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+  }
   if (q.get("a")) $("#addrA").value = q.get("a");
   if (q.get("b")) $("#addrB").value = q.get("b");
   if (q.get("an")) $("#nameA").value = q.get("an");
@@ -5100,7 +5109,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
   state.pendingOffer = q.get("o") ? decodeOffer(q.get("o")) : null;
   if (q.get("p") === "1") state.physTrade = true;   // offer link made with physical cards included
   if (q.get("a") && q.get("b")) compare(true);
-  else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; setMode("c"); showCollection(true); }
+  else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; setMode("c"); const shown = showCollection(true); if (state.g.door) shown.then(() => { if (isGoalsOwner()) { showCTab("goals"); renderGoals(); } }); }
 })();
 </script>
 </body>

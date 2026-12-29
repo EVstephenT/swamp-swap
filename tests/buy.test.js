@@ -51,7 +51,7 @@ const le = v => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); retu
       ts.forEach(t => { if (!(ph.miss || []).includes(t.asset)) world.owner[t.asset] = ME; }); return { signatures: ts.map(t => "sig" + t.asset) }; } };
 
   const st = await fakeStore("https://store.test"), pk = fakePasskey();
-  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
+  const p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
   const $ = s => p.d.querySelector(s), ev = x => JSON.parse(p.w.eval(`JSON.stringify(${x})`)), click = s => { const e = $(s); if (!e) throw new Error("missing " + s); e.click(); }, txt = e => e ? e.textContent.replace(/\s+/g, " ").trim() : "";
   p.w.TextEncoder = p.w.TextEncoder || TextEncoder; p.w.TextDecoder = p.w.TextDecoder || TextDecoder; p.w.eval(LIB + ";window.solanaWeb3 = solanaWeb3;"); p.w.eval("BUY.wait = 600; BUY.poll = 60;");
   check(!$("#gBuy") && !$("#repBuy"), "not signed in: no Buy button anywhere");

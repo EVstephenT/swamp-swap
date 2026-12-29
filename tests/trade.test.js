@@ -24,7 +24,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   st.env.ANTHROPIC_API_KEY = "sk-test";
 
   const pk = fakePasskey();
-  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch, store: st.url, passkey: pk }).ready(1300);
+  const p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch, store: st.url, passkey: pk }).ready(1300);
   const G = () => p.d.querySelector("#goals");
   const click = sel => { const e = p.d.querySelector(sel); if (!e) throw new Error("missing " + sel); e.click(); };
   const setv = (sel, v) => { const e = p.d.querySelector(sel); e.value = v; e.dispatchEvent(new p.w.Event("change", { bubbles: true })); };

@@ -57,9 +57,11 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY", day = 86400, now = Mat
   const y = T([...v.d.querySelectorAll("#cardpage .cpx")].find(x => /wallet/.test(T(x.querySelector("h2")))));
   check(/In stitches' wallet/.test(y) && /Digital Foil1/.test(y) && !/Target|You paid|Only you|Review and buy|Main Collection/.test(y), "a wallet link shows counts only: no sets, Target, cost or Buy", y);
   check(!v.d.querySelector("#cpBuy, [data-cptarget]"), "no private controls in the page");
+  const gm = await open(url(`card=110&f=foil&c=${ME}`), { fetch: st.wrap(net), store: st.url, storage: { "swampswap.me": JSON.stringify({ name: "x", addr: ME }) } }).ready(900);
+  check(!/custom sets?/i.test(T(gm.d.querySelector("#cardpage"))), "a visitor who saved Stephen's wallet as theirs isn't told about custom sets either", T(gm.d.querySelector("#cardpage")).slice(0, 300));
 
   console.log("Stephen, signed in");
-  const pk = fakePasskey(), m = await open(url(`c=${ME}`), { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300), M = q => m.d.querySelector(q);
+  const pk = fakePasskey(), m = await open(url(`signin&c=${ME}`), { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300), M = q => m.d.querySelector(q);
   M("#ctab-goals").click(); M("#gSignIn").click(); await sleep(200); M("#gSetupIn").value = await st.setupCode(); M("#gSetupGo").click(); await sleep(600);
   m.w.eval(`{ const g = { id: "skulls1", alerts: false, name: "All Skulls", cards: [{ num: 110, finish: "any", target: null }, { num: 109, finish: "any", target: 0.4 }] }; gCopiesOf(g); state.g.list.push(g); state.g.open = g.id; gSave(true); renderGoals(); }`); await sleep(300);
   const nm = M("#goals .crow .cardname"), pic = M("#goals .crow .cardpic");

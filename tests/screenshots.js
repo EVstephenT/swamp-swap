@@ -170,7 +170,7 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.locator("#cbinder .cctl").screenshot({ path: `${OUT}/${name}-9b-enter-code.png` });
     r.otherBrowser = await pg.evaluate(() => document.querySelector("#physCount").textContent);
     // Goals (Stephen's wallet): signed out, then signed in (session seeded; the passkey itself can't run here)
-    await pg.goto(`https://site.test/?c=${ME}`); await pg.waitForTimeout(1500);
+    await pg.goto(`https://site.test/?signin&c=${ME}`); await pg.waitForTimeout(1500);
     await pg.click("#ctab-goals"); await pg.waitForTimeout(200);
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10a-goals-signed-out.png` });
     r.goalsTabs = await pg.evaluate(() => { const t = document.querySelector("#ctabs"); return t.scrollWidth <= t.clientWidth + 1; });

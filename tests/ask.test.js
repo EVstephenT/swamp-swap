@@ -27,7 +27,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   };
 
   const pk = fakePasskey();
-  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch, store: st.url, passkey: pk }).ready(1300);
+  const p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch, store: st.url, passkey: pk }).ready(1300);
   const G = () => p.d.querySelector("#goals");
   const click = sel => { const e = p.d.querySelector(sel); if (!e) throw new Error("missing " + sel); e.click(); };
   p.d.querySelector("#ctab-goals").click();

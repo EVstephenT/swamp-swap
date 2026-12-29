@@ -13,7 +13,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   const cards = {}; for (let n = 1; n <= 120; n++) { cards[n + "|Base"] = { v: 2, low: 3, venue: "grimys" }; cards[n + "|Foil"] = { v: 14, low: 15, venue: "ebay" }; }
   const physical = { updated: new Date().toISOString(), cards, urls: {}, promos: {}, sealed: {} };
   const pk = fakePasskey();
-  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(usd(fakeFetch({ wallets: { [ME]: wa }, prices, items, physical }))), store: st.url, passkey: pk }).ready(1300);
+  const p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch: st.wrap(usd(fakeFetch({ wallets: { [ME]: wa }, prices, items, physical }))), store: st.url, passkey: pk }).ready(1300);
   const $ = s => p.d.querySelector(s), G = () => $("#goals"), ev = x => JSON.parse(p.w.eval(`JSON.stringify(${x})`));
   const click = s => { const e = $(s); if (!e) throw new Error("missing " + s); e.click(); };
   // Cards from the fixture wallet: two he has no foil of (one goes in a custom set, one is only a Main Collection gap), and one

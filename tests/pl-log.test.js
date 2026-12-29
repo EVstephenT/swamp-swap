@@ -8,7 +8,7 @@ const ME = "jEBVh4phvLa13TZJorPaBdCEVeZR3F59eqaoVu5GrmY";
   const base = fakeFetch({ wallets: { [ME]: wa }, prices: { "110|Foil": 0.5, "84|Foil": 0.3 }, physical });
   const net = async (u, o) => typeof u === "string" && u.includes("coingecko") ? J({ solana: { usd: 50 } }) : typeof u === "string" && u.includes("/best") ? J({ listings: [] }) : typeof u === "string" && u.includes("event_type=sale") ? J({ asset_events: [], next: null }) : base(u, o);
   const st = await fakeStore("https://store.test"), pk = fakePasskey(), T = e => e ? e.textContent.replace(/\s+/g, " ").trim() : "";
-  const p = await open(`https://x.test/swap/?c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
+  const p = await open(`https://x.test/swap/?signin&c=${ME}`, { fetch: st.wrap(net), store: st.url, passkey: pk }).ready(1300);
   const kit = p => { const $ = s => p.d.querySelector(s); return { $, click: s => { const e = $(s); if (!e) throw new Error("nothing to click: " + s); e.click(); }, set: (id, v) => { const e = $("#" + id); if (!e) throw new Error("no field " + id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new p.w.Event("input", { bubbles: true })); e.dispatchEvent(new p.w.Event("change", { bubbles: true })); }, box: () => T($("#plBox")) }; };
   const { $, click, set, box } = kit(p), man = () => st.ledger().manual, phys = (id, k) => p.w.eval(`isPromoNum(${JSON.stringify(id)}) ? promoCount(${JSON.stringify(id)}, "${k}") : physOf(${JSON.stringify(id)}).${k}`);
   click("#ctab-goals"); click("#gSignIn"); await sleep(200); $("#gSetupIn").value = await st.setupCode(); click("#gSetupGo"); await sleep(600);
