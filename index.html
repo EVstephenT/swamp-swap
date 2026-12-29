@@ -437,6 +437,9 @@ body.buying { overflow: hidden; }
 .pltable th, .pltable td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
 .pltable th:first-child, .pltable td:first-child { text-align: left; font-family: inherit; }
 .pltable th { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.dashrow, .dashrow b, .dashrow b a { color: var(--fg); } .dashrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.dashrow img { border-radius: 5px; width: 44px; height: auto; } .dashrow small { display: block; color: var(--muted); font-size: 12px; } .dnum { text-align: right; font-family: var(--mono); } .dnum b { font-size: 14px; } .dnum .dgain { display: block; } .dnum .dgain.plup, .dgain.plup small { color: #7ee29b; } .dnum .dgain.pldown, .dgain.pldown small { color: #ff8a8a; } .dgain small { display: inline; }
+.dlist .ctools { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 8px; } .dlist #dMore { margin-top: 12px; } .dtodo { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; margin-top: 12px; } .dtodo ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .plrow { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto 150px auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .plrow small { display: block; color: var(--muted); font-size: 11.5px; }
 .pld { font-family: var(--mono); font-size: 12px; color: var(--muted); }
@@ -454,7 +457,9 @@ body.buying { overflow: hidden; }
 @media (max-width: 640px) {
   .plrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "what amt" "date act" "goal goal"; }
   .plrow .plwhat { grid-area: what; } .plrow .plamt { grid-area: amt; } .plrow .pld { grid-area: date; } .plrow .plact { grid-area: act; text-align: right; } .plrow .plgoal { grid-area: goal; }
-  .pltable th:nth-child(2), .pltable td:nth-child(2) { display: none; }
+  .pltable:not(.dt) th:nth-child(2), .pltable:not(.dt) td:nth-child(2) { display: none; }
+  .pltable.dt { font-size: 12.5px; } .pltable.dt th, .pltable.dt td { padding: 7px 3px; } .pltable.dt td:not(:first-child) { font-size: 12px; vertical-align: top; } .pltable.dt th { font-size: 10.5px; letter-spacing: 0; }
+  .gviews { display: flex; width: 100%; } .gviews button { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; }
 }
 .gbase .gbrows { display: grid; gap: 6px; }
 .gmoves .mvrow { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
@@ -2987,14 +2992,15 @@ function renderGoals() {
   }
   if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your custom sets…</p>`; return; }
   if (G.edit) return renderGoalEditor(box);
-  const pl = G.view === "pl";
-  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets, P/L or Market & Ask"><button type="button" data-gview="goals" aria-pressed="${!pl && G.view !== "ask"}">Custom sets</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button><button type="button" data-gview="ask" aria-pressed="${G.view === "ask"}">Market &amp; Ask</button></span>
-    ${G.view === "ask" ? "" : pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button><button type="button" class="btn small" id="orNew">+ Add an order</button><button type="button" class="btn small" id="orGift">+ Log a gift</button><button type="button" class="btn small" id="trNew">+ Log a trade</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
+  const pl = G.view === "pl", dash = G.view === "dash";
+  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets, Dashboard, P/L or Market & Ask"><button type="button" data-gview="goals" aria-pressed="${!pl && !dash && G.view !== "ask"}">Custom sets</button><button type="button" data-gview="dash" aria-pressed="${dash}">Dashboard</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button><button type="button" data-gview="ask" aria-pressed="${G.view === "ask"}">Market &amp; Ask</button></span>
+    ${G.view === "ask" || dash ? "" : pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button><button type="button" class="btn small" id="orNew">+ Add an order</button><button type="button" class="btn small" id="orGift">+ Log a gift</button><button type="button" class="btn small" id="trNew">+ Log a trade</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
     ${G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : ""}${G.plDone ? `<p class="psync ok" role="status">${esc(G.plDone)}</p>` : ""}`;
-  if (pl && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
+  if ((pl || dash) && !G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; }
   if (pl) { box.innerHTML = top + renderPL(); return; }
+  if (dash) { box.innerHTML = top + renderDash(); return; }
   if (G.view === "ask") { if (!G.report && !G.reportStatus) { reportLoad(); } box.innerHTML = top + renderAsk(); return; }
   const open = G.open && G.list.find(g => g.id === G.open);
   if (open) { if (!G.ledger && G.plStatus !== "loading" && G.plStatus !== "error") { plLoad(); return; } box.innerHTML = top + goalDetail(open); renderGoalPick(); depthLoad(open); return; }
@@ -3488,7 +3494,7 @@ async function plLoad() {
   const [r, h] = await Promise.all([gApi("/ledger"), gApi("/history")]);
   if (h.ok && (h.j.packs || h.j.none) && !(G.hist && (G.hist.updated || "") > (h.j.updated || ""))) G.hist = h.j;   // his wallet history; a late answer never replaces a newer one
   if (!r.ok) { if (state.g.status !== "out") { G.plStatus = "error"; renderGoals(); } return; }
-  plTake(r.j); G.plStatus = "in"; renderGoals(); if (G.view === "pl") histUpdate();
+  plTake(r.j); G.plStatus = "in"; renderGoals(); if (G.view === "pl" || G.view === "dash") histUpdate();
 }
 // The ledger is saved whole, so two tabs or devices could overwrite each other (Dec 28). plBase is what the store had when
 // this page last read or saved it. Saving sends its `updated`; if someone saved since, the store answers 409 with its
@@ -3683,7 +3689,7 @@ document.addEventListener("click", e => {
     return renderGoals();
   }
   if (at("[data-askq]")) { const ta = $("#askQ"); if (ta) { ta.value = at("[data-askq]").dataset.askq; G.askQ = ta.value; ta.focus(); } return; }
-  if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plDone = ""; if (G.view === "pl" && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
+  if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plDone = ""; if (G.view === "dash") dashLoad(); if ((G.view === "pl" || G.view === "dash") && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
   if (at("#plRetry")) return plLoad();
   if (at("#plAddBuy") || at("#plAddSell") || at("#plAddCost")) return plShow(plBlank(at("#plAddSell") ? "sell" : at("#plAddCost") ? "cost" : "buy"));
   if (at("#orNew") || at("#orGift")) return plShow(orBlank(at("#orNew") ? "order" : "gift"));
@@ -3717,6 +3723,135 @@ document.addEventListener("change", e => {
   if (t.classList.contains("plpick") && t.value === "") return;   // "Pick a goal…" placeholder: nothing chosen yet
   if (m) { m.goal = goal; m.copy = null; if (goal) delete m.base; } else G.ledger.assign[id] = Object.assign({ hidden: false }, G.ledger.assign[id], { goal, copy: null });
   plSave(); renderGoals();
+});
+
+// ---------- Dashboard: what he holds, cost against worth (Stephen, Dec 28) ----------
+// Worth (his choice): "Typical sale, after fees". Digital = the typical sale of the last 30 days (60 if few), else the floor, minus
+// OpenSea's fee. Physical, promos and sealed = MudwaterCards' value (often only the cheapest copy for sale, and it says so), minus
+// Whatnot's percentage; its $0.30 per order is left out. Overall = P/L's money in minus money out, plus the worth of what's left.
+// Costs: ripped cards by asset id; buys and trades from P/L; redeemed cards take their digital cost and a share of the fee with
+// them. When a card leaves, copies without a known cost go first, then the oldest. A ripped sealed box's cost is shared by today's
+// worth over the physical foils and Rare+ that have no other cost (his choice); commons and uncommons are $0 until he recounts them.
+const DSRC = { rip: "Ripped digital packs", trade: "Trades", redeem: "Redeemed to physical", box: "Ripped sealed boxes", none: "No cost logged yet" }, bigCard = (n, f) => !isPromoNum(n) && (f === "Foil" || !["Common", "Uncommon"].includes(CARD[n].rarity));
+const dKey = (kind, num, fin) => kind[0] + "|" + num + "|" + fin, dPhysNet = () => 1 - feeModel("Whatnot").a, dDigNet = () => 1 - feeModel("OpenSea").a;
+function dashPrice(kind, num, fin) {   // one copy, USD: { v, net, how, typ, floor }
+  if (kind === "physical") { const e = isPromoNum(num) ? promoInfo(num) : physP.get(num + "|" + fin), v = e ? e.v ?? e.low ?? null : null; return { v, net: v == null ? null : v * dPhysNet(), how: v == null ? null : !e.basis || e.basis === "lowest_listing" ? "asking" : e.basis === "few_sales" ? "few" : "sales", low: e ? e.low ?? null : null }; }
+  const k = num + "|" + fin, t = typOf(k), floor = prices.get(k) ?? null, x = t && t.v != null ? t.v : floor, rate = state.usd && state.usd.rate, v = x == null || !rate ? null : x * rate;
+  return { v, net: v == null ? null : v * dDigNet(), how: v == null ? null : t && t.v != null ? "typical" : "floor", typ: t && t.v, n: t && t.n, floor };
+}
+function dashData() {
+  const G = state.g, H = G.hist && G.hist.packs ? G.hist : hEmpty(), all = plEntries().filter(e => !e.hidden), L = new Map(), outs = new Map(), sold = new Map(), byId = new Map(), last = new Map();
+  const at = (m, k) => { if (!m.has(k)) m.set(k, []); return m.get(k); }, seen = (id, t, d) => { const x = last.get(id); if (!x || t >= x[0]) last.set(id, [t, d]); }, gone = id => (last.get(id) || [])[1] === -1;
+  for (const g of H.groups) { g.in.forEach(i => i[1] && seen(i[0], i[4], 1)); g.out.forEach(i => i[1] && seen(i[0], i[4], -1)); } for (const x of H.sales) seen(x.id, x.t, -1);
+  // Digital cards known by asset id: pulls, and cards that came in a trade
+  const each = e => (e.usd == null ? null : (e.usd + (e.fees || 0)) / e.qty), hc = histCost(H);
+  for (const R of hc.rips) for (const c of R.cards) byId.set(c.id, { num: c.num, fin: c.finish, cost: c.cost, src: "rip", t: R.t });
+  const byTrade = new Set(H.groups.map(g => g.trade).filter(Boolean));
+  for (const g of H.groups) if (g.trade) for (const i of g.in) if (i[1] && !byId.has(i[0])) { const e = all.find(e => e.trade === g.trade && e.type === "buy" && e.kind === "digital" && e.num === i[1] && e.finish === i[2]); if (e) byId.set(i[0], { num: i[1], fin: i[2], cost: each(e), src: "trade", t: i[4] }); }
+  for (const [id, x] of byId) if (!gone(id)) at(L, dKey("digital", x.num, x.fin)).push({ ...x, id });
+  // Everything else bought, from P/L; and what left
+  const T = e => Date.parse(e.time) / 1000 || 0, srcOf = e => e.trade ? "trade" : e.market || "Other", way = [];
+  for (const e of all) {
+    if (!e.num) continue; const k = dKey(e.kind, e.num, e.finish);
+    if (e.type === "buy" && !(e.kind === "digital" && e.trade && byTrade.has(e.trade))) for (let i = 0; i < e.qty; i++) (e.way && !e.phys && e.kind === "physical" ? way : at(L, k)).push({ num: e.num, fin: e.finish, cost: each(e), src: srcOf(e), t: T(e) });
+    if (e.type === "sell" && e.kind === "physical") for (let i = 0; i < e.qty; i++) at(outs, k).push({ t: T(e), e });
+  }
+  const extra = new Map(); for (const g of H.groups) for (const i of g.out) if (i[1] && !byId.has(i[0]) && gone(i[0])) extra.set(i[0], [i[1], i[2], i[4], null]);
+  for (const x of H.sales) { const e = all.find(e => e.id === "hs-" + x.id.slice(0, 40)), b = byId.get(x.id); if (!b) extra.set(x.id, [x.num, x.finish, x.t, e]); else if (e) at(sold, e.id).push(b.cost); }
+  for (const [n, f, t, e] of extra.values()) at(outs, dKey("digital", n, f)).push({ t, e });
+  // Redemptions: the digital card's cost and a share of the fee move to the physical card
+  for (const b of G.moves || []) if (b.status === "redeemed" || b.status === "arrived") {
+    const fee = all.filter(e => e.type === "cost" && (e.note || "").startsWith("Redemption") && e.note.includes(shortAddr(b.to))).reduce((t, e) => t + (e.usd || 0) + (e.fees || 0), 0) / b.items.length;
+    for (const i of b.items) if (i.num && i.finish) { const x = byId.get(i.id), u = { num: i.num, fin: i.finish === "Base" ? "Base" : "Foil", cost: x && x.cost != null ? x.cost + fee : null, src: "redeem", t: b.time }; if (b.status === "arrived") at(L, dKey("physical", u.num, u.fin)).push(u); else way.push(u); }
+  }
+  // What he has now, card by card
+  const have = new Map(), put = (kind, num, fin, n) => n > 0 && have.set(dKey(kind, num, fin), { kind, num, fin, n, units: [] });
+  if (state.C) for (const [n, f] of state.C.cards) for (const k in f) put("digital", n, k, f[k]);
+  for (const c of DATA.cards) { const x = physOf(c.number); put("physical", c.number, "Base", x.b); put("physical", c.number, "Foil", x.f); }
+  for (const q of PROMOS) { put("physical", q.id, "Base", promoCount(q.id, "b")); put("physical", q.id, "Foil", promoCount(q.id, "f")); }
+  const open = [];   // copies with no cost of their own that a ripped box could have given
+  for (const k of new Set([...have.keys(), ...outs.keys()])) {
+    const [k0, n0, fin] = k.split("|"), num = isPromoNum(n0) ? n0 : Number(n0), kind = k0 === "d" ? "digital" : "physical", h = have.get(k), O = (outs.get(k) || []).sort((a, b) => a.t - b.t), known = (L.get(k) || []).slice().sort((a, b) => a.t - b.t), n = (h ? h.n : 0) + O.length;
+    const blank = Array.from({ length: Math.max(0, n - known.length) }, () => ({ num, fin, cost: null, src: "none", t: 0 })), U = [...blank, ...known.slice(Math.max(0, known.length - n))];
+    if (kind === "physical" && bigCard(num, fin)) open.push(...blank);
+    O.forEach((o, i) => { if (o.e) at(sold, o.e.id).push(U[i]); }); if (h) h.units = U.slice(O.length);
+  }
+  const inv = plInv(all), w = open.map(u => dashPrice("physical", u.num, u.fin).v || 0), wsum = w.reduce((a, b) => a + b, 0);
+  if (inv.rippedCost > 0 && wsum > 0) open.forEach((u, i) => { if (w[i] > 0) { u.cost = inv.rippedCost * w[i] / wsum; u.src = "box"; } });
+  for (const u of way) { const k = dKey("way", u.num, u.fin); if (!have.has(k)) have.set(k, { kind: "physical", way: true, num: u.num, fin: u.fin, n: 0, units: [] }); const h = have.get(k); h.n++; h.units.push(u); }
+  // One copy per finish stays in its Main Collection: the digital one if there is one, then physical, then one on the way
+  const kept = new Set(), rows = [...have.values()].sort((a, b) => (a.kind === "digital" ? 0 : a.way ? 2 : 1) - (b.kind === "digital" ? 0 : b.way ? 2 : 1)).map(h => {
+    const m = h.num + "|" + h.fin, main = kept.has(m) ? 0 : 1; kept.add(m); const P = dashPrice(h.kind, h.num, h.fin), K = h.units.filter(u => u.cost != null), cost = K.reduce((t, u) => t + u.cost, 0);
+    return Object.assign(h, { P, main, known: K.length, cost, worth: P.net == null ? null : P.net * h.n, gain: K.length && P.net != null ? P.net * K.length - cost : null });
+  });
+  const sealed = Object.entries(inv.items).filter(([, x]) => x.stock > 0).map(([name, x]) => { const m = sealedFor(name), v = m ? m.v ?? m.low ?? null : null; return { name, n: x.stock, each: x.each, v, worth: v == null ? null : v * dPhysNet() * x.stock, cost: x.each == null ? null : x.each * x.stock }; });
+  return { rows, sealed, sold, all, inv, ripped: inv.rippedCost, packs: hc.sealed, t: plTotals(all) };
+}
+// Adds up part of what he holds: f(row) = how many of its copies count
+function dashSum(rows, f = r => r.n) {
+  const s = { n: 0, worth: 0, known: 0, cost: 0, kWorth: 0, noPrice: 0 };
+  for (const r of rows) { const q = f(r); if (!q) continue; const part = q / r.n; s.n += q; if (r.P.net == null) s.noPrice += q; else s.worth += r.P.net * q; if (r.P.net != null) { s.known += r.known * part; s.cost += r.cost * part; s.kWorth += r.P.net * r.known * part; } }
+  s.gain = s.known > 0 ? s.kWorth - s.cost : null; return s;
+}
+const dMon = v => v == null ? "—" : `${v < 0 ? "−" : "+"}${money(Math.abs(v))}`, dCls = v => v == null ? "" : v >= 0 ? "plup" : "pldown", dN = (n, w = "card") => `${n} ${w}${n === 1 ? "" : "s"}`;
+const DSORT = [["up", "Most up"], ["down", "Most down"], ["worth", "Worth most"], ["none", "No cost yet"]], DSHOW = [["all", "All"], ["extra", "Extras"], ["digital", "Digital"], ["physical", "Physical"]];
+function dashList(D) {
+  const G = state.g, by = G.dSort || "up", show = G.dShow || "all", per = r => r.gain == null ? null : r.gain / r.known;
+  let L = D.rows.filter(r => show === "all" || (show === "extra" ? r.n > r.main : r.kind === show)); L = by === "none" ? L.filter(r => r.known < r.n) : by === "worth" ? L.filter(r => r.P.net != null) : L.filter(r => r.gain != null && (by === "up" ? r.gain > 0 : r.gain < 0));
+  L.sort((a, b) => by === "up" ? per(b) - per(a) : by === "down" ? per(a) - per(b) : (b.P.net || 0) - (a.P.net || 0));
+  const chips = (A, on, attr, label) => `<span class="sorts" role="group" aria-label="${label}">${A.map(([k, l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${on === k}">${l}</button>`).join("")}</span>`, cut = G.dAll ? L : L.slice(0, 12);
+  const line = r => { const art = cardArt(r.num, r.fin, 256), P = r.P, ex = r.n - r.main, c = r.known ? r.cost / r.known : null, g = per(r);
+    const price = r.kind === "digital" ? [P.typ != null ? `typical ${sol(P.typ)} (${dN(P.n || 0, "sale")})` : "too few sales for a typical price", P.floor != null ? `floor ${sol(P.floor)}` : "none for sale"].join(" · ") : P.v == null ? "no price yet" : `MudwaterCards ${money(P.v)}, ${({ sales: "from recent sales", few: "from only a few sales", asking: "cheapest for sale" })[P.how]}`;
+    return `<div class="dashrow">${art ? `<img src="${esc(art)}" alt="" loading="lazy" width="44" height="62">` : `<span class="hpk">${cardNo(r.num)}</span>`}<span class="dwhat"><b>${cardName(r.num, r.fin, `${cardNo(r.num)} ${esc(CARD[r.num].name)}`)}</b><small>${esc(r.fin)} · ${r.way ? "physical, on the way" : r.kind}${r.n > 1 ? ` · you have ${r.n}` : ""}${ex ? ` · ${ex === r.n && r.n === 1 ? "an extra" : dN(ex, "extra")}` : " · Main Collection"}</small><small>${price}</small></span>
+      <span class="dnum"><small>worth</small><b>${P.net == null ? "—" : money(P.net)}</b><small>${c == null ? "no cost yet" : `cost ${money(c)}${r.known < r.n ? ` (${r.known} of ${r.n})` : ""}`}</small>${g == null ? "" : `<b class="dgain ${dCls(g)}">${dMon(g)}${c >= .01 ? ` <small>${P.net / c >= 3 ? `${(P.net / c).toFixed(P.net / c < 10 ? 1 : 0)}× cost` : `${g < 0 ? "−" : "+"}${Math.abs(Math.round(g / c * 100))}%`}</small>` : ""}</b>`}</span></div>`; };
+  return `<article class="set dlist"><div class="set-head"><h4>Card by card <span class="rng">${L.length}</span></h4></div><div class="ctools">${chips(DSORT, by, "dsort", "Sort")}${chips(DSHOW, show, "dshow", "Show")}</div>
+    <p class="pnote">Each number is for one copy. Worth is after fees; the prices under the name are before fees.</p>${cut.map(line).join("") || `<p class="cdone">Nothing here.</p>`}${L.length > 12 ? `<button type="button" class="btn small" id="dMore">${G.dAll ? "Show fewer" : `Show all ${L.length}`}</button>` : ""}</article>`;
+}
+function dashSold(D) {   // sales for money, by marketplace (trades are in P/L)
+  const S = D.all.filter(e => e.type === "sell" && !e.trade), by = new Map(), sets = new Map(state.g.list.map(g => [g.id, gCopyCosts(g)])), deals = new Set();
+  for (const e of S) {
+    const k = e.market || "Other", x = by.get(k) || by.set(k, { n: 0, usd: 0, fees: 0, cost: 0, net: 0, unk: 0 }).get(k), net = (e.usd || 0) - (e.fees || 0); if (!e.order || !deals.has(e.order)) x.n++; if (e.order) deals.add(e.order); x.usd += e.usd || 0; x.fees += e.fees || 0;
+    const U = D.sold.get(e.id), i = !e.num && D.inv.items[e.item], c = e.num ? (U && U.length && U.every(u => (u && u.cost !== undefined ? u.cost : u) != null) ? U.reduce((t, u) => t + (typeof u === "number" ? u : u.cost), 0) : null) : i ? (i.each == null ? null : i.each * e.qty) : e.sets && e.copy && sets.get(e.goal) && sets.get(e.goal)[e.copy] && sets.get(e.goal)[e.copy].cards >= (state.g.list.find(g => g.id === e.goal) || { cards: [0] }).cards.length ? sets.get(e.goal)[e.copy].cost : null;
+    if (c == null) x.unk += net; else { x.cost += c; x.net += net; x.has = true; }
+  }
+  return `<article class="set"><div class="set-head"><h4>What you've sold</h4></div>${by.size ? `<table class="pltable dt"><thead><tr><th>Where</th><th>You kept</th><th>Cost</th><th>Profit</th></tr></thead><tbody>${[...by].sort((a, b) => b[1].usd - a[1].usd).map(([k, x]) => `<tr><td>${esc(k)}<small>${dN(x.n, "sale")} · ${money(x.usd)} − ${money(x.fees)} fees and shipping${x.unk ? ` · ${money(x.unk)} kept from things with no logged cost, not in the profit` : ""}</small></td><td>${money(x.usd - x.fees)}</td><td>${x.has ? money(x.cost) : "—"}</td><td class="${x.has ? dCls(x.net - x.cost) : ""}">${x.has ? dMon(x.net - x.cost) : "—"}</td></tr>`).join("")}</tbody></table>` : `<p class="cdone">No sales for money yet. Log one with <b>+ Add sale</b> in P/L and each marketplace shows up here with its fees, cost and profit. Trades are in P/L.</p>`}</article>`;
+}
+function renderDash() {
+  const G = state.g;
+  if (G.plStatus === "error") return `<p class="psync err">Couldn't load your P/L. <button type="button" class="linkish" id="plRetry">Try again</button></p>`;
+  if (G.plStatus !== "in" || !G.ledger || !state.C || !G.moves || !lastSales.at || !physSnap && !dashLate) return `<p class="pnote">Adding up what you have…</p>`;
+  const D = dashData(), A = dashSum(D.rows), S = D.sealed.reduce((t, x) => ({ n: t.n + x.n, worth: t.worth + (x.worth || 0), cost: t.cost + (x.cost != null && x.worth != null ? x.cost : 0), kw: t.kw + (x.cost != null && x.worth != null ? x.worth : 0), unk: t.unk + (x.cost == null ? x.n : 0), no: t.no + (x.worth == null ? x.n : 0) }), { n: 0, worth: 0, cost: 0, kw: 0, unk: 0, no: 0 });
+  const dig = dashSum(D.rows.filter(r => r.kind === "digital")), ph = dashSum(D.rows.filter(r => r.kind !== "digital")), how = (k, f) => dashSum(D.rows.filter(r => (r.kind === "digital") === (k === "d") && f(r.P))).worth, ask = how("p", P => P.how === "asking"), few = how("p", P => P.how === "few"), thin = how("d", P => P.how === "floor" || P.n < 5), top = D.rows.filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain)[0], worth = A.worth + S.worth, cost = A.cost + S.cost, gain = A.kWorth + S.kw - cost, over = D.t.profit + worth, unk = Math.round(A.n - A.noPrice - A.known), unkW = A.worth - A.kWorth;
+  const part = (name, note, s) => s.n ? `<tr><td>${name}<small>${note}</small></td><td>${s.known ? money(s.cost) : "—"}</td><td>${money(s.worth)}</td><td class="${dCls(s.gain)}">${dMon(s.gain)}</td></tr>` : "", miss = s => { const u = Math.round(s.n - s.noPrice - s.known); return `${dN(s.n)}${u > 0 ? ` · ${u} with no cost yet` : ""}${s.noPrice ? ` · ${s.noPrice} with no price` : ""}`; };
+  const mainS = dashSum(D.rows, r => r.main), exD = dashSum(D.rows.filter(r => r.kind === "digital"), r => r.n - r.main), exP = dashSum(D.rows.filter(r => r.kind !== "digital"), r => r.n - r.main), sealS = { n: S.n, known: S.n - S.unk, cost: S.cost, worth: S.worth, gain: S.kw ? S.kw - S.cost : null };
+  const src = new Map(); for (const r of D.rows) for (const u of r.units) { const x = src.get(u.src) || src.set(u.src, { n: 0, cost: 0, worth: 0, kw: 0, known: 0 }).get(u.src); x.n++; if (r.P.net != null) { x.worth += r.P.net; if (u.cost != null) { x.known++; x.cost += u.cost; x.kw += r.P.net; } } }
+  const todo = [unk > 0 && `<b>${dN(unk)}</b> worth ${money(unkW)} ${unk === 1 ? "has" : "have"} no cost yet, so ${unk === 1 ? "it isn't" : "they aren't"} in "Up or down". Logging your Whatnot orders and other physical buys fills most of this in.`, !D.inv.ripped && D.rows.some(r => r.units.some(u => u.src === "none" && r.kind === "physical" && !r.way && bigCard(r.num, r.fin))) && `No ripped sealed box in P/L yet. Add it with <b>+ Add buy → Box</b>, then <b>Open a box</b> for its cards, and its cost is shared over your physical foils and Rare or better.`, A.noPrice > 0 && `${dN(A.noPrice)} with no price anywhere, counted as $0.`, S.no > 0 && `${dN(S.no, "sealed item")} with no price, counted as $0.`, D.packs > 0 && `${dN(D.packs, "digital pack")} not ripped yet, not counted here.`, !(G.hist && G.hist.packs) && `Your wallet history isn't in P/L yet, so ripped cards have no cost. P/L → <b>Read my history</b>.`, !(state.usd && state.usd.rate) && `SOL's price in dollars didn't load, so digital cards count as $0 right now. Refresh to try again.`].filter(Boolean);
+  return `<article class="set plsum dtop"><div class="plcards">
+      <div><small>Worth now</small><b>${money(worth)}</b><small>after fees · ${dN(A.n)}${S.n ? `, ${dN(S.n, "sealed item")}` : ""}</small></div>
+      <div><small>What it cost</small><b>${money(cost)}</b><small>where the cost is known</small></div>
+      <div class="${dCls(gain)}"><small>Up or down</small><b>${dMon(gain)}</b><small>on those same cards${cost > 0 ? ` · ${gain >= 0 ? "+" : "−"}${Math.abs(Math.round(gain / cost * 100))}%` : ""}</small></div>
+      <div class="${dCls(over)}"><small>Overall so far</small><b>${dMon(over)}</b><small>if you sold it all at these prices</small></div></div>
+      <p class="pnote"><b>Overall so far</b> = everything sold or traded away (${money(D.t.sold - D.t.saleFees)} after fees) − everything bought, traded for or spent (${money(D.t.spent)}) + what you still have (${money(worth)}).${todo.length ? " It looks better than it is until every buy is logged." : ""}</p>
+      <p class="pnote"><b>How sure is it?</b> Digital ${money(dig.worth)}: what each card has typically sold for lately${thin > 0 ? `, but ${money(thin)} of it is from cards with fewer than 5 recent sales` : ""}. Physical ${money(ph.worth)}: MudwaterCards.com values${ask > 0 ? `; ${money(ask)} of it is just the cheapest copy for sale${few > 0 ? `, and ${money(few)} is from only a few sales` : ""}` : few > 0 ? `; ${money(few)} of it is from only a few sales` : ""}. Selling a lot at once would bring less.</p>
+      ${top && gain > 0 && top.gain > gain * .5 ? `<p class="pnote"><b>One card carries this:</b> ${cardName(top.num, top.fin, `${cardNo(top.num)} ${esc(CARD[top.num].name)}`)} ${esc(top.fin)} is ${dMon(top.gain)} by itself. Without it, "Up or down" would be ${dMon(gain - top.gain)}.</p>` : ""}
+      ${todo.length ? `<div class="dtodo"><b>Still missing</b><ul>${todo.map(x => `<li>${x}</li>`).join("")}</ul></div>` : ""}</article>
+    <article class="set"><div class="set-head"><h4>What it's made of</h4></div><table class="pltable dt"><thead><tr><th>Part</th><th>Cost</th><th>Worth now</th><th>Up / down</th></tr></thead><tbody>
+      ${part("Main Collections", `${miss(mainS)} · one of each, to keep`, mainS)}${part("Digital extras", `${miss(exD)} · for sets, trades, sales`, exD)}${part("Physical extras", `${miss(exP)}${D.rows.some(r => r.way) ? ` · includes ${D.rows.filter(r => r.way).reduce((t, r) => t + r.n - r.main, 0)} on the way` : ""}`, exP)}${part("Sealed", `${D.sealed.map(x => `${x.n} ${esc(x.name)}`).join(", ")}${S.unk ? ` · ${S.unk} with no cost` : ""}`, sealS)}</tbody></table>
+      <p class="pnote">Up / down only compares cards with a known cost, so it isn't always Worth minus Cost.</p></article>
+    <article class="set"><div class="set-head"><h4>Where your cards came from</h4></div><table class="pltable dt"><thead><tr><th>From</th><th>Cost</th><th>Worth now</th><th>Up / down</th></tr></thead><tbody>
+      ${[...src].sort((a, b) => (a[0] === "none") - (b[0] === "none") || b[1].worth - a[1].worth).map(([k, x]) => `<tr><td>${esc(DSRC[k] || k)}<small>${dN(x.n)} you still have${x.known && x.cost > 0 ? ` · ${(x.kw / x.cost).toFixed(2)}× what you paid` : ""}</small></td><td>${x.known ? money(x.cost) : "—"}</td><td>${money(x.worth)}</td><td class="${x.known ? dCls(x.kw - x.cost) : ""}">${x.known ? dMon(x.kw - x.cost) : "—"}</td></tr>`).join("")}</tbody></table>
+      <p class="pnote">Worth is after selling fees, so a card whose price hasn't moved shows a small minus.</p></article>
+    ${dashList(D)}${dashSold(D)}
+    <p class="pnote">Fees taken off: OpenSea ${feeRate("OpenSea")}% on digital; Whatnot ${feeRate("Whatnot")}% + 2.9% on physical (its $0.30 per order isn't included). ${physCredit()}</p>`;
+}
+let dashLate = false;   // physical prices didn't come: show the rest
+function dashLoad() {   // the typical prices and redemptions, read when he opens it
+  const again = () => { if (state.g.view === "dash") renderGoals(); }, had = lastSales.at, b = lastLoad(); if (b) b.then(() => { if (lastSales.at !== had) again(); });
+  if (!state.g.moves) movesLoad(); if (!physSnap && !dashLate) setTimeout(() => { if (!physSnap) { dashLate = true; again(); } }, 6000);
+}
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals")) return; const G = state.g, a = t.closest("[data-dsort]"), b = t.closest("[data-dshow]");
+  if (a) { G.dSort = a.dataset.dsort; G.dAll = false; } else if (b) { G.dShow = b.dataset.dshow; G.dAll = false; } else if (t.closest("#dMore")) G.dAll = !G.dAll; else return; renderGoals();
 });
 
 // ---------- Wallet history (Stephen, Dec 28) ----------
@@ -3833,7 +3968,7 @@ async function histStart() {   // the first time: read everything, then show it 
 const histSize = h => h.packs.length + h.sales.length + h.rips.reduce((t, r) => t + r.cards.length, 0) + h.groups.reduce((t, g) => t + g.in.length + g.out.length, 0);
 async function histUpdate() {   // after that: opening P/L adds what's new
   const G = state.g, H0 = G.hist; if (!H0 || !H0.packs || G.histBusy || Date.now() - histAt < 600000) return; histAt = Date.now();
-  try { const { H } = await histRead(H0); if (G.hist === H0 && histSize(H) !== histSize(H0)) { delete H.updated; const r = await gApi("/history", "PUT", { history: H, seen: H0.updated }); if (r.ok && G.hist === H0) { H.updated = r.j.updated; G.hist = H; if (!plTyping() && G.view === "pl") renderGoals(); } } } catch (e) { /* next time */ }
+  try { const { H } = await histRead(H0); if (G.hist === H0 && histSize(H) !== histSize(H0)) { delete H.updated; const r = await gApi("/history", "PUT", { history: H, seen: H0.updated }); if (r.ok && G.hist === H0) { H.updated = r.j.updated; G.hist = H; if (!plTyping() && (G.view === "pl" || G.view === "dash")) renderGoals(); } } } catch (e) { /* next time */ }
 }
 async function histSave() {
   const G = state.g, P = G.histPrev; if (!P || G.histBusy) return; G.histBusy = "Saving…"; renderGoals();
@@ -4604,7 +4739,7 @@ async function refreshCollection() {
     prices.clear(); items.clear(); physP.clear(); solBal.at = 0; DEPTH.clear(); lastSales.at = 0;
     await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
     const G = state.g;
-    if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.open) await plLoad(); }
+    if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.view === "dash" || G.open) await plLoad(); }
     renderCollection(); setStatus(""); if (state.cp) cpDepth();
     const d = inv.total - before;
     note.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d ? ` · ${d > 0 ? "+" : ""}${d} card${Math.abs(d) === 1 ? "" : "s"} in your wallet` : ""}`;

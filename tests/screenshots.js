@@ -278,6 +278,9 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.click("#plSaveEntry"); await pg.waitForTimeout(300); await pg.locator("#goals .plrow", { hasText: "Sell" }).filter({ hasText: "2 packs" }).first().screenshot({ path: `${OUT}/${name}-19i-lot-row.png` });
     await pg.click("#orGift"); await pg.click("#orAllCU"); await pg.waitForTimeout(150); await pg.screenshot({ path: `${OUT}/${name}-19d-gift.png` }); await pg.click("#plCancel");
     r.noSidewaysAfter = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
+    // Dashboard (Dec 28)
+    await pg.click('[data-gview="dash"]'); await pg.waitForTimeout(2500); await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-20-dashboard.png` });
+    r.noSidewaysDash = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width && [...document.querySelectorAll("#goals .set, #goals .gtop")].every(e => e.scrollWidth <= e.clientWidth + 1));
     // Card page (Dec 28): signed in, then a promo
     await pg.route("https://mudwatercards.com/api/**", rt => rt.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: /prices/.test(rt.request().url()) ? { finishes: { foil: { physical: { listed: 2, lowest: { usd: 21, shipping: 4, venue: "ebay", condition: "Near Mint" }, last_sold: { usd: 18.5, at: "2026-12-20" }, value: { usd: 19, basis: "median_30d" } } }, any: { physical: { listed: 1, lowest: { usd: 95, venue: "p2p" } } } } } : FACTS }));
     for (const [f, q] of [["15-card", "card=110&f=foil"], ["16-card-promo", "card=prm-06"]]) {
