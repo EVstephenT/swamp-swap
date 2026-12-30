@@ -36,7 +36,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   check(/Needed for: All Skulls/.test(txt($(".repopp tr:nth-child(2)"))), "Foil row: Needed for All Skulls");
   const mv = [...p.d.querySelectorAll(".rep tr")].filter(r => new RegExp(`#${A} x · Base`).test(r.textContent));
   check(mv.length === 1 && !/Needed for/.test(mv[0].textContent), "Base row of the same card: no \"Needed for\" (and it's only in Price moves, not Restock)", mv.map(txt));
-  const h6 = [...p.d.querySelectorAll(".rep h6")].find(h => h.textContent === "Restock"), rs = h6 && txt(h6.nextElementSibling);
+  const h6 = [...p.d.querySelectorAll(".rep h6")].find(h => h.textContent === "Restock"), rs = h6 && txt(h6.nextElementSibling.nextElementSibling);   // the Select all row comes first
   check(rs && rs.includes(`#${B} x · Foil`) && !/Holiday/.test(rs) && !rs.includes(`#${A} x · Base`) && (!noBase || rs.includes(`#${noBase} x · Base`)), "Restock: the foil stays; the owned Base and the set-copy row are gone; a Base missing from the whole collection stays", rs);
   check(!/Holiday, both copies/.test(G().textContent), "no set copy shown as ready while none is complete");
 
@@ -53,15 +53,25 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   click(`[data-gsrc="${A}|physical"]`); await sleep(100);
   $(`[data-gpick="${B}"]`).click();
   click('[data-gview="ask"]'); await sleep(200);
-  check(bA().checked && /2 cards selected/.test(txt(bar())) && /\$30\.00/.test(txt(bar())), "price switched to P in All Skulls: the report follows ($15 + $15)", txt(bar()));
+  check(bA().checked && $(`[data-reppick="${B}|Foil"]`).checked && /3 cards selected/.test(txt(bar())) && /\$50\.00/.test(txt(bar())), "price switched to P in All Skulls: the report follows ($15 + $15), and its other card is ticked in Restock ($20)", txt(bar()));
   click(`[data-repsrc="${A}|Foil|digital"]`); await sleep(100);
-  check(ev(`state.g.list[0].cards[0].src`) === "digital" && /\$35\.00/.test(txt(bar())), "D in the report changes it in All Skulls too");
+  check(ev(`state.g.list[0].cards[0].src`) === "digital" && /\$55\.00/.test(txt(bar())), "D in the report changes it in All Skulls too");
   tick(bA());
   check(!ev(`[...state.g.picks]`).includes(`${gid}|${A}`) && ev(`[...state.g.picks]`).includes(`${gid}|${B}`), "unticked in the report: unticked in All Skulls, its other card untouched");
   click("#repPickAll"); check(bA().checked && bC().checked && $("#repPickAll").disabled, "Select all");
   click("#repPickNone"); check(!bA().checked && !bC().checked && $("#repPickNone").disabled && !$("#repPickAll").disabled, "Select none"); click("#repPickAll");
   click("#repPickClear"); check(!bA().checked && !bC().checked && bar().hidden, "Clear");
   check(ev(`askContext([]).customSets[0].cards[0]`).startsWith(`#${A} Foil (`), "Ask is told the finish too, not \"any\"");
+
+  console.log("select Restock cards (Dec 30)");
+  const bB = () => $(`[data-reppick="${B}|Foil"]`), nR = noBase ? 2 : 1, rst = [...p.d.querySelectorAll(".rep h6")].find(h => h.textContent === "Restock");
+  check(bB() && bB().closest("table") === rst.nextElementSibling.nextElementSibling && bB().closest("tr").querySelector("[data-repsrc]") && $("#rstPickAll").textContent === `Select all ${nR}` && $("#rstPickNone").disabled, "a checkbox and D / P per Restock card, with its own Select all");
+  tick(bB()); check(/1 card selected/.test(txt(bar())) && /also selected in All Skulls/.test(txt(bar())) && /20\.00/.test(txt(bar())) && ev(`[...state.g.picks]`).includes(`${gid}|${B}`), "ticked in Restock: same total bar, and ticked in All Skulls", txt(bar()));
+  tick(bA()); check(/2 cards selected/.test(txt(bar())) && /\$40\.00/.test(txt(bar())), "one total for both lists", txt(bar())); check(ev("buyFromReport().length") === 2, "Buy takes both");
+  click("#rstPickNone"); check(bA().checked && !bB().checked && /1 card selected/.test(txt(bar())), "Select none in Restock leaves Opportunities alone"); click("#rstPickAll"); check(bB().checked && !bC().checked && $("#rstPickAll").disabled && !$("#repPickAll").disabled, "Select all in Restock too");
+  click("#repPickClear"); check(!bA().checked && !bB().checked && bar().hidden && $("#rstPickNone").disabled, "Clear empties both");
+  p.w.eval(`state.g.report.report.opportunities.push(state.g.report.report.whatnot.restock.find(x => x.num === "${B}")); renderGoals()`); const two = () => [...p.d.querySelectorAll(`[data-reppick="${B}|Foil"]`)];
+  check(two().length === 2, "the same card in both lists"); tick(two()[1]); check(two().every(x => x.checked) && /1 card selected/.test(txt(bar())), "both boxes tick, counted once", txt(bar())); click("#repPickClear"); p.w.eval(`state.g.report.report.opportunities.pop(); renderGoals()`);
 
   console.log("later copies (only when that copy exists)");
   // A card he has exactly one spare foil of: enough for copy #1

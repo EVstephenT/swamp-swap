@@ -2848,8 +2848,11 @@ function repSetPick(ref, on) {
   if (links.length) links.forEach(l => { const k = pickKey(l.g, ref.num); if (on) G.picks.add(k); else G.picks.delete(k); });
   else if (on) G.repPicks.add(repKey(ref)); else G.repPicks.delete(repKey(ref));
 }
-function repItems() {   // the opportunity rows that are cards, each card once
-  const rec = state.g.report, a = rec && rec.report && rec.report.opportunities, seen = new Set(); if (!state.C || !Array.isArray(a)) return [];
+// Restock rows that are single cards he really needs (Base only when missing from the whole collection)
+const repRestock = R => { const a = R && R.whatnot && R.whatnot.restock; return Array.isArray(a) ? a.filter(x => repWanted(repRef(x))) : []; };
+function repItems(which) {   // the rows he can select, each card once: "opp" (Opportunities), "rst" (Restock) or both together (Stephen, Dec 30: "select cards just like I can in the opportunities")
+  const rec = state.g.report, R = rec && rec.report, seen = new Set(); if (!state.C || !R) return [];
+  const a = [...(which !== "rst" && Array.isArray(R.opportunities) ? R.opportunities : []), ...(which !== "opp" ? repRestock(R) : [])];
   return a.map(repRef).filter(r => r && !seen.has(repKey(r)) && seen.add(repKey(r))).map(repItem);
 }
 function repPickBar() {
@@ -2858,9 +2861,9 @@ function repPickBar() {
   return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span>${buyBal(buyFromReport())}<span class="cpact"><button type="button" class="linkish" id="repPickClear">Clear</button>${buyBtn(buyFromReport(), "repBuy")}</span>`;
 }
 function renderRepPick() {
-  const its = repItems(), can = its.filter(i => i.can), bar = $("#repPickBar");
+  const its = repItems(), bar = $("#repPickBar");
   document.querySelectorAll("#goals input[data-reppick]").forEach(el => { const i = its.find(y => repKey(y.ref) === el.dataset.reppick); el.checked = !!(i && i.on); });
-  pickRowSync("rep", can.length, can.filter(i => i.on).length);
+  for (const [id, w] of [["rep", "opp"], ["rst", "rst"]]) { const can = repItems(w).filter(i => i.can); pickRowSync(id, can.length, can.filter(i => i.on).length); }
   if (bar) { bar.innerHTML = repPickBar(); bar.hidden = !bar.innerHTML; }
 }
 function reportHtml() {
@@ -2879,9 +2882,9 @@ function reportHtml() {
   }).join("")}</table>` : `<p class="pnote">Nothing today.</p>`;
   // Checked against his live cards: restock = single cards he really needs (Base only when missing from the whole
   // collection); a custom set copy is "ready" only if one is complete
-  const restock = list(R.whatnot && R.whatnot.restock).filter(x => repWanted(repRef(x)));
+  const restock = repRestock(R);
   const setReady = !state.C || (G.list || []).some(g => gStats(g).complete > 0), ready = list(R.whatnot && R.whatnot.ready).filter(x => repRef(x) || setReady);
-  const canPick = repItems().filter(i => i.can), bar = repPickBar();
+  const canPick = repItems("opp").filter(i => i.can), canRst = repItems("rst").filter(i => i.can), bar = repPickBar();
   const bullets = a => list(a).length ? `<ul>${list(a).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="pnote">Nothing today.</p>`;
   const when = new Date(rec.at), cost = rec.usage ? (rec.usage.input * ASK_PRICE.in + rec.usage.output * ASK_PRICE.out) / 1e6 : null;
   const age = t => t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unknown";
@@ -2889,9 +2892,9 @@ function reportHtml() {
     <p class="rephead">${esc(R.headline || "")}</p>
     <p class="pnote">${when.toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last 1, 7 and 30 full days · market data ${esc(age(rec.data && rec.data.marketUpdated))} · your cards as of ${esc(age(rec.data && rec.data.invAt))}</p>
     <div class="repopp"><div class="set-head"><h5>Opportunities for you</h5></div>${pickRow("rep", canPick.length, canPick.filter(i => i.on).length)}${rows(R.opportunities, ["Card", "Why", "Price"], true)}
-    <div class="cpickbar" id="repPickBar" role="status" aria-live="polite"${bar ? "" : " hidden"}>${bar}</div></div>
     <h5>Whatnot</h5>${rows(ready, ["Ready to list", "Notes", "Start at"])}
-    ${restock.length ? `<h6>Restock</h6>${rows(restock, ["Card", "For", "Price"])}` : ""}
+    ${restock.length ? `<h6>Restock</h6>${pickRow("rst", canRst.length, canRst.filter(i => i.on).length)}${rows(restock, ["Card", "For", "Price"], true)}` : ""}
+    <div class="cpickbar" id="repPickBar" role="status" aria-live="polite"${bar ? "" : " hidden"}>${bar}</div></div>
     ${list(R.whatnot && R.whatnot.priceCheck).length ? `<h6>Price check</h6>${bullets(R.whatnot.priceCheck)}` : ""}
     <h5>Selling signals</h5>${bullets(R.selling)}
     ${list(R.numbers).length ? `<div class="repnums">${list(R.numbers).map(x => `<div><b>${esc(x.value)}</b><span>${esc(x.label)}</span></div>`).join("")}</div>` : ""}
@@ -3818,7 +3821,8 @@ document.addEventListener("click", e => {
   const G = state.g, at = sel => t.closest(sel);
   if (at("#askGo")) { askRun(); return; }
   if (at("#repRun")) { reportRun(); return; }
-  if (at("#repPickAll") || at("#repPickNone")) { const on = !!at("#repPickAll"); repItems().filter(i => i.can).forEach(i => repSetPick(i.ref, on)); return renderRepPick(); }
+  if (at("#rstPickAll") || at("#rstPickNone")) { const on = !!at("#rstPickAll"); repItems("rst").filter(i => i.can).forEach(i => repSetPick(i.ref, on)); return renderRepPick(); }
+  if (at("#repPickAll") || at("#repPickNone")) { const on = !!at("#repPickAll"); repItems("opp").filter(i => i.can).forEach(i => repSetPick(i.ref, on)); return renderRepPick(); }
   if (at("#repPickClear")) { repItems().forEach(i => repSetPick(i.ref, false)); return renderRepPick(); }
   if (at("[data-repsrc]")) {   // price as D or P: a custom set's card changes in the custom set too
     const v = at("[data-repsrc]").dataset.repsrc, k = v.slice(v.lastIndexOf("|") + 1), ref = repKeyRef(v.slice(0, v.lastIndexOf("|"))), links = repLinks(ref);
