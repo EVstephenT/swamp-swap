@@ -663,6 +663,12 @@ a.phv:hover { text-decoration: underline; }
 }
 /* Card names and pictures link to the card's page (new tab) */
 .cardname { color: inherit; text-decoration: none; } .cardname:hover { text-decoration: underline; text-underline-offset: 3px; } .cardpic { display: contents; } .cardpic img { cursor: pointer; } .cardpic:hover img { filter: brightness(1.12); }
+/* Bad Friends: its own set, kept apart from Swamp Origins */
+.csets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .csets .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); } .csets .seg button small { font-family: var(--mono); font-weight: 400; margin-left: 4px; }
+#bfview { display: none; } #collection.set-bf #bfview { display: grid; } #collection.set-bf > :not(.csets):not(#cSummary):not(#bfview) { display: none; }
+#bfview p { margin: 0; } .bfbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 14px; } 
+.bfno { font-family: var(--mono); font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; } .bfthree { max-width: 600px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .bfthree figure { margin: 0; display: grid; gap: 6px; font-size: 13px; } .bfthree img { width: 100%; height: auto; border-radius: 10px; background: var(--panel-2); } .bfthree b { display: block; }
+.bfthree a[aria-current] img { box-shadow: 0 0 0 2px var(--mutant); }
 /* Card page */
 .mode-card > .wrap { display: none; }
 #cardpage { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; } #cardpage h1, #cardpage h2, #cardpage p { margin: 0; } #cardpage h2 { font-size: 17px; font-weight: 600; } #cardpage small { color: var(--muted); font-weight: 400; }
@@ -761,6 +767,7 @@ a.phv:hover { text-decoration: underline; }
   </section>
 
   <section id="collection" class="wrap" style="gap:16px" hidden>
+    <div class="csets"><span class="lbl">Set</span><span class="seg" role="group" aria-label="Which Mudwater set"><button type="button" data-cset="so" aria-pressed="true">Swamp Origins</button><button type="button" data-cset="bf" aria-pressed="false">Bad Friends<small id="bfTag"></small></button></span></div>
     <div class="who you" id="cSummary"></div>
     <div class="tabs" role="tablist" id="ctabs">
       <button role="tab" id="ctab-cost" aria-selected="true" aria-controls="cost"><span class="tl">Cost to complete</span><span class="ts">Cost</span></button>
@@ -782,6 +789,7 @@ a.phv:hover { text-decoration: underline; }
     <section id="cbinder" role="tabpanel" aria-labelledby="ctab-cbinder" class="wrap" style="gap:18px" hidden></section>
     <section id="dupes" role="tabpanel" aria-labelledby="ctab-dupes" class="wrap" style="gap:12px" hidden></section>
     <section id="goals" role="tabpanel" aria-labelledby="ctab-goals" class="wrap" style="gap:12px" hidden></section>
+    <section id="bfview" class="wrap" style="gap:14px" aria-label="Bad Friends"></section>
   </section>
 
   <div class="tray" id="tray" hidden>
@@ -826,7 +834,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const poss = n => n + (/s$/i.test(n) ? "'" : "'s");
 const sol = v => v == null ? "—" : v.toFixed(v < 1 ? 4 : 2) + " SOL";
 
-const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false, foilExtra: false, foilFilter: "all", physTrade: false };
+const state = { snap: null, A: null, B: null, nameA: "You", nameB: "Them", filter: "all", selected: new Set(), showAll: { get: false, give: false }, restSort: { get: "num", give: "num" }, values: false, foilExtra: false, foilFilter: "all", physTrade: false, cset: "so", bf: null, bfv: { track: "any", show: "all", tribe: "all", rar: "all" } };
 const prices = new Map();   // "num|finish" -> number | null
 const items = new Map();    // "num|finish" -> OpenSea item ID (Solana mint) of that cheapest listing, for links
 const pending = new Map();
@@ -992,6 +1000,127 @@ async function loadWallet(addr, label) {
   }
   return inv;
 }
+
+// ---------- Bad Friends (Dec 29, 2026) ----------
+// BAYC's second Mudwater set: 18 designs numbered 1 to 18, like Swamp Origins' first 18, so the two never share a list. Nothing here
+// goes into CARD, prices or state.C. It trades only on BAYC's site, never on OpenSea, but OpenSea's data shows who holds what, in
+// collections of its own. Facts read from BAYC's market feed and card art: claude/bad-friends.md.
+// [number, name, rarity, tribe, family, edges top-right-bottom-left, artist, Base made, Foil made]; 8 Special Foils of each.
+const BF = [
+  [1, "The Gathering", "Prestige", "Secret", "Mysteries", "7973", "Chomps", 209, 22],
+  [2, "House Rules", "Uncommon", "Local", "Big Shots", "5533", "Chomps", 2001, 212],
+  [3, "Still Waters", "Common", "Critter", "Drifters", "3332", "Chomps", 3335, 354],
+  [4, "Power Move", "Prestige", "Local", "Big Shots", "3779", "Wut", 208, 22],
+  [5, "Sound Check", "Common", "Local", "Regulars", "3232", "Chomps", 3335, 353],
+  [6, "Extra Dirty", "Rare", "Local", "Regulars", "8545", "Wut", 626, 67],
+  [7, "Night Watch", "Common", "Critter", "Crawlers", "2323", "Chomps", 3335, 352],
+  [8, "Loose Ends", "Rare", "Secret", "Relics", "5557", "Wut", 625, 66],
+  [9, "High Roller", "Rare", "Local", "Big Shots", "7447", "Chomps", 626, 67],
+  [10, "The Hitchhiker", "Rare", "Critter", "Crawlers", "5665", "Chomps", 625, 66],
+  [11, "Bait & Switch", "Uncommon", "Local", "Regulars", "6433", "Chomps", 2001, 211],
+  [12, "No Rush", "Common", "Critter", "Drifters", "2332", "Wut", 3335, 352],
+  [13, "Finger Food", "Uncommon", "Critter", "Crawlers", "4543", "Chomps", 2001, 211],
+  [14, "Swamp FM", "Common", "Secret", "Relics", "4322", "Wut", 3335, 352],
+  [15, "The Slow Lane", "Uncommon", "Critter", "Drifters", "5443", "Wut", 2001, 211],
+  [16, "Local Legend", "Uncommon", "Local", "Regulars", "5344", "Chomps", 2001, 211],
+  [17, "Low Profile", "Prestige", "Secret", "Mysteries", "7397", "Chomps", 209, 22],
+  [18, "Food for Thought", "Prestige", "Secret", "Mysteries", "9737", "Wut", 208, 22]
+].map(([n, name, rarity, tribe, family, e, artist, b, f]) => ({ n, name, rarity, tribe, family, edges: [...e], artist, run: { "Base": b, "Foil": f, "Special Foil": 8 } }));
+const BF_FINS = ["Base", "Foil", "Special Foil"], BF_SLUG = { "Base": "base", "Foil": "foil", "Special Foil": "special-foil" }, BF_BADGE = { "Base": "B", "Foil": "F", "Special Foil": "SF" };
+const BF_TRIBES = { Local: "#d9c7a3", Critter: "#c5d64a", Secret: "#a9cdf0" }, BF_SITE = "https://mudwater.bayc.com/badfriends/collection/";
+const bfArt = (n, fin, big) => `https://mudwater.bayc.com/art/badfriends/${String(n).padStart(2, "0")}-${BF_SLUG[fin]}${big ? "" : "-thumb"}.webp`;
+async function bfWallet(addr) {   // { addr, cards: Map(number -> { finish: [BAYC's number for each copy] }), total, packs }
+  const all = async col => { const L = []; let next = null, page = 0; do { const j = await os(`/chain/solana/account/${addr}/nfts?collection=${col}&limit=200${next ? "&next=" + encodeURIComponent(next) : ""}`); if (!j || !Array.isArray(j.nfts)) throw new Error("wallet"); L.push(...j.nfts); next = j.next; } while (next && ++page < 60); return L; };
+  const [L, packs] = await Promise.all([all("bad-friends-cards"), all("bad-friends-packs")]), inv = { addr, cards: new Map(), total: 0, packs: packs.filter(p => p.collection === "bad-friends-packs").length };
+  for (const x of L) {
+    const t = Object.fromEntries((x.traits || []).map(a => [a.trait_type, a.value])), n = parseInt(t["Card Number"], 10);
+    if (t.Set !== "Bad Friends" || !BF[n - 1] || !BF_FINS.includes(t.Finish)) continue;
+    // the copy's number is the end of its data address (…/16-10 = No. 10); checked against BAYC's site for 24 cards on Dec 29
+    const no = String(x.metadata_url || "").match(/\/\d+-(\d+)$/);
+    if (!inv.cards.has(n)) inv.cards.set(n, {});
+    const o = inv.cards.get(n); (o[t.Finish] = o[t.Finish] || []).push(no ? +no[1] : null); inv.total++;
+  }
+  for (const o of inv.cards.values()) for (const f in o) o[f].sort((a, b) => (a == null) - (b == null) || a - b);
+  return inv;
+}
+const bfHave = (n, fin) => { const o = (state.bf && state.bf.inv && state.bf.inv.cards.get(n)) || {}; return fin === "any" ? BF_FINS.reduce((t, f) => t + (o[f] || []).length, 0) : (o[fin] || []).length; };
+const bfNos = (n, fin, max) => { const L = ((state.bf.inv.cards.get(n) || {})[fin] || []).filter(x => x != null); return L.length ? `No. ${L.slice(0, max).join(", ")}${L.length > max ? ` +${L.length - max}` : ""}` : ""; };
+async function bfLoad(addr) {
+  const b = state.bf = { addr, inv: state.bf && state.bf.addr === addr ? state.bf.inv : null, busy: true, err: false }; bfRender();
+  try { b.inv = await bfWallet(addr); b.at = new Date(); } catch (e) { b.err = true; }
+  b.busy = false; if (state.bf === b) bfRender();
+}
+// "Bad Friends #4", "bf 4" or one of the 18 names typed where a Swamp Origins card is expected: the card it means, else null
+function bfNamed(text) {
+  const q = askNorm(text), m = q.match(/ (?:bad friends?|bf) (?:card |no )?#?(\d{1,2}) /); if (m && BF[m[1] - 1]) return BF[m[1] - 1];
+  return BF.find(c => q.replace(/ (?:bad friends?|bf) /, " ").replace(/^ the /, " ") === askKey(c.name)) || null;
+}
+const bfLabel = c => `Bad Friends #${c.n} ${c.name}`;
+function bfUrl(n, fin) {
+  const u = new URL(location.href.split("?")[0].split("#")[0]), addr = state.C ? state.C.addr : state.bf && state.bf.addr; u.searchParams.set("card", "bf-" + n); u.searchParams.set("f", BF_SLUG[fin] || "base");
+  if (addr) { u.searchParams.set("c", addr); const nm = state.bfName || (state.C && state.nameC !== "You" ? state.nameC : ""); if (nm) u.searchParams.set("cn", nm); }
+  return u.toString();
+}
+function bfSummary() {
+  const I = state.bf && state.bf.inv, got = f => BF.filter(c => bfHave(c.n, f) > 0).length, st = (v, l, of) => `<div class="stat"><b>${I ? v : "…"}${of && I ? `<small style="font-size:13px;color:var(--muted)">/${of}</small>` : ""}</b><span>${l}</span></div>`;
+  const pct = got("any") / 18 * 100;
+  $("#cSummary").innerHTML = `<h2>${esc(state.nameC)} <span class="addr">${esc(short(state.C.addr))}</span></h2>
+    <div class="stats">${st(got("any"), "designs", 18)}${st(got("Base"), "in Base", 18)}${st(got("Foil"), "in Foil", 18)}${st(got("Special Foil"), "in Special Foil", 18)}${st(I ? I.total : 0, "cards")}${st(I ? I.packs : 0, "sealed packs")}</div>
+    <div class="bar" aria-label="${Math.round(pct)}% of the designs"><i style="width:${pct}%;background:var(--you)"></i></div>`;
+}
+function bfRender() {
+  const on = state.cset === "bf", b = state.bf || {}, V = state.bfv, sec = $("#collection"); if (!sec) return;
+  sec.classList.toggle("set-bf", on); document.querySelectorAll("[data-cset]").forEach(x => x.setAttribute("aria-pressed", (x.dataset.cset === "bf") === on));
+  $("#bfTag").textContent = b.inv ? ` ${BF.filter(c => bfHave(c.n, "any")).length}/18` : "";
+  if (!on || !state.C) return;
+  bfSummary();
+  const have = c => bfHave(c.n, V.track), ok = c => (V.tribe === "all" || c.tribe === V.tribe) && (V.rar === "all" || c.rarity === V.rar) && (V.show === "all" || (V.show === "missing" ? !have(c) : V.show === "have" ? have(c) > 0 : BF_FINS.some(f => (V.track === "any" || V.track === f) && bfHave(c.n, f) > 1)));
+  const chip = (k, v, l, cls = "") => `<button type="button" class="chip${cls}" data-bfv="${k}|${esc(v)}" aria-pressed="${V[k] === v}">${l}</button>`;
+  const tile = c => {
+    const art = V.track === "any" ? "Base" : V.track, n = have(c), fins = BF_FINS.filter(f => (V.track === "any" || V.track === f) && bfHave(c.n, f));
+    return `<div class="tile${n ? "" : " unowned"}"><div class="art"><a class="cardpic" href="${esc(bfUrl(c.n, art))}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="${esc(bfArt(c.n, art))}" alt="" loading="lazy"></a><span class="no">#${c.n}</span></div>
+      <div class="tn" title="${esc(c.name)}"><a class="cardname" href="${esc(bfUrl(c.n, art))}" target="_blank" rel="noopener">${esc(c.name)}</a></div>
+      <div class="own"><div>${fins.map(f => `<span class="cnt ${f === "Base" ? "base" : f === "Foil" ? "foil" : "ice"}" title="${f}">${BF_BADGE[f]}×${bfHave(c.n, f)}</span>`).join("") || `<span class="miss">${V.track === "any" ? "not collected" : `no ${V.track}`}</span>`}</div></div>
+      ${fins.map(f => { const t = bfNos(c.n, f, 3); return t ? `<div class="bfno">${fins.length > 1 ? BF_BADGE[f] + " " : ""}${t}</div>` : ""; }).join("")}</div>`;
+  };
+  let html = `<div class="bfbar"><span>Bad Friends trade only on <a href="${BF_SITE}" target="_blank" rel="noopener">BAYC's site ↗</a>, not on OpenSea. Prices aren't shown here yet.</span><span class="crefresh"><button type="button" class="btn small" id="bfRefresh"${b.busy ? " disabled" : ""}>${b.busy ? "↻ Reading…" : "↻ Refresh"}</button><small aria-live="polite">${b.err ? "" : b.at ? `Read ${b.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</small></span></div>`;
+  if (b.err) html += `<p class="psync err" role="alert">Couldn't read this wallet's Bad Friends just now${b.inv ? ", so this is the last reading" : ""}. Try Refresh in a minute.</p>`;
+  if (!b.inv) { $("#bfview").innerHTML = html + (b.err ? "" : `<p class="empty">Reading Bad Friends…</p>`); return; }
+  html += `<div class="cctl"><div class="row"><span class="lbl">Track</span>${chip("track", "any", "Any finish")}${BF_FINS.map(f => chip("track", f, f)).join("")}</div>
+    <div class="row"><span class="lbl">Show</span>${chip("show", "all", "All 18")}${chip("show", "missing", "Missing")}${chip("show", "have", "Collected")}${chip("show", "extra", "Duplicates")}</div>
+    <div class="row"><span class="lbl">Tribe</span>${chip("tribe", "all", "All")}${Object.keys(BF_TRIBES).map(t => chip("tribe", t, t)).join("")}</div>
+    <div class="row"><span class="lbl">Rarity</span>${chip("rar", "all", "All")}${["Common", "Uncommon", "Rare", "Prestige"].map(x => chip("rar", x, `<span class="rar ${x}">${x}</span>`)).join("")}</div></div>`;
+  const secs = Object.keys(BF_TRIBES).map(t => { const all = BF.filter(c => c.tribe === t), L = all.filter(ok), g = all.filter(have).length; return L.length ? `<section class="tribe"><h3 style="color:${BF_TRIBES[t]}">${t} <small>${g}/${all.length} collected</small></h3><article class="set"><div class="grid">${L.map(tile).join("")}</div></article></section>` : ""; }).join("");
+  $("#bfview").innerHTML = html + (secs || `<p class="empty">No cards match this filter.</p>`) + `<p class="pnote">"No." is BAYC's own number for that copy. Read from OpenSea's data.</p>`;
+}
+// One design's page: ?card=bf-4&f=foil (&c=wallet), opened in a new tab like every other card
+async function bfPage(q) {
+  const c = BF[+String(q.get("card")).toLowerCase().slice(3) - 1], box = $("#cardpage"), fin = BF_FINS.find(f => BF_SLUG[f] === String(q.get("f") || "").toLowerCase()) || "Base";
+  document.body.classList.add("mode-card"); box.hidden = false;
+  if (!c) { box.innerHTML = `<section class="cpx"><h1>No such card</h1><p>Bad Friends cards are #1 to #18.</p><p><a href="${esc(location.pathname)}">Back to Swamp Swap</a></p></section>`; return; }
+  const addr = B58.test(q.get("c") || "") ? q.get("c") : "", name = addr ? (q.get("cn") || "").slice(0, 20) : "", home = location.pathname + (addr ? `?c=${encodeURIComponent(addr)}${name ? "&cn=" + encodeURIComponent(name) : ""}&set=bf` : "");
+  document.title = `${bfLabel(c)} · Swamp Swap`; state.bfName = name; if (addr) state.bf = { addr, inv: null, busy: true };
+  const near = (i, prev) => { const x = BF[i]; return x ? `<a href="${esc(bfUrl(x.n, fin))}">${prev ? "‹ " : ""}<img src="${esc(bfArt(x.n, "Base"))}" alt="" width="24" height="33"><span>#${x.n} ${esc(x.name)}</span>${prev ? "" : " ›"}</a>` : "<span></span>"; };
+  const fact = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
+  const draw = () => {
+    const b = state.bf, who = name ? `${esc(name)}: ` : "";
+    box.innerHTML = `<header class="cptop"><a class="cphome" href="${esc(home)}"><img src="logo.png" alt="" width="40" height="40"><span>Swamp <span>Swap</span></span></a><nav aria-label="Other cards">${near(c.n - 2, 1)}${near(c.n, 0)}</nav></header>
+      <div class="cpgrid"><div class="cptitle"><span class="num">Bad Friends #${c.n}</span><h1>${esc(c.name)}</h1></div>
+      <div class="cpart"><img src="${esc(bfArt(c.n, fin, 1))}" alt="${esc(`${c.name}, ${fin} card art`)}" width="900" height="1226"><a href="${esc(bfArt(c.n, fin, 1))}" target="_blank" rel="noopener">Full size art ↗</a></div>
+      <div class="cpmain">
+        ${addr ? `<section class="cpx"><h2>${name ? "In this wallet" : "Yours"}</h2>${b.err ? `<p>Couldn't read this wallet just now. Reload in a minute.</p>` : !b.inv ? `<p>Reading the wallet…</p>` : bfHave(c.n, "any") ? `<div class="cpbigs">${BF_FINS.filter(f => bfHave(c.n, f)).map(f => `<div class="cpbig"><span>${f}</span><b>${bfHave(c.n, f)}</b><small>${bfNos(c.n, f, 12)}</small></div>`).join("")}</div>` : `<p>${who}none in this wallet.</p>`}</section>` : ""}
+        <section class="cpx"><h2>Finishes</h2><div class="bfthree">${BF_FINS.map(f => `<figure><a href="${esc(bfUrl(c.n, f))}"${f === fin ? ` aria-current="true"` : ""}><img src="${esc(bfArt(c.n, f))}" alt="${f} art" width="360" height="490"></a><figcaption><b>${f}</b><small>${c.run[f].toLocaleString("en-US")} made</small></figcaption></figure>`).join("")}</div></section>
+        <section class="cpx"><div class="cphead"><h2>Buying and selling</h2><a href="${BF_SITE}" target="_blank" rel="noopener">Bad Friends on BAYC's site ↗</a></div><p>Bad Friends trade only on BAYC's site, not on OpenSea. Prices aren't shown here yet.</p></section></div>
+      <div class="cpside"><section class="cpx"><div class="cpfacts">${fact("Rarity", c.rarity)}${fact("Tribe", c.tribe)}${fact("Family", c.family)}${fact("Artist", c.artist)}${fact("Edges: top, right, bottom, left", c.edges.join(", "))}</div></section></div></div>`;
+  };
+  draw(); if (addr) { try { state.bf.inv = await bfWallet(addr); } catch (e) { state.bf.err = true; } draw(); }
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest) return; const st = e.target.closest("[data-cset]"), v = e.target.closest("[data-bfv]");
+  if (st) { state.cset = st.dataset.cset; if (state.C) { history.replaceState(null, "", collectionUrl()); renderCollection(); if (state.cset === "bf" && !(state.bf && (state.bf.inv || state.bf.busy))) bfLoad(state.C.addr); } return; }
+  if (v) { const [k, x] = v.dataset.bfv.split("|"); state.bfv[k] = x; bfRender(); const b = document.querySelector(`[data-bfv="${CSS.escape(v.dataset.bfv)}"]`); if (b) b.focus(); return; }
+  if (e.target.closest("#bfRefresh") && state.C) bfLoad(state.C.addr);
+});
 
 // live = true for cards on the trade board and ticked cards: re-checked on OpenSea even if the snapshot has them.
 const checkedLive = new Set();
@@ -1917,6 +2046,7 @@ function renderCollectionNote() {
 }
 
 function renderCSummary() {
+  if (state.cset === "bf") return bfSummary();
   const inv = state.C, designs = DATA.cards.filter(c => trackCount(c.number, "any") > 0).length;
   const foils = DATA.cards.filter(c => trackCount(c.number, "foil") > 0).length;
   const bases = DATA.cards.filter(c => trackCount(c.number, "base") > 0).length, n = physMarked();
@@ -2551,8 +2681,13 @@ function askMentions(question) {
   const all = DATA.cards.map(c => ({ id: c.number, name: c.name })).concat(PROMOS.map(p => ({ id: p.id, name: p.name })));
   const label = id => isPromoNum(id) ? `${id.toUpperCase()} ${CARD[id].name} (ApeFest promo)` : `#${id} ${CARD[id].name}`;
   const add = (text, ids, how) => { if (ids.length && !out.some(m => m.text === text)) out.push({ text, ids: [...new Set(ids)], how, as: [...new Set(ids)].map(label) }); };
+  // Bad Friends first: its numbers and names must never be read as a Swamp Origins card
+  const bfAs = c => `${bfLabel(c)} (a separate set, not in this data)`;
+  for (const m of q.matchAll(/ (?:bad friends?|bf) (?:card |no )?#?(\d{1,2})(?= )/g)) if (BF[m[1] - 1]) out.push({ text: m[0].trim(), ids: [], how: "number", as: [bfAs(BF[m[1] - 1])] });
+  for (const c of BF) { const kw = askKey(c.name).trim().split(" "); for (let i = 0; i + kw.length <= words.length; i++) if (words.slice(i, i + kw.length).join(" ") === kw.join(" ") && !used.has(i)) { out.push({ text: kw.join(" "), ids: [], how: "name", as: [bfAs(c)] }); kw.forEach((_, j) => used.add(i + j)); } }
+  words.forEach((w, i) => { if (/^(bad|friends?)$/.test(w)) used.add(i); });
   // numbers: #61, card 61, prm-02 / prm 2
-  for (const m of q.matchAll(/(?:#|card |no )(\d{1,3})\b/g)) { const n = Number(m[1]); if (CARD[n]) add(m[0].trim(), [n], "number"); }
+  for (const m of q.replace(/ (?:bad friends?|bf) (?:card |no )?#?\d{1,2}(?= )/g, " ").matchAll(/(?:#|card |no )(\d{1,3})\b/g)) { const n = Number(m[1]); if (CARD[n]) add(m[0].trim(), [n], "number"); }
   for (const m of q.matchAll(/\bprm 0?([1-8])\b/g)) add(m[0].trim(), ["prm-0" + m[1]], "number");
   for (const [nick, id] of Object.entries(ASK_NICKNAMES)) if (q.includes(" " + nick + " ")) add(nick, [id], "nickname");
   // whole names, longest first (a card and a promo can share a name: both are listed)
@@ -2815,7 +2950,7 @@ function tradeFormHtml() {
   const t = trTotals(F), sign = v => (v >= 0 ? "+" : "−") + money(Math.abs(v));
   const rowHtml = (side, r, i) => {
     const n = trNum(r.num), promo = isPromoNum(n), fins = promo ? (n === "prm-08" ? ["Foil"] : ["Base", "Foil"]) : r.kind === "physical" ? ["Base", "Foil"] : ["Base", "Foil", "Serialized", ICE];
-    const name = n == null ? (r.num ? "Not matched yet: try a number (61), a name or PRM-02" : "") : promo ? `${n.toUpperCase()} ${CARD[n].name} (ApeFest promo, physical)` : `#${n} ${CARD[n].name}`;
+    const name = n == null ? (bfNamed(r.num) ? `${bfLabel(bfNamed(r.num))} is a different set. Trades here are Swamp Origins only for now.` : r.num ? "Not matched yet: try a number (61), a name or PRM-02" : "") : promo ? `${n.toUpperCase()} ${CARD[n].name} (ApeFest promo, physical)` : `#${n} ${CARD[n].name}`;
     const own = n == null ? "" : promo ? ` · you have Base ${promoCount(n, "b")}, Foil ${promoCount(n, "f")}` : state.C ? (() => { const d = state.C.cards.get(n) || {}, p = physOf(n); return ` · you have ${r.finish}: ${(d[r.finish] || 0)} digital${["Base", "Foil"].includes(r.finish) ? `, ${r.finish === "Base" ? p.b : p.f} physical` : ""}`; })() : "";
     return `<div class="trrow">
       <label>Card <input data-tr="${side}:${i}:num" value="${esc(r.num)}" placeholder="61, Lowrider, PRM-02" autocomplete="off"></label>
@@ -4384,7 +4519,7 @@ function orParts(F) {
 const orMatch = q => [...new Set([trNum(q), ...PROMOS.filter(p => (p.label + " " + p.name).toLowerCase().includes(q.toLowerCase())).map(p => p.id), ...DATA.cards.filter(c => c.name.toLowerCase().includes(q.toLowerCase()) || String(c.number) === q.replace("#", "")).map(c => c.number)])].filter(n => n != null && CARD[n]);
 function orFindHtml(F) {
   const q = F.find.trim(), hits = F.sell ? lotHits(F) : (q ? orMatch(q).slice(0, 10) : PROMOS.map(p => p.id)).map(n => [n, orCard(n).finish]);
-  return hits.length ? hits.map(([n, f]) => { const art = cardArt(n, f, 256), have = F.sell ? physHave(n, f) : 0; return `<button type="button" class="htile" data-oradd="${n}" data-fin="${esc(f)}" title="Add ${esc(cardNo(n))} ${esc(CARD[n].name)} ${esc(f)}">${art ? `<img src="${esc(art)}" alt="" width="58" height="81">` : `<span class="hpk">${cardNo(n)}</span>`}<span>${cardNo(n)}${have > 1 ? ` ×${have}` : ""}</span><small>${esc(CARD[n].name)}${F.sell ? ` · ${esc(f)}` : ""}</small></button>`; }).join("") : `<p class="pnote">${q ? "No card matches that." : "No physical spares marked. Type a number or name."}</p>`;
+  return hits.length ? hits.map(([n, f]) => { const art = cardArt(n, f, 256), have = F.sell ? physHave(n, f) : 0; return `<button type="button" class="htile" data-oradd="${n}" data-fin="${esc(f)}" title="Add ${esc(cardNo(n))} ${esc(CARD[n].name)} ${esc(f)}">${art ? `<img src="${esc(art)}" alt="" width="58" height="81">` : `<span class="hpk">${cardNo(n)}</span>`}<span>${cardNo(n)}${have > 1 ? ` ×${have}` : ""}</span><small>${esc(CARD[n].name)}${F.sell ? ` · ${esc(f)}` : ""}</small></button>`; }).join("") : `<p class="pnote">${q && bfNamed(q) ? `${esc(bfLabel(bfNamed(q)))} is a different set. This form is for Swamp Origins cards only for now.` : q ? "No card matches that." : "No physical spares marked. Type a number or name."}</p>`;
 }
 const orCount = F => F.cards.reduce((t, c) => t + (parseInt(c.qty, 10) || 1), 0);
 function orTotal(F) {
@@ -4703,7 +4838,7 @@ document.addEventListener("keydown", e => {
   if (e.target.id === "askQ" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askRun(); }
 });
 
-function renderCollection() { renderCollectionNote(); renderCSummary(); renderCost(); renderRuns(); renderCBinder(); renderDupes(); renderGoals(); }
+function renderCollection() { renderCollectionNote(); renderCSummary(); bfRender(); renderCost(); renderRuns(); renderCBinder(); renderDupes(); renderGoals(); }
 function showCTab(name) {
   for (const t of ["cost", "runs", "cbinder", "dupes", "goals"]) { $("#ctab-" + t).setAttribute("aria-selected", t === name); $("#" + t).hidden = t !== name; }
 }
@@ -4724,7 +4859,7 @@ async function showCollection(fromLink) {
     $("#collection").hidden = false;
     state.physEdit = false;
     const loading = loadPhys(a);   // this browser's copy shows right away; the online save follows
-    renderCollection(); setStatus("");
+    renderCollection(); setStatus(""); bfLoad(a);
     loading.then(() => { if (state.C && state.C.addr === a) renderCollection(); });
   } catch (e) { setStatus(e.message || "Something went wrong reading the wallet.", true); }
   finally { go.disabled = false; }
@@ -4745,7 +4880,7 @@ async function refreshCollection() {
     await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
     const G = state.g;
     if (G && G.status === "in") { G.ledger = null; G.plStatus = ""; await gLoad(); if (G.view === "pl" || G.view === "dash" || G.open) await plLoad(); }
-    renderCollection(); setStatus(""); if (state.cp) cpDepth();
+    renderCollection(); setStatus(""); bfLoad(a); if (state.cp) cpDepth();
     const d = inv.total - before;
     note.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${d ? ` · ${d > 0 ? "+" : ""}${d} card${Math.abs(d) === 1 ? "" : "s"} in your wallet` : ""}`;
   } catch (e) { note.textContent = "Couldn't refresh just now. Try again in a moment."; }
@@ -4753,7 +4888,7 @@ async function refreshCollection() {
 }
 function collectionUrl() {
   const u = new URL(location.href.split("?")[0].split("#")[0]);
-  if (state.C) { u.searchParams.set("c", state.C.addr); if (state.nameC !== "You") u.searchParams.set("cn", state.nameC); }
+  if (state.C) { u.searchParams.set("c", state.C.addr); if (state.nameC !== "You") u.searchParams.set("cn", state.nameC); if (state.cset === "bf") u.searchParams.set("set", "bf"); }
   return u.toString();
 }
 
@@ -5102,6 +5237,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
   if (me && !q.get("a") && !q.get("b")) { $("#nameA").value = me.name || ""; $("#addrA").value = me.addr; }
   if (!q.get("card")) renderRecent();
   snapReady = Promise.all([loadSnapshot(), loadPhysical().then(() => { try { if (state.C) renderPhysStatus(); } catch (e) {} })]);
+  if (/^bf-/i.test(q.get("card") || "")) { bfPage(q); return; }
   if (q.get("card")) { cpOpen(q); return; }
   setValues(false);   // each person chooses whether to show prices; always starts off
   renderBinder();
@@ -5109,7 +5245,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
   state.pendingOffer = q.get("o") ? decodeOffer(q.get("o")) : null;
   if (q.get("p") === "1") state.physTrade = true;   // offer link made with physical cards included
   if (q.get("a") && q.get("b")) compare(true);
-  else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; setMode("c"); const shown = showCollection(true); if (state.g.door) shown.then(() => { if (isGoalsOwner()) { showCTab("goals"); renderGoals(); } }); }
+  else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; if (q.get("set") === "bf" && !state.g.door) state.cset = "bf"; setMode("c"); const shown = showCollection(true); if (state.g.door) shown.then(() => { if (isGoalsOwner()) { showCTab("goals"); renderGoals(); } }); }
 })();
 </script>
 </body>

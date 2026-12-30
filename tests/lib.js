@@ -51,6 +51,7 @@ function fakeFetch({ wallets, prices = {}, items, snapshot = true, finishes = ["
       return snapshot ? json({ updated: new Date(Date.now() - 6e5).toISOString(), finishes, prices, ...(items ? { items } : {}) }) : { ok: false, status: 404, json: async () => ({}) };
     }
     const u = new URL(url);
+    if (u.pathname.includes("/account/") && /^bad-friends-/.test(u.searchParams.get("collection") || "")) return json({ nfts: [], next: null });
     if (u.pathname.includes("/account/")) {
       calls.account = (calls.account || 0) + 1;
       const addr = Object.keys(wallets).find(a => u.pathname.includes(a));
