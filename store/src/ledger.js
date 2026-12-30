@@ -19,7 +19,13 @@
 //                 trade, val, who (trades only: trade id, value at trade time in USD, who it was with) }
 //                 Added Dec 28, only kept when filled in: tax, ship (USD, already part of fees), extra (sales: what the buyer
 //                 paid for shipping + tax), mkt (cheapest listed copy that day, USD each), ref (order number or link),
+//                 pot (an order of opened packs whose cards aren't known: its cost is shared out by a "split" entry, Dec 29),
 //                 base (a buy for the Main Collection), phys (it changed his physical counts), way (bought, not arrived yet)
+// split entry:  type "split" (Dec 29): the locked costs of cards from opened packs and boxes. No money of its own.
+//                 pots: [{ name, ids: [entries it covers], cost, cu (commons and uncommons), given: [[gift id, cards, cost]] }]
+//                 cards: [[num, finish, qty, cost of all of them, pot index | -1 for commons and uncommons blended]]
+//                 cuv: his own price for a common or uncommon (USD), if he used one
+//                 cards + given must add up to the pots, to the cent
 // rates:        { "<marketplace>": percent }   Stephen's adjusted fee rates (e.g. Whatnot commission)
 // assign:       { "<auto id>": { goal: id|null, hidden: bool, copy: id|null } }   Stephen's goal choice for an auto entry, or hide it
 //                 plus, only when he edits one (Dec 28): note, ref, usd (his figure instead of the logged one), fees (extra
@@ -45,6 +51,20 @@ export function finishFits(bought, want) {
   return false;
 }
 
+const isCard = n => /^prm-0[1-8]$/.test(String(n)) || (Number.isInteger(n) && n >= 1 && n <= 120), whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, cents = v => typeof v === "number" && num(v, 0, 1e7) !== null ? Math.round(v * 100) : null;
+function cleanSplit(e) {
+  const P = e.pots, C = e.cards; if (!Array.isArray(P) || !P.length || P.length > 10 || !Array.isArray(C) || C.length > 1000) return null;
+  let sum = 0; const pots = [], seen = new Set();
+  for (const p of P) {
+    const cost = p && cents(p.cost), given = p && (p.given || []);
+    if (!p || cost === null || !str(p.name, 40) || !whole(p.cu, 0, 99999) || !Array.isArray(p.ids) || !p.ids.length || p.ids.length > 500 || !p.ids.every(i => ID.test(String(i)) && !seen.has(String(i)) && seen.add(String(i))) || !Array.isArray(given) || given.length > 50) return null;
+    sum += cost; for (const g of given) { const c = Array.isArray(g) ? cents(g[2]) : null; if (c === null || !ID.test(String(g[0])) || !whole(g[1], 1, 9999)) return null; sum -= c; }
+    pots.push({ name: str(p.name, 40), ids: p.ids.map(String), cost: cost / 100, cu: p.cu, given: given.map(g => [String(g[0]), g[1], cents(g[2]) / 100]) });
+  }
+  for (const c of C) { const v = Array.isArray(c) ? cents(c[3]) : null; if (v === null || !isCard(c[0]) || !["Base", "Foil"].includes(c[1]) || !whole(c[2], 1, 999) || !whole(c[4], -1, P.length - 1)) return null; sum -= v; }
+  if (e.cuv != null && (typeof e.cuv !== "number" || num(e.cuv, 0, 1e6) === null)) return null;
+  return sum ? null : { ...(e.cuv != null ? { cuv: e.cuv } : {}), pots, cards: C.map(c => [c[0], c[1], c[2], cents(c[3]) / 100, c[4]]) };
+}
 export function cleanManual(list) {
   if (!Array.isArray(list) || list.length > MAX_MANUAL) return null;
   const out = [], ids = new Set();
@@ -52,7 +72,7 @@ export function cleanManual(list) {
     if (!e || typeof e !== "object") return null;
     const id = str(e.id, 100);
     if (!ID.test(id) || ids.has(id) || !DAY.test(String(e.date || ""))) return null;
-    if (!["buy", "sell", "cost", "open", "gift"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
+    if (!["buy", "sell", "cost", "open", "gift", "split"].includes(e.type) || !["physical", "digital"].includes(e.kind) || !["USD", "SOL"].includes(e.cur)) return null;
     const promo = /^prm-0[1-8]$/.test(String(e.num));   // ApeFest promo cards (Dec 25)
     const n = e.num == null || e.num === "" ? null : promo ? String(e.num) : num(e.num, 1, 120);
     if (e.num != null && e.num !== "" && (n === null || (!promo && !Number.isInteger(n)))) return null;
@@ -73,6 +93,8 @@ export function cleanManual(list) {
     if (e.type === "open") { if (!ID.test(String(e.from || "")) || !["packs", "cards"].includes(e.into) || usd || price || fees || !str(e.item, 40)) return null; extras.from = String(e.from); extras.into = e.into; }
     // Orders (Dec 28): one price for packs + cards, saved as buys linked by an order id; val = worth when logged, packs = in the order
     if (e.order != null) { const v = e.val == null ? null : num(e.val, 0, 1e9), k = num(e.packs || 0, 0, 999); if (!ORDER.test(String(e.order)) || trade !== null || (e.val != null && v === null) || !Number.isInteger(k)) return null; Object.assign(extras, { order: String(e.order), packs: k, ...(v !== null ? { val: v } : {}), who: str(e.who, 40) }); }
+    if (e.pot) { if (e.type !== "cost" || !extras.order) return null; extras.pot = true; }
+    if (e.type === "split") { const x = usd || price || fees || n !== null || goal !== null ? null : cleanSplit(e); if (!x) return null; Object.assign(extras, x); }
     // Gifts: the cards that left, no money but shipping
     if (e.type === "gift") {
       const L = Array.isArray(e.cards) && e.cards.length && e.cards.length <= 200 ? e.cards : null, ok = c => Array.isArray(c) && (/^prm-0[1-8]$/.test(String(c[0])) || (Number.isInteger(c[0]) && c[0] >= 1 && c[0] <= 120)) && FIN.includes(c[1]) && Number.isInteger(c[2]) && c[2] >= 1 && c[2] <= 999;

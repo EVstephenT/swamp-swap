@@ -550,7 +550,7 @@ a.phv:hover { text-decoration: underline; }
 .gfill select { background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; font-size: 16px; max-width: 100%; } .gfill label.gcheck { display: flex; } .gfill label.gcheck input { width: auto; }
 .hist > .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; } .hist .plcards { margin-bottom: 12px; } .hside { margin: 12px 0 6px; font-size: 14px; } .hcheck { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 14px; } .hpaid { width: 84px; font: inherit; font-size: 16px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); } .hbuys { margin: 0 0 10px; padding-left: 18px; font-size: 14px; }
 .hart { display: flex; flex-wrap: wrap; gap: 10px; } .htile { display: grid; gap: 2px; width: 66px; font-size: 12px; color: var(--fg); text-decoration: none; align-content: start; } .htile img { width: 58px; height: auto; border-radius: 5px; } .htile small { color: var(--muted); font-size: 11px; } .htile.big { width: 112px; font-size: 13px; } .htile.big img { width: 96px; } .htile.big small { font-size: 12px; } .hpk { display: grid; place-items: center; width: 58px; height: 81px; border: 1px dashed var(--line); border-radius: 5px; color: var(--muted); }
-.orline { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; } .orline img { width: 34px; height: auto; border-radius: 4px; grid-row: 1 / 3; } .orctl { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } .orctl label { white-space: nowrap; } .orline label, .orline .orc, .orline .linkish { font-size: 13px; color: var(--muted); } .orline .linkish { padding: 4px 8px; } .orline input, .orline select, .orfind input { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); min-width: 0; } .orctl select { max-width: 110px; } .orctl input { width: 52px; } .orctl label input { width: 84px; } .orctl [data-orgoal] { max-width: 100%; flex: 1 1 100%; font-size: 14px; } .orfind { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 12px 0 8px; } .orhits { max-height: 240px; overflow: auto; margin-bottom: 12px; } button.htile { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-family: inherit; }
+.sprow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; } .sprow img { width: 44px; height: auto; border-radius: 5px; } .sprow small { display: block; color: var(--muted); font-size: 12.5px; } #spSum .pnote { margin-top: 10px; } .spin { display: grid; gap: 4px; } .spin label { font-size: 12.5px; color: var(--muted); display: grid; gap: 2px; justify-items: end; } .spin input { width: 64px; font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); text-align: right; } .orpot { display: block; font-size: 13.5px; margin: 0 0 10px; } .orpot small { color: var(--muted); } .orline { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; } .orline img { width: 34px; height: auto; border-radius: 4px; grid-row: 1 / 3; } .orctl { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } .orctl label { white-space: nowrap; } .orline label, .orline .orc, .orline .linkish { font-size: 13px; color: var(--muted); } .orline .linkish { padding: 4px 8px; } .orline input, .orline select, .orfind input { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); min-width: 0; } .orctl select { max-width: 110px; } .orctl input { width: 52px; } .orctl label input { width: 84px; } .orctl [data-orgoal] { max-width: 100%; flex: 1 1 100%; font-size: 14px; } .orfind { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 12px 0 8px; } .orhits { max-height: 240px; overflow: auto; margin-bottom: 12px; } button.htile { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-family: inherit; }
 .hgroup { border-top: 1px solid var(--line); padding: 14px 0; } .hgh { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; } .hgroup .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .hform { margin-top: 12px; } .hform input, .hform textarea { font-size: 16px; }
 .crow.ghave { opacity: .55; }
 .gfin { font-size: 11px; border-radius: 4px; padding: 0 5px; border: 1px solid var(--line); }
@@ -3681,7 +3681,7 @@ function plEntries() {
     const orig = e.usd != null ? e.usd : rate ? e.sol * rate : null, own = a && a.usd != null, usdV = own ? a.usd : orig;   // his own figure, if he changed it
     return { id: e.id, auto: true, date: e.date.slice(0, 10), time: e.date, type: "buy", kind: "digital", num: e.num, finish: e.finish, qty: 1, sol: e.sol, usd: usdV, est: e.usd == null && !own, orig, edited: !!(own || (a && a.fees)), fees: (a && a.fees) || 0, goal: pick, sets: 0, market: "OpenSea", note: (a && a.note) || "", ref: (a && a.ref) || "", tx: e.tx, choices: e.goals, needsPick: !(a && "goal" in a) && !e.base && e.goals.length > 1, base: !!e.base && !pick, hidden: !!(a && a.hidden), copy: (a && a.copy) || null };
   });
-  const man = L.manual.map(e => Object.assign({}, e, { auto: false, time: e.date, sol: e.cur === "SOL" ? e.price : null, est: false, hidden: false }));
+  const man = L.manual.filter(e => e.type !== "split").map(e => Object.assign({}, e, { auto: false, time: e.date, sol: e.cur === "SOL" ? e.price : null, est: false, hidden: false }));
   return auto.concat(man, histEntries()).sort((a, b) => (b.time > a.time ? 1 : b.time < a.time ? -1 : 0));
 }
 function plTotals(list) {
@@ -3691,14 +3691,14 @@ function plTotals(list) {
     if (e.usd == null) { t.est = true; continue; }
     if (e.est) t.est = true;
     if (e.type === "buy") { t.spent += e.usd + (e.fees || 0); if (e.num) t.copies += e.qty; }
-    else if (e.type === "cost" || e.type === "gift") { t.spent += e.usd + (e.fees || 0); t.other += e.usd + (e.fees || 0); }
+    else if (e.type === "cost" || e.type === "gift") { t.spent += e.usd + (e.fees || 0); if (!e.pot) t.other += e.usd + (e.fees || 0); }
     else { t.sold += e.usd; t.saleFees += e.fees || 0; t.sets += e.sets || 0; }
   }
   t.profit = t.sold - t.saleFees - t.spent;
   return t;
 }
-const PL_BASE = "~base", plKey = e => e.goal || (e.base ? PL_BASE + "|" + mainOf(e.num, e.finish) : e.hist === "packs" || e.hist === "rips" ? PL_PACKS : null);   // buys that filled a Main Collection gap get their own line
-const plGoalName = id => { if (id && id.startsWith(PL_BASE)) return "Main Collection" + (id === PL_BASE ? "" : " – " + id.split("|")[1]); if (id === PL_PACKS) return "Digital packs"; const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted custom set)" : "Not in a custom set"; };
+const PL_BASE = "~base", PL_OPENED = "~opened", plKey = e => e.goal || (e.pot ? PL_OPENED : e.base ? PL_BASE + "|" + mainOf(e.num, e.finish) : e.hist === "packs" || e.hist === "rips" ? PL_PACKS : null);   // buys that filled a Main Collection gap get their own line
+const plGoalName = id => { if (id && id.startsWith(PL_BASE)) return "Main Collection" + (id === PL_BASE ? "" : " – " + id.split("|")[1]); if (id === PL_PACKS) return "Digital packs"; if (id === PL_OPENED) return "Physical packs you opened"; const g = id && state.g.list.find(x => x.id === id); return g ? g.name : id ? "(deleted custom set)" : "Not in a custom set"; };
 function renderPL() {
   const G = state.g;
   if (G.plStatus !== "in") return G.plStatus === "error" ? `<p class="psync err">Couldn't load your P/L. <button type="button" class="linkish" id="plRetry">Try again</button></p>` : `<p class="pnote">Loading your P/L…</p>`;
@@ -3709,12 +3709,12 @@ function renderPL() {
   const inv = plInv(all), stockOf = (k, x) => { const m = sealedFor(k); return m && m.v != null ? ` · market ${money(m.v)} each${x.stock > 1 ? ` (${money(m.v * x.stock)} in stock)` : ""}` : ""; };
   const invHtml = Object.keys(inv.items).length ? `<article class="set"><div class="set-head"><h4>Packs &amp; items</h4>${physSnap ? `<div class="ctools">${physCredit()}</div>` : ""}</div><table class="pltable"><thead><tr><th>Item</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
       ${Object.entries(inv.items).map(([k, x]) => `<tr><td>${esc(k)}<small>${x.stock} in stock · ${x.bought} bought${x.fromBox ? ` · ${x.fromBox} from boxes` : ""} · ${x.sold} sold${x.opened ? ` · ${x.opened} opened` : ""}${x.each != null ? ` · cost ${money(x.each)} each` : ""}${stockOf(k, x)}</small>${x.lots.some(l => l.left > 0) && x.stock > 0 ? `<button type="button" class="btn small gotit" data-plopen="${esc(k)}">Open a box</button>` : ""}</td><td>${money(x.cost)}</td><td>${money(x.net)}</td><td class="${x.net - x.cost >= 0 ? "plup" : "pldown"}">${money(x.net - x.cost)}</td></tr>`).join("")}
-      ${inv.ripped ? `<tr><td>Cards from ripped boxes<small>${inv.ripped} box${inv.ripped === 1 ? "" : "es"} · ${inv.ripped * BOX_PACKS * 10} physical cards · ${money(inv.rippedCost / (inv.ripped * BOX_PACKS * 10))} a card on average</small></td><td>${money(inv.rippedCost)}</td><td>—</td><td class="pldown">${money(-inv.rippedCost)}</td></tr>` : ""}</tbody></table></article>` : "";
+      ${inv.ripped ? `<tr><td>Cards from ripped boxes<small>${inv.ripped} box${inv.ripped === 1 ? "" : "es"} · ${inv.ripped * BOX_PACKS * 10} physical cards · ${money(inv.rippedCost / (inv.ripped * BOX_PACKS * 10))} a card on average</small></td><td>${money(inv.rippedCost)}</td><td>—</td><td class="pldown">${money(-inv.rippedCost)}</td></tr>` : ""}</tbody></table></article>` : "", spHtml = spCards(all);
   const deals = new Map(); for (const e of shown) if (e.trade || e.order) deals.set(e.trade || e.order, (deals.get(e.trade || e.order) || []).concat(e));
   const dealRow = L => { const e = L[0], g = L.filter(x => x.type === "sell"), b = L.filter(x => x.type === "buy"), n = X => X.reduce((t, x) => t + x.qty, 0), v = X => X.reduce((t, x) => t + (x.val || 0), 0), on = G.trOpen === e.trade, m = L.find(x => x.note);
     return `<div class="plrow"><span class="pld">${esc(e.date)}</span><span class="plwhat"><span class="pltag trade">Trade</span> ${[g.length && `gave ${n(g)}`, b.length && `got ${n(b)}`].filter(Boolean).join(", ")}${e.who ? ` · with ${esc(e.who)}` : ""}<small>${[g.length && `gave ${money(v(g))}`, b.length && `got ${money(v(b))}`].filter(Boolean).join(" · ")} at the time</small>${m ? `<small class="plnote">${esc(m.note)}</small>` : ""}</span><span class="plamt"></span><span class="plgoal"></span><span class="plact"><button type="button" class="linkish" data-trshow="${esc(e.trade)}" aria-expanded="${on}">${on ? "Hide" : "Show"} cards</button> <button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button> <button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button></span></div>`; };
   const orderRow = L => { const e = L[0], on = G.trOpen === e.order, S = k => L.reduce((t, x) => t + (x[k] || 0), 0), worth = S("val"), sold = e.type === "sell", paid = sold ? S("usd") : S("usd") + S("fees");
-    return `<div class="plrow"><span class="pld">${esc(e.date)}</span><span class="plwhat"><span class="pltag ${sold ? "sell" : "buy"}">${sold ? "Sell" : e.packs ? "Order" : "Buy"}</span> ${orLine(L)}<small>${[e.market && esc(e.market), e.who && `${sold ? "to" : "from"} ${esc(e.who)}`, worth && sold && `worth ${money(worth)} when sold`, worth && e.type === "buy" && (e.packs ? `kept ${money(worth)} worth when logged` : `worth ${money(worth)} when logged`), e.ref && plRef(e.ref)].filter(Boolean).join(" · ")}</small>${e.way ? `<small class="plway">📦 On the way ${wayBtns(e, "linkish")}</small>` : ""}${e.note ? `<small class="plnote">${esc(e.note)}</small>` : ""}</span><span class="plamt"><b>${money(paid)}</b>${sold ? `<small>${[S("fees") - S("ship") > .004 && `fees ${money(S("fees") - S("ship"))}`, S("ship") && `your shipping ${money(S("ship"))}`, "you keep"].filter(Boolean).join(" · ")} ${money(paid - S("fees"))}</small>` : S("fees") ? `<small>${[S("tax") && `tax ${money(S("tax"))}`, S("ship") && `shipping ${money(S("ship"))}`, S("fees") - S("tax") - S("ship") > .004 && `fees ${money(S("fees") - S("tax") - S("ship"))}`].filter(Boolean).join(" · ")}, included</small>` : ""}</span><span class="plgoal"></span><span class="plact"><button type="button" class="linkish" data-trshow="${esc(e.order)}" aria-expanded="${on}">${on ? "Hide" : "Show"} split</button> <button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button> <button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button></span></div>`; };
+    return `<div class="plrow"><span class="pld">${esc(e.date)}</span><span class="plwhat"><span class="pltag ${sold ? "sell" : "buy"}">${sold ? "Sell" : e.packs || e.pot ? "Order" : "Buy"}</span> ${e.pot ? `${e.packs ? `${orLine(L)}, opened` : "Packs, opened"}` : orLine(L)}<small>${[e.market && esc(e.market), e.who && `${sold ? "to" : "from"} ${esc(e.who)}`, worth && sold && `worth ${money(worth)} when sold`, worth && e.type === "buy" && (e.packs ? `kept ${money(worth)} worth when logged` : `worth ${money(worth)} when logged`), e.ref && plRef(e.ref)].filter(Boolean).join(" · ")}</small>${e.way ? `<small class="plway">📦 On the way ${wayBtns(e, "linkish")}</small>` : ""}${e.note ? `<small class="plnote">${esc(e.note)}</small>` : ""}</span><span class="plamt"><b>${money(paid)}</b>${sold ? `<small>${[S("fees") - S("ship") > .004 && `fees ${money(S("fees") - S("ship"))}`, S("ship") && `your shipping ${money(S("ship"))}`, "you keep"].filter(Boolean).join(" · ")} ${money(paid - S("fees"))}</small>` : S("fees") ? `<small>${[S("tax") && `tax ${money(S("tax"))}`, S("ship") && `shipping ${money(S("ship"))}`, S("fees") - S("tax") - S("ship") > .004 && `fees ${money(S("fees") - S("tax") - S("ship"))}`].filter(Boolean).join(" · ")}, included</small>` : ""}</span><span class="plgoal"></span><span class="plact">${e.pot ? "" : `<button type="button" class="linkish" data-trshow="${esc(e.order)}" aria-expanded="${on}">${on ? "Hide" : "Show"} split</button> `}<button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button> <button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button></span></div>`; };
   const dk = e => e.trade || e.order, folded = e => e.order || (e.trade && deals.get(e.trade).length > 4), rowsOf = e => folded(e) ? (deals.get(dk(e))[0] === e ? (e.order ? orderRow : dealRow)(deals.get(dk(e))) + (G.trOpen === dk(e) ? deals.get(dk(e)).map(oneRow).join("") : "") : "") : oneRow(e);
   const oneRow = e => `<div class="plrow${e.hidden ? " plhidden" : ""}${e.type === "sell" ? " plsell" : ""}">
       <span class="pld">${esc(e.date)}</span>
@@ -3724,7 +3724,7 @@ function renderPL() {
       <span class="plgoal">${e.hist || (e.item && e.type !== "cost") ? "" : `${plCopySel(e)}<select data-plgoal="${esc(e.id)}" aria-label="Custom set"${e.needsPick ? ' class="plpick"' : ""}>${e.needsPick ? `<option value="" selected>Pick a custom set…</option>${e.choices.map(id => `<option value="${esc(id)}">${esc(plGoalName(id))}</option>`).join("")}<option value="-">Not in a custom set</option>` : opt(e.goal, G.list.map(g => g.id).concat(e.goal && !G.list.some(g => g.id === e.goal) ? [e.goal] : []), e.base ? mainName(e.num, e.finish) : "")}</select>`}</span>
       <span class="plact"><button type="button" class="linkish" data-pledit="${esc(e.id)}">${e.hist ? (e.note ? "Edit note" : "Add note") : "Edit"}</button> ${e.hist ? "" : e.auto ? `<button type="button" class="linkish" data-plhide="${esc(e.id)}">${e.hidden ? "Show" : "Hide"}</button>` : `<button type="button" class="linkish" data-pldel="${esc(e.id)}">Delete</button>`}</span>
     </div>`, rows = shown.map(rowsOf).join("");
-  return `${tradeFormHtml()}${G.trDone ? `<p class="psync ok" role="status">${esc(G.trDone)}</p>` : ""}
+  return `${tradeFormHtml()}${G.spF ? spFormHtml() : ""}${G.trDone ? `<p class="psync ok" role="status">${esc(G.trDone)}</p>` : ""}
     ${histHtml()}
     <article class="set plsum">
       <div class="plcards">
@@ -3734,11 +3734,11 @@ function renderPL() {
         <div class="${t.profit >= 0 ? "plup" : "pldown"}"><small>Profit</small><b>${money(t.profit)}</b></div>
       </div>
       <table class="pltable"><thead><tr><th>Custom set</th><th>Spent</th><th>Sold, net</th><th>Profit</th></tr></thead><tbody>
-        ${per.map(x => `<tr><td>${esc(plGoalName(x.id))}<small>${x.id === PL_PACKS ? "bought and ripped" : `${x.t.copies} bought · ${x.t.sets} set${x.t.sets === 1 ? "" : "s"} sold`}</small></td><td>${money(x.t.spent)}</td><td>${money(x.t.sold - x.t.saleFees)}</td><td class="${x.t.profit >= 0 ? "plup" : "pldown"}">${money(x.t.profit)}</td></tr>`).join("")}
+        ${per.map(x => `<tr><td>${esc(plGoalName(x.id))}<small>${x.id === PL_PACKS ? "bought and ripped" : x.id === PL_OPENED ? "not counting sealed boxes" : `${x.t.copies} bought · ${x.t.sets} set${x.t.sets === 1 ? "" : "s"} sold`}</small></td><td>${money(x.t.spent)}</td><td>${money(x.t.sold - x.t.saleFees)}</td><td class="${x.t.profit >= 0 ? "plup" : "pldown"}">${money(x.t.profit)}</td></tr>`).join("")}
       </tbody></table>
       <p class="pnote">Profit = sales minus sale fees minus everything spent (fees and shipping included). "Sold, net" is after sale fees. Buys waiting for you to pick a custom set count as not in one until you do. OpenSea buys are logged by Swamp Watch from now on, valued in USD at the time.${t.est ? " Entries marked \"today's rate\" had no USD value saved and use today's SOL price." : ""}</p>
     </article>
-    ${invHtml}
+    ${invHtml}${spHtml}
     <article class="set plrates"><div class="set-head"><h4>Fee rates</h4><div class="ctools"><button type="button" class="linkish" id="plRatesToggle">${G.plRatesOpen ? "Done" : "Adjust"}</button></div></div>
       ${G.plRatesOpen ? `<div class="plgrid">${WHERES.map(w => `<label>${w} % <input type="number" min="0" max="30" step="0.01" data-plrate="${w}" value="${feeRate(w)}"></label>`).join("")}</div>
         <p class="pnote">Whatnot's commission drops from 8% toward 3% as your 4-week sales grow; change it here and new sales use it. Whatnot's 2.9% + $0.30 processing and eBay's per-order fee are added automatically.</p>` : `<p class="pnote">${WHERES.map(w => `${w} ${feeRate(w)}%`).join(" · ")}</p>`}
@@ -3865,6 +3865,104 @@ document.addEventListener("change", e => {
   plSave(); renderGoals();
 });
 
+// ---------- Sharing the cost of opened packs and boxes, then locking it (Stephen, Dec 29) ----------
+// He opened one sealed box and about 30 Whatnot packs, and "Box and Whatnot separately" share their own cost: two pots. Each pot goes to the
+// cards that came out of it by what they're worth, commons and uncommons and the cards he gave away included. Which copy of a common came
+// from where isn't known, so every copy of the same card gets one blended cost. "Lock" saves it as one P/L entry (type "split"); from
+// then on those costs don't move with prices. A split covers the entries it was made from, so packs opened later get their own.
+const BOX_POT = "Sealed boxes", splitsOf = skip => ((state.g.ledger || {}).manual || []).filter(m => m.type === "split" && m.id !== skip);
+function potList(all, skip, every) {   // opened, by where from: [{ name, box, ids, cost, packs, n, date }]
+  const lots = boxLots(all), done = new Set(every ? [] : splitsOf(skip).flatMap(s => s.pots.flatMap(p => p.ids))), by = new Map();
+  for (const e of all) {
+    const box = e.type === "open" && e.into === "cards"; if (e.hidden || !(box || e.pot) || done.has(e.id)) continue;
+    const name = box ? BOX_POT : e.market || "Other packs", l = box && lots.find(l => l.id === e.from), x = by.get(name) || by.set(name, { name, box, ids: [], cost: 0, packs: 0, n: 0, date: e.date }).get(name);
+    x.ids.push(e.id); x.n += e.qty; x.packs += box ? e.qty * BOX_PACKS : e.packs || 0; x.cost = r2(x.cost + (box ? (l ? l.each * e.qty : 0) : (e.usd || 0) + (e.fees || 0))); if (e.date < x.date) x.date = e.date;
+  }
+  return [...by.values()].sort((a, b) => b.box - a.box || (a.name < b.name ? -1 : 1));
+}
+const potN = (p, short) => p.box ? `${p.n} box${p.n === 1 ? "" : "es"}` : `${p.n} order${p.n === 1 ? "" : "s"}${p.packs && !short ? `, ${p.packs} packs` : ""}`, spKey = (n, f) => n + "|" + f, spName = p => p.name === BOX_POT ? "the box" : p.name;
+// Locked costs by card: how many copies and what they cost together
+function splitCost(num, fin) { let q = 0, cost = 0; for (const s of splitsOf()) for (const [n, f, k, c] of s.cards) if (n === num && f === fin) { q += k; cost += c; } return { q, cost }; }
+async function spOpen(id) {
+  const G = state.g; G.view = "pl"; G.open = null; G.plForm = null; G.plDone = ""; G.spErr = ""; G.spF = { id: id || null, wait: true }; renderGoals(); dashLoad();
+  for (let i = 0; i < 40 && G.spF && !(physSnap && G.moves && G.ledger && state.C && lastSales.at && state.usd && state.usd.rate); i++) await new Promise(r => setTimeout(r, 200));
+  if (!G.spF || !G.spF.wait) return; if (!(physSnap && G.moves && G.ledger && state.C)) { G.spF = null; G.spErr = "Your cards or their prices didn't load, so the cost can't be shared right now. Refresh and try again."; return renderGoals(); }
+  G.spF = spNew(id || null); renderGoals(); const el = $("#spBox"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" });
+}
+function spNew(id) {
+  const all = plEntries(), pots = potList(all, id), old = id && state.g.ledger.manual.find(m => m.id === id), by = new Map(), taken = new Set(splitsOf(id).flatMap(s => s.pots.flatMap(p => (p.given || []).map(g => g[0]))));
+  for (const u of dashData(id).free) { const k = spKey(u.num, u.fin); (by.get(k) || by.set(k, { num: u.num, fin: u.fin, n: 0, gone: 0 }).get(k)).n++; if (u.gone) by.get(k).gone++; }
+  const L = [...by.values()], rank = c => (isPromoNum(c.num) ? 0 : 10 * RARITY_RANK[CARD[c.num].rarity]), big = L.filter(c => isPromoNum(c.num) || bigCard(c.num, c.fin)).sort((a, b) => (a.fin === "Foil") - (b.fin === "Foil") || rank(a) - rank(b) || numKey(a.num) - numKey(b.num)), cu = L.filter(c => !isPromoNum(c.num) && !bigCard(c.num, c.fin));
+  const F = { id, pots, big, cu, pick: {}, cuPick: {}, gifts: {}, cuVal: old && old.cuv != null ? String(old.cuv) : "" }, at = s => old ? pots.findIndex(p => p.name === s) : -1;
+  if (old) old.pots.forEach((p, i) => { const j = at(p.name); if (j < 0) return; F.cuPick[j] = p.cu; p.given.forEach(g => { F.gifts[g[0]] = j; }); old.cards.forEach(([n, f, q, , k]) => { if (k === i) (F.pick[spKey(n, f)] = F.pick[spKey(n, f)] || {})[j] = q; }); });
+  F.given = all.filter(e => e.type === "gift" && !taken.has(e.id) && e.cards.some(c => physFin(c[1]))).map(e => ({ id: e.id, item: e.item, who: e.who, date: e.date, cards: e.cards, n: e.cards.reduce((t, c) => t + c[2], 0) }));
+  for (const g of F.given) if (!(g.id in F.gifts)) F.gifts[g.id] = !old && pots[0] && pots[0].box && g.date >= pots[0].date ? 0 : -1;
+  return F;
+}
+// How many of a card came from each pot: he types all but the last one, which gets the rest
+const spQty = (F, c) => { const p = F.pick[spKey(c.num, c.fin)] || {}, a = F.pots.slice(0, -1).map((x, i) => Math.max(0, Math.floor(Number(p[i]) || 0))); return a.concat(c.n - a.reduce((t, v) => t + v, 0)); };
+// A physical common or uncommon: MudwaterCards has only asking prices for them (Dec 29: $6.41 each, 1 recorded sale among 85 cards), so
+// unless its price comes from sales, it counts as what the same card typically sells for on OpenSea (Stephen: "Look at the opens sea sales data")
+function spCommon(num, fin) {
+  const e = physP.get(num + "|" + fin), t = typOf(num + "|" + fin), rate = state.usd && state.usd.rate; if (e && e.v != null && e.basis && e.basis !== "lowest_listing") return { v: e.v, how: "sales" };
+  return t && t.v != null && rate ? { v: t.v * rate, how: "os" } : { v: orWorth(num, fin) || 0, how: "ask" };
+}
+function spCalc(F) {
+  const P = F.pots, last = P.length - 1, n = P.map(() => 0), rows = [], W = P.map(() => []), sum = a => a.reduce((t, v) => t + v, 0), own = F.cuVal !== "" && Number(F.cuVal) >= 0 ? Number(F.cuVal) : null, val = (num, fin) => isPromoNum(num) || bigCard(num, fin) ? orWorth(num, fin) || 0 : own ?? spCommon(num, fin).v; let err = "", est = 0;
+  for (const c of F.big) { const q = spQty(F, c); if (q[last] < 0) err = err || `You have ${c.n} ${cardNo(c.num)} ${CARD[c.num].name} ${c.fin}${c.n === 1 ? "" : "s"} to share out, not more.`; q.forEach((k, i) => { if (k > 0) { n[i] += k; W[i].push({ row: rows.push([c.num, c.fin, k, 0, i]) - 1, w: val(c.num, c.fin) * k }); } }); if (!isPromoNum(c.num) && !(physP.get(c.num + "|" + c.fin) || {}).v) est++; }
+  const giftN = P.map(() => 0), G = F.given.filter(g => F.gifts[g.id] >= 0); for (const g of G) { const i = F.gifts[g.id]; giftN[i] += g.n; W[i].push({ gift: g, w: sum(g.cards.map(c => val(c[0], c[1]) * c[2])) }); }
+  const cuN = sum(F.cu.map(c => c.n)), cuW = F.cu.map(c => val(c.num, c.fin) * c.n), avg = cuN ? sum(cuW) / cuN : 0; let left = cuN;
+  const cu = P.map((p, i) => { if (i === last) return left; const typed = F.cuPick[i], q = typed != null && typed !== "" ? Math.max(0, Math.floor(Number(typed) || 0)) : Math.min(left, Math.max(0, p.box ? p.packs * 10 - n[i] - giftN[i] : 0)); left -= q; return q; });
+  if (left < 0) err = err || `That's more commons and uncommons than the ${cuN} you have.`; let cuCost = 0; const cuShare = P.map(() => 0), bigCost = P.map(() => 0), givenCost = P.map(() => 0), given = P.map(() => []);
+  P.forEach((p, i) => { const X = W[i].concat(cu[i] > 0 ? [{ cu: true, w: avg * cu[i] }] : []); if (!X.length || !(sum(X.map(x => x.w)) > 0)) { if (p.cost > 0) err = err || `No cards from ${spName(p)} yet, so its ${money(p.cost)} has nowhere to go.`; return; }
+    orSplit(p.cost, X.map(x => x.w)).forEach((c, j) => { const x = X[j]; if (x.cu) { cuShare[i] = c; cuCost = r2(cuCost + c); } else if (x.gift) { givenCost[i] = r2(givenCost[i] + c); given[i].push([x.gift.id, x.gift.n, c]); } else { rows[x.row][3] = c; bigCost[i] = r2(bigCost[i] + c); } }); });
+  if (cuN && cuCost >= 0) orSplit(cuCost, cuW).forEach((c, j) => rows.push([F.cu[j].num, F.cu[j].fin, F.cu[j].n, c, -1]));
+  const how = own != null ? [] : F.cu.map(c => spCommon(c.num, c.fin).how), ask = how.filter(h => h === "ask").length, os = how.filter(h => h === "os").length;
+  return { err, est, rows, cuN, cuCost, cuAvg: avg, own, ask, os, pots: P.map((p, i) => ({ ...p, big: n[i], bigCost: bigCost[i], cu: cu[i], cuCost: cuShare[i], giftN: giftN[i], givenCost: givenCost[i], given: given[i] })) };
+}
+const spTable = X => `<table class="pltable dt"><thead><tr><th>Shared over</th>${X.map(p => `<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${[["Foils, promos, rare or better", "big", "bigCost"], ["Commons and uncommons", "cu", "cuCost"], ["Cards you gave away", "giftN", "givenCost"]].filter(r => X.some(p => p[r[1]])).map(([t, n, c]) => `<tr><td>${t}</td>${X.map(p => `<td>${p[n] ? `${money(p[c])}<small>${dN(p[n])}</small>` : "—"}</td>`).join("")}</tr>`).join("")}<tr><td><b>Total</b></td>${X.map(p => `<td><b>${money(p.cost)}</b><small>${dN(p.big + p.cu + p.giftN)}</small></td>`).join("")}</tr></tbody></table>`;
+const spSum = (F, C) => `${spTable(C.pots)}<p class="pnote">${C.cuN ? `Every copy of the same common or uncommon gets the same cost: ${money(C.cuCost / C.cuN)} a card on average. ` : ""}Shared by what each card is worth today on MudwaterCards.com, before fees${C.own != null ? `, except commons and uncommons, at your ${money(C.own)}` : ""}.${C.os ? ` Commons and uncommons count as what the same card typically sells for on OpenSea, ${money(C.cuAvg)} on average, because MudwaterCards only has asking prices for them. You can put your own price below.` : ""}${C.ask ? ` <b>${dN(C.ask, "common or uncommon design")} had no sales to go by, so ${C.ask === 1 ? "it uses" : "they use"} the asking price.</b>` : ""}${C.est ? ` ${dN(C.est)} below ${C.est === 1 ? "has" : "have"} no price there, so ${C.est === 1 ? "it uses" : "they use"} the cheapest copy for sale or the middle price for the same rarity and finish.` : ""}</p>${C.err ? `<p class="psync err" role="alert">${esc(C.err)}</p>` : ""}`;
+const spEach = (C, c) => C.rows.filter(r => r[4] >= 0 && r[0] === c.num && r[1] === c.fin).map(r => `${C.pots.length > 1 ? `${r[2]} from ${esc(spName(C.pots[r[4]]))}, ` : ""}${money(r[3] / r[2])}${r[2] > 1 ? " each" : ""}`).join("<br>");
+function spFormHtml() {
+  const F = state.g.spF, e0 = state.g.spErr ? `<p class="psync err" role="alert">${esc(state.g.spErr)}</p>` : ""; if (!F) return e0; if (F.wait) return `<article class="set"><p class="pnote">Getting your cards and their prices…</p></article>`;
+  const C = spCalc(F), P = F.pots, typed = P.slice(0, -1), H = [["Base cards, rare or better", F.big.filter(c => !isPromoNum(c.num) && c.fin === "Base")], ["Foils", F.big.filter(c => !isPromoNum(c.num) && c.fin !== "Base")], ["Promos", F.big.filter(c => isPromoNum(c.num))]];
+  const line = c => { const k = spKey(c.num, c.fin), art = cardArt(c.num, c.fin, 256), pk = F.pick[k] || {}; return `<div class="sprow">${art ? `<img src="${esc(art)}" alt="" width="44" height="62" loading="lazy">` : `<span class="hpk">${cardNo(c.num)}</span>`}<span><b>${cardNo(c.num)}</b> ${esc(CARD[c.num].name)}<small>${esc(c.fin)}${c.n > 1 ? ` · ${c.n} copies` : ""}${c.gone ? ` · ${c.gone} since sold or traded` : ""}</small><small class="spc" data-spc="${esc(k)}">${spEach(C, c)}</small></span><span class="spin">${typed.map((p, i) => `<label>From ${esc(spName(p))} <input type="number" min="0" max="${c.n}" step="1" inputmode="numeric" data-spq="${esc(k)}" data-i="${i}" value="${esc(pk[i] || 0)}"></label>`).join("")}</span></div>`; };
+  return `<article class="set" id="spBox"><div class="set-head"><h4>${F.id ? "Change the shared costs" : "Share the cost of what you opened"}</h4></div>
+    <p class="pnote">Each pot is shared over the cards that came out of it, by what they're worth. ${typed.length ? `Say how many came from ${typed.map(p => esc(spName(p))).join(" and ")}; the rest count as ${esc(spName(P[P.length - 1]))}. ` : ""}Only cards with no cost of their own are here. Got one some other way? Log it as a buy first, even for $0.</p>
+    <div id="spSum">${spSum(F, C)}</div>
+    <div class="plgrid">${F.cu.length ? `<label>What one common or uncommon is worth ($) <input type="number" min="0" step="0.01" inputmode="decimal" id="spCuVal" value="${esc(F.cuVal)}" placeholder="${C.os ? "OpenSea sales" : "asking price"}"></label>` : ""}${F.cu.length ? typed.map((p, i) => `<label>Commons and uncommons from ${esc(spName(p))} <input type="number" min="0" step="1" inputmode="numeric" data-spcu="${i}" value="${esc(F.cuPick[i] ?? "")}" placeholder="${C.pots[i].cu}"></label>`).join("") : ""}${F.given.map(g => `<label>${esc(g.item)} you gave away${g.who ? ` (${esc(g.who)})` : ""} <select data-spg="${esc(g.id)}">${P.map((p, i) => `<option value="${i}"${F.gifts[g.id] === i ? " selected" : ""}>From ${esc(spName(p))}</option>`).join("")}<option value="-1"${F.gifts[g.id] < 0 ? " selected" : ""}>Not from these</option></select></label>`).join("")}</div>
+    ${H.filter(h => h[1].length).map(([t, L]) => `<p class="hside">${t} <b>${L.reduce((a, c) => a + c.n, 0)}</b></p>${L.map(line).join("")}`).join("")}
+    <div class="plfoot"><p class="pnote">After you lock it, these costs stay put when prices change. You can change or unlock it any time.</p><button type="button" class="btn" id="spLock">Lock these costs</button> <button type="button" class="btn small" id="spCancel">Cancel</button></div>${e0}</article>`;
+}
+function spLock() {
+  const G = state.g, F = G.spF, C = spCalc(F); if (C.err) { G.spErr = C.err; return renderGoals(); }
+  const e = { id: F.id || plNew(), date: today(), type: "split", kind: "physical", num: null, finish: null, qty: 1, price: 0, cur: "USD", usd: 0, fees: 0, goal: null, copy: null, sets: 0, item: "Shared costs", market: "", note: "", pots: C.pots.map(p => ({ name: p.name, ids: p.ids, cost: p.cost, cu: p.cu, given: p.given })), cards: C.rows, ...(C.own != null ? { cuv: C.own } : {}) };
+  const i = G.ledger.manual.findIndex(m => m.id === e.id); if (i >= 0) G.ledger.manual[i] = e; else G.ledger.manual.push(e);
+  G.spF = null; G.spErr = ""; G.plDone = `Locked: ${money(C.pots.reduce((t, p) => t + p.cost, 0))} shared over ${dN(C.pots.reduce((t, p) => t + p.big + p.cu + p.giftN, 0))}.`; plSave(true); renderGoals();
+}
+// In P/L: what still has to be shared, and what's locked
+function spCards(all) {
+  const G = state.g, todo = potList(all), S = splitsOf(), sum = L => L.reduce((t, p) => t + p.cost, 0), e0 = G.spF ? "" : spFormHtml();
+  const now = s => { const P = potList(all.filter(e => s.pots.some(p => p.ids.includes(e.id)) || (e.type === "buy" && isBox(e.item))), s.id); return s.pots.some(p => { const x = P.find(x => x.name === p.name); return !x || Math.abs(x.cost - p.cost) > .011 || x.ids.length !== p.ids.length; }); };
+  return `${e0}${todo.length && !G.spF ? `<article class="set"><div class="set-head"><h4>Opened, cost not shared yet</h4><div class="ctools"><button type="button" class="btn small" data-spopen="">Share it over the cards</button></div></div><p class="pnote">${todo.map(p => `${esc(p.name)}: <b>${money(p.cost)}</b> (${potN(p)})`).join(" · ")}. Until you share it, ${todo.every(p => p.box) ? "it's spread over your physical foils and Rare or better at today's prices" : "the cards from these have no cost of their own"}.</p></article>` : ""}
+    ${S.map(s => { const X = s.pots.map((p, i) => { const R = s.cards.filter(c => c[4] === i), g = p.given || [], add = (L, k) => L.reduce((t, c) => t + c[k], 0), big = add(R, 2), bigCost = r2(add(R, 3)), givenCost = r2(add(g, 2)); return { name: p.name, cost: p.cost, big, bigCost, cu: p.cu, cuCost: r2(p.cost - bigCost - givenCost), giftN: add(g, 1), givenCost }; }), on = G.spShow === s.id, L = s.cards.slice().sort((a, b) => b[3] / b[2] - a[3] / a[2]);
+      return `<article class="set"><div class="set-head"><h4>🔒 Costs locked ${niceDay(s.date)}</h4><div class="ctools"><button type="button" class="linkish" data-spshow="${esc(s.id)}" aria-expanded="${on}">${on ? "Hide" : "Show"} cards</button> · <button type="button" class="linkish" data-spopen="${esc(s.id)}">Change</button> · <button type="button" class="linkish" data-spdel="${esc(s.id)}">Unlock</button></div></div>${spTable(X)}${now(s) ? `<p class="psync err">Something in this was edited or deleted since, so the totals no longer match. Tap <b>Change</b> and lock it again.</p>` : ""}
+        ${on ? `<p class="pnote">Cost of one copy, highest first. Changing it shares the cost again at that day's prices.</p><div class="hart">${L.map(([n, f, q, c, k]) => { const art = cardArt(n, f, 256); return `<a class="htile" href="${esc(cardUrl(n, f))}" target="_blank" rel="noopener">${art ? `<img src="${esc(art)}" alt="" loading="lazy" width="58" height="81">` : `<span class="hpk">${cardNo(n)}</span>`}<span>${cardNo(n)}${q > 1 ? ` ×${q}` : ""}</span><small>${esc(f)}${k >= 0 && s.pots.length > 1 ? ` · ${esc(spName(s.pots[k]))}` : ""}</small><b>${money(c / q)}</b></a>`; }).join("")}</div>` : ""}</article>`; }).join("")}`;
+}
+document.addEventListener("click", e => {
+  const t = e.target; if (!t.closest || !t.closest("#goals") || !state.g.ledger) return; const G = state.g, at = s => t.closest(s);
+  if (at("[data-spopen]")) { spOpen(at("[data-spopen]").dataset.spopen); return; }
+  if (at("#spLock")) return spLock(); if (at("#spCancel")) { G.spF = null; G.spErr = ""; return renderGoals(); }
+  if (at("[data-spshow]")) { const id = at("[data-spshow]").dataset.spshow; G.spShow = G.spShow === id ? null : id; return renderGoals(); }
+  const d = at("[data-spdel]"); if (d) { if (!d.dataset.sure) { d.dataset.sure = "1"; d.textContent = "Unlock and forget these costs? Tap again"; return; } G.ledger.manual = G.ledger.manual.filter(m => m.id !== d.dataset.spdel); G.plDone = "Unlocked."; plSave(true); renderGoals(); }
+});
+function spInput(e) {
+  const F = state.g.spF, t = e.target, d = t.dataset || {}; if (!F || F.wait || !t.closest || !t.closest("#spBox")) return;
+  if (d.spq) (F.pick[d.spq] = F.pick[d.spq] || {})[d.i] = t.value; else if (d.spcu != null) F.cuPick[d.spcu] = t.value; else if (d.spg) F.gifts[d.spg] = Number(t.value); else if (t.id === "spCuVal") F.cuVal = t.value; else return;
+  const C = spCalc(F); $("#spSum").innerHTML = spSum(F, C); for (const el of document.querySelectorAll("#spBox [data-spc]")) { const c = F.big.find(c => spKey(c.num, c.fin) === el.dataset.spc); if (c) el.innerHTML = spEach(C, c); } for (const el of document.querySelectorAll("#spBox [data-spcu]")) el.placeholder = C.pots[el.dataset.spcu].cu;
+}
+document.addEventListener("input", spInput); document.addEventListener("change", spInput);
+
 // ---------- Dashboard: what he holds, cost against worth (Stephen, Dec 28) ----------
 // Worth (his choice): "Typical sale, after fees". Digital = the typical sale of the last 30 days (60 if few), else the floor, minus
 // OpenSea's fee. Physical, promos and sealed = MudwaterCards' value (often only the cheapest copy for sale, and it says so), minus
@@ -3872,14 +3970,14 @@ document.addEventListener("change", e => {
 // Costs: ripped cards by asset id; buys and trades from P/L; redeemed cards take their digital cost and a share of the fee with
 // them. When a card leaves, copies without a known cost go first, then the oldest. A ripped sealed box's cost is shared by today's
 // worth over the physical foils and Rare+ that have no other cost (his choice); commons and uncommons are $0 until he recounts them.
-const DSRC = { rip: "Ripped digital packs", trade: "Trades", redeem: "Redeemed to physical", box: "Ripped sealed boxes", none: "No cost logged yet" }, bigCard = (n, f) => !isPromoNum(n) && (f === "Foil" || !["Common", "Uncommon"].includes(CARD[n].rarity));
+const DSRC = { rip: "Ripped digital packs", trade: "Trades", redeem: "Redeemed to physical", box: "Ripped sealed boxes", mix: "Commons and uncommons you opened", none: "No cost logged yet" }, bigCard = (n, f) => !isPromoNum(n) && (f === "Foil" || !["Common", "Uncommon"].includes(CARD[n].rarity));
 const dKey = (kind, num, fin) => kind[0] + "|" + num + "|" + fin, dPhysNet = () => 1 - feeModel("Whatnot").a, dDigNet = () => 1 - feeModel("OpenSea").a;
 function dashPrice(kind, num, fin) {   // one copy, USD: { v, net, how, typ, floor }
   if (kind === "physical") { const e = isPromoNum(num) ? promoInfo(num) : physP.get(num + "|" + fin), v = e ? e.v ?? e.low ?? null : null; return { v, net: v == null ? null : v * dPhysNet(), how: v == null ? null : !e.basis || e.basis === "lowest_listing" ? "asking" : e.basis === "few_sales" ? "few" : "sales", low: e ? e.low ?? null : null }; }
   const k = num + "|" + fin, t = typOf(k), floor = prices.get(k) ?? null, x = t && t.v != null ? t.v : floor, rate = state.usd && state.usd.rate, v = x == null || !rate ? null : x * rate;
   return { v, net: v == null ? null : v * dDigNet(), how: v == null ? null : t && t.v != null ? "typical" : "floor", typ: t && t.v, n: t && t.n, floor };
 }
-function dashData() {
+function dashData(skip) {
   const G = state.g, H = G.hist && G.hist.packs ? G.hist : hEmpty(), all = plEntries().filter(e => !e.hidden), L = new Map(), outs = new Map(), sold = new Map(), byId = new Map(), last = new Map();
   const at = (m, k) => { if (!m.has(k)) m.set(k, []); return m.get(k); }, seen = (id, t, d) => { const x = last.get(id); if (!x || t >= x[0]) last.set(id, [t, d]); }, gone = id => (last.get(id) || [])[1] === -1;
   for (const g of H.groups) { g.in.forEach(i => i[1] && seen(i[0], i[4], 1)); g.out.forEach(i => i[1] && seen(i[0], i[4], -1)); } for (const x of H.sales) seen(x.id, x.t, -1);
@@ -3896,6 +3994,8 @@ function dashData() {
     if (e.type === "buy" && !(e.kind === "digital" && e.trade && byTrade.has(e.trade))) for (let i = 0; i < e.qty; i++) (e.way && !e.phys && e.kind === "physical" ? way : at(L, k)).push({ num: e.num, fin: e.finish, cost: each(e), src: srcOf(e), t: T(e) });
     if (e.type === "sell" && e.kind === "physical") for (let i = 0; i < e.qty; i++) at(outs, k).push({ t: T(e), e });
   }
+  for (const s of splitsOf(skip)) { const first = p => all.reduce((t, e) => p.ids.includes(e.id) && T(e) < t ? T(e) : t, 9e9), ts = s.pots.map(first).map(t => t === 9e9 ? 0 : t);   // locked costs of what he opened
+    for (const [n, f, q, c, k] of s.cards) for (let i = 0; i < q; i++) at(L, dKey("physical", n, f)).push({ num: n, fin: f, cost: c / q, src: k < 0 ? "mix" : s.pots[k].name === BOX_POT ? "box" : s.pots[k].name, t: k < 0 ? Math.min(...ts) : ts[k] }); }
   const extra = new Map(); for (const g of H.groups) for (const i of g.out) if (i[1] && !byId.has(i[0]) && gone(i[0])) extra.set(i[0], [i[1], i[2], i[4], null]);
   for (const x of H.sales) { const e = all.find(e => e.id === "hs-" + x.id.slice(0, 40)), b = byId.get(x.id); if (!b) extra.set(x.id, [x.num, x.finish, x.t, e]); else if (e) at(sold, e.id).push(b.cost); }
   for (const [n, f, t, e] of extra.values()) at(outs, dKey("digital", n, f)).push({ t, e });
@@ -3909,15 +4009,15 @@ function dashData() {
   if (state.C) for (const [n, f] of state.C.cards) for (const k in f) put("digital", n, k, f[k]);
   for (const c of DATA.cards) { const x = physOf(c.number); put("physical", c.number, "Base", x.b); put("physical", c.number, "Foil", x.f); }
   for (const q of PROMOS) { put("physical", q.id, "Base", promoCount(q.id, "b")); put("physical", q.id, "Foil", promoCount(q.id, "f")); }
-  const open = [];   // copies with no cost of their own that a ripped box could have given
+  const free = [];   // physical copies with no cost of their own
   for (const k of new Set([...have.keys(), ...outs.keys()])) {
     const [k0, n0, fin] = k.split("|"), num = isPromoNum(n0) ? n0 : Number(n0), kind = k0 === "d" ? "digital" : "physical", h = have.get(k), O = (outs.get(k) || []).sort((a, b) => a.t - b.t), known = (L.get(k) || []).slice().sort((a, b) => a.t - b.t), n = (h ? h.n : 0) + O.length;
     const blank = Array.from({ length: Math.max(0, n - known.length) }, () => ({ num, fin, cost: null, src: "none", t: 0 })), U = [...blank, ...known.slice(Math.max(0, known.length - n))];
-    if (kind === "physical" && bigCard(num, fin)) open.push(...blank);
-    O.forEach((o, i) => { if (o.e) at(sold, o.e.id).push(U[i]); }); if (h) h.units = U.slice(O.length);
+    if (kind === "physical") free.push(...blank);
+    O.forEach((o, i) => { if (U[i]) U[i].gone = true; if (o.e) at(sold, o.e.id).push(U[i]); }); if (h) h.units = U.slice(O.length);
   }
-  const inv = plInv(all), w = open.map(u => dashPrice("physical", u.num, u.fin).v || 0), wsum = w.reduce((a, b) => a + b, 0);
-  if (inv.rippedCost > 0 && wsum > 0) open.forEach((u, i) => { if (w[i] > 0) { u.cost = inv.rippedCost * w[i] / wsum; u.src = "box"; } });
+  const inv = plInv(all), pots = potList(all, skip), boxed = pots.filter(p => p.box).reduce((t, p) => t + p.cost, 0), open = free.filter(u => bigCard(u.num, u.fin)), w = open.map(u => dashPrice("physical", u.num, u.fin).v || 0), wsum = w.reduce((a, b) => a + b, 0);
+  if (skip === undefined && boxed > 0 && wsum > 0) open.forEach((u, i) => { if (w[i] > 0) { u.cost = boxed * w[i] / wsum; u.src = "box"; } });
   for (const u of way) { const k = dKey("way", u.num, u.fin); if (!have.has(k)) have.set(k, { kind: "physical", way: true, num: u.num, fin: u.fin, n: 0, units: [] }); const h = have.get(k); h.n++; h.units.push(u); }
   // One copy per finish stays in its Main Collection: the digital one if there is one, then physical, then one on the way
   const kept = new Set(), rows = [...have.values()].sort((a, b) => (a.kind === "digital" ? 0 : a.way ? 2 : 1) - (b.kind === "digital" ? 0 : b.way ? 2 : 1)).map(h => {
@@ -3925,7 +4025,7 @@ function dashData() {
     return Object.assign(h, { P, main, known: K.length, cost, worth: P.net == null ? null : P.net * h.n, gain: K.length && P.net != null ? P.net * K.length - cost : null });
   });
   const sealed = Object.entries(inv.items).filter(([, x]) => x.stock > 0).map(([name, x]) => { const m = sealedFor(name), v = m ? m.v ?? m.low ?? null : null; return { name, n: x.stock, each: x.each, v, worth: v == null ? null : v * dPhysNet() * x.stock, cost: x.each == null ? null : x.each * x.stock }; });
-  return { rows, sealed, sold, all, inv, ripped: inv.rippedCost, packs: hc.sealed, t: plTotals(all) };
+  return { rows, sealed, sold, all, inv, free, pots, packs: hc.sealed, t: plTotals(all) };
 }
 // Adds up part of what he holds: f(row) = how many of its copies count
 function dashSum(rows, f = r => r.n) {
@@ -3965,7 +4065,7 @@ function renderDash() {
   const part = (name, note, s) => s.n ? `<tr><td>${name}<small>${note}</small></td><td>${s.known ? money(s.cost) : "—"}</td><td>${money(s.worth)}</td><td class="${dCls(s.gain)}">${dMon(s.gain)}</td></tr>` : "", miss = s => { const u = Math.round(s.n - s.noPrice - s.known); return `${dN(s.n)}${u > 0 ? ` · ${u} with no cost yet` : ""}${s.noPrice ? ` · ${s.noPrice} with no price` : ""}`; };
   const mainS = dashSum(D.rows, r => r.main), exD = dashSum(D.rows.filter(r => r.kind === "digital"), r => r.n - r.main), exP = dashSum(D.rows.filter(r => r.kind !== "digital"), r => r.n - r.main), sealS = { n: S.n, known: S.n - S.unk, cost: S.cost, worth: S.worth, gain: S.kw ? S.kw - S.cost : null };
   const src = new Map(); for (const r of D.rows) for (const u of r.units) { const x = src.get(u.src) || src.set(u.src, { n: 0, cost: 0, worth: 0, kw: 0, known: 0 }).get(u.src); x.n++; if (r.P.net != null) { x.worth += r.P.net; if (u.cost != null) { x.known++; x.cost += u.cost; x.kw += r.P.net; } } }
-  const todo = [unk > 0 && `<b>${dN(unk)}</b> worth ${money(unkW)} ${unk === 1 ? "has" : "have"} no cost yet, so ${unk === 1 ? "it isn't" : "they aren't"} in "Up or down". Logging your Whatnot orders and other physical buys fills most of this in.`, !D.inv.ripped && D.rows.some(r => r.units.some(u => u.src === "none" && r.kind === "physical" && !r.way && bigCard(r.num, r.fin))) && `No ripped sealed box in P/L yet. Add it with <b>+ Add buy → Box</b>, then <b>Open a box</b> for its cards, and its cost is shared over your physical foils and Rare or better.`, A.noPrice > 0 && `${dN(A.noPrice)} with no price anywhere, counted as $0.`, S.no > 0 && `${dN(S.no, "sealed item")} with no price, counted as $0.`, D.packs > 0 && `${dN(D.packs, "digital pack")} not ripped yet, not counted here.`, !(G.hist && G.hist.packs) && `Your wallet history isn't in P/L yet, so ripped cards have no cost. P/L → <b>Read my history</b>.`, !(state.usd && state.usd.rate) && `SOL's price in dollars didn't load, so digital cards count as $0 right now. Refresh to try again.`].filter(Boolean);
+  const todo = [D.pots.length > 0 && `<b>${money(D.pots.reduce((t, p) => t + p.cost, 0))}</b> of opened ${D.pots.map(p => p.box ? "boxes" : `${esc(p.name)} packs`).join(" and ")} isn't locked onto the cards yet. <button type="button" class="linkish" data-spopen="">Share it over the cards</button>`, unk > 0 && `<b>${dN(unk)}</b> worth ${money(unkW)} ${unk === 1 ? "has" : "have"} no cost yet, so ${unk === 1 ? "it isn't" : "they aren't"} in "Up or down". Logging a missing buy or order fills this in.`, !D.inv.ripped && D.rows.some(r => r.units.some(u => u.src === "none" && r.kind === "physical" && !r.way && bigCard(r.num, r.fin))) && `No ripped sealed box in P/L yet. Add it with <b>+ Add buy → Box</b>, then <b>Open a box</b> for its cards, and its cost is shared over your physical foils and Rare or better.`, A.noPrice > 0 && `${dN(A.noPrice)} with no price anywhere, counted as $0.`, S.no > 0 && `${dN(S.no, "sealed item")} with no price, counted as $0.`, D.packs > 0 && `${dN(D.packs, "digital pack")} not ripped yet, not counted here.`, !(G.hist && G.hist.packs) && `Your wallet history isn't in P/L yet, so ripped cards have no cost. P/L → <b>Read my history</b>.`, !(state.usd && state.usd.rate) && `SOL's price in dollars didn't load, so digital cards count as $0 right now. Refresh to try again.`].filter(Boolean);
   return `<article class="set plsum dtop"><div class="plcards">
       <div><small>Worth now</small><b>${money(worth)}</b><small>after fees · ${dN(A.n)}${S.n ? `, ${dN(S.n, "sealed item")}` : ""}</small></div>
       <div><small>What it cost</small><b>${money(cost)}</b><small>where the cost is known</small></div>
@@ -4329,7 +4429,7 @@ function renderPlBox(fresh) {
 }
 function plReadForm() {
   const F = state.g.plForm, v = id => { const el = $("#" + id); return el ? (el.type === "checkbox" ? el.checked : el.value) : undefined; };
-  for (const [k, id] of [["date", "plDate"], ["what", "plWhat"], ["item", "plItem"], ["num", "plNum"], ["finish", "plFin"], ["qty", "plQty"], ["sets", "plSets"], ["goal", "plGoal"], ["kind", "plKind"], ["where", "plWhere"], ["price", "plPrice"], ["cur", "plCur"], ["tax", "plTax"], ["ship", "plShip"], ["extra", "plExtra"], ["mfees", "plMFees"], ["yours", "plYours"], ["fees", "plFees"], ["mkt", "plMkt"], ["note", "plNote"], ["ref", "plRef"], ["usdNew", "plUsdNew"], ["way", "plWay"], ["from", "plFrom"], ["into", "plInto"], ["who", "orWho"], ["packs", "orPacks"], ["sealed", "orSealed"], ["find", "orFind"]]) { const x = v(id); if (x !== undefined) F[k] = x; }
+  for (const [k, id] of [["date", "plDate"], ["what", "plWhat"], ["item", "plItem"], ["num", "plNum"], ["finish", "plFin"], ["qty", "plQty"], ["sets", "plSets"], ["goal", "plGoal"], ["kind", "plKind"], ["where", "plWhere"], ["price", "plPrice"], ["cur", "plCur"], ["tax", "plTax"], ["ship", "plShip"], ["extra", "plExtra"], ["mfees", "plMFees"], ["yours", "plYours"], ["fees", "plFees"], ["mkt", "plMkt"], ["note", "plNote"], ["ref", "plRef"], ["usdNew", "plUsdNew"], ["way", "plWay"], ["from", "plFrom"], ["into", "plInto"], ["who", "orWho"], ["packs", "orPacks"], ["sealed", "orSealed"], ["find", "orFind"], ["pot", "orPot"]]) { const x = v(id); if (x !== undefined) F[k] = x; }
   const c = $("#plCount") || $("#orCount"); if (c && !c.disabled) F.count = c.checked;
 }
 function plCheck(F) {
@@ -4393,7 +4493,7 @@ async function plSynced() { if (!state.cp) return; await gReload(); gSyncMissing
 function plDelete(b) {
   const G = state.g, m = G.ledger.manual.find(x => x.id === b.dataset.pldel); if (!m) return;
   const group = x => x.id === m.id || (m.trade && x.trade === m.trade) || (m.order && x.order === m.order), undo = canEditPhys() && G.ledger.manual.some(x => group(x) && x.phys);
-  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = m.trade ? "Delete the whole trade? Tap again" : m.order ? `Delete the whole ${m.type === "sell" ? "sale" : m.packs ? "order" : "buy"}? Tap again` : undo ? `Delete and ${m.type === "sell" ? "put it back in" : m.type === "gift" ? "put them back in" : "take it off"} your physical cards? Tap again` : "Delete? Tap again"; return; }
+  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = m.trade ? "Delete the whole trade? Tap again" : m.order ? `Delete the whole ${m.type === "sell" ? "sale" : m.packs || m.pot ? "order" : "buy"}? Tap again` : undo ? `Delete and ${m.type === "sell" ? "put it back in" : m.type === "gift" ? "put them back in" : "take it off"} your physical cards? Tap again` : "Delete? Tap again"; return; }
   if (undo) G.ledger.manual.filter(group).forEach(orUndo);
   if (m.trade && G.hist && G.hist.groups && G.hist.groups.some(g => g.trade === m.trade)) histChange(H => { const g = H.groups.find(g => g.trade === m.trade); if (!g) return false; g.status = "new"; delete g.trade; }).then(renderGoals);
   G.ledger.manual = G.ledger.manual.filter(x => !group(x)); G.plDone = ""; plSave(true); if (undo) plSynced(); plRefresh();   // a trade's rows go together (Dec 26)
@@ -4479,7 +4579,7 @@ const orHave = (F, num, fin) => physHave(num, fin) + (F.id ? state.g.ledger.manu
 // What the lot cost him, where it's known: packs from his stock, cards from logged physical buys (their average)
 function lotCost(F) {
   let cost = 0, known = 0, all = 0; const pk = parseInt(F.sealed, 10) || 0; if (pk) { all += pk; const e = packStock(F).each; if (e != null) { cost += e * pk; known += pk; } }
-  for (const c of F.cards) { const q = parseInt(c.qty, 10) || 1, B = plEntries().filter(e => e.type === "buy" && e.kind === "physical" && !e.hidden && e.num === c.num && e.finish === c.finish), n = B.reduce((t, e) => t + e.qty, 0); all += q; if (n) { cost += q * B.reduce((t, e) => t + (e.usd || 0) + (e.fees || 0), 0) / n; known += q; } }
+  for (const c of F.cards) { const q = parseInt(c.qty, 10) || 1, B = plEntries().filter(e => e.type === "buy" && e.kind === "physical" && !e.hidden && e.num === c.num && e.finish === c.finish), sp = splitCost(c.num, c.finish), n = B.reduce((t, e) => t + e.qty, sp.q); all += q; if (n) { cost += q * B.reduce((t, e) => t + (e.usd || 0) + (e.fees || 0), sp.cost) / n; known += q; } }
   return { cost, known, all, cards: all > 0 && known === all };
 }
 function lotNote(F, k) { const v = orParts(F).reduce((t, p) => t + (p.each || 0) * p.qty, 0); return `${v ? ` · worth ${money(v)} today` : ""}${k.all && k.known < k.all ? ` · cost known for ${k.known} of ${k.all}` : ""}`; }
@@ -4503,7 +4603,7 @@ function plSwitch(F, what) {
   return N;
 }
 function plSwitchTo(what) { const G = state.g; plReadForm(); G.plForm = plSwitch(G.plForm, what); G.plErr = ""; plAuto(G.plForm); renderPlBox(); }
-const orBlank = type => Object.assign(plBlank(type), { what: type, cards: [], find: "", who: "", packs: type === "order" ? 1 : 0, sealed: 0, where: "Whatnot", countSet: false, count: true, way: false });
+const orBlank = type => Object.assign(plBlank(type), { what: type, cards: [], find: "", who: "", packs: type === "order" ? 1 : 0, sealed: 0, pot: false, where: "Whatnot", countSet: false, count: true, way: false });
 const orOld = F => Date.now() - Date.parse(F.date + "T12:00:00") > 5 * 86400000;   // older than 5 days: most likely marked and arrived already
 function orAuto(F) { if (F.id) return; if (!F.countSet) F.count = !orOld(F); if (!F.waySet) F.way = F.type === "order" && !F.sell && !orOld(F) && F.where !== "In person"; }
 // Where a card goes until he picks: its Main Collection if this is his first copy in that finish, else nowhere (same as a single buy)
@@ -4524,7 +4624,7 @@ function orFindHtml(F) {
 const orCount = F => F.cards.reduce((t, c) => t + (parseInt(c.qty, 10) || 1), 0);
 function orTotal(F) {
   if (F.type === "gift") return `${orCount(F) || "No"} card${orCount(F) === 1 ? "" : "s"} given away. A gift brings in nothing, so only the shipping counts as money spent.`;
-  const t = plNum(F.price) + plNum(F.tax) + plNum(F.ship) + plNum(F.fees); if (!(t > 0)) return "Enter what you paid to see the split."; if (F.what === "several" && !F.cards.length) return `Total <b>${money(t)}</b> · add the cards to split it.`;
+  const t = plNum(F.price) + plNum(F.tax) + plNum(F.ship) + plNum(F.fees); if (F.pot) return `Total <b>${money(t)}</b>. Next, share it over the cards in P/L.`; if (!(t > 0)) return "Enter what you paid to see the split."; if (F.what === "several" && !F.cards.length) return `Total <b>${money(t)}</b> · add the cards to split it.`;
   const v = orParts(F).reduce((s, p) => s + (p.each || 0) * p.qty, 0); return `Total <b>${money(t)}</b>${v ? ` · ${F.what === "several" ? "these cards are" : "what you kept is"} worth <b>${money(v)}</b> today` : ". Nothing kept: the whole amount counts as a cost."}`;
 }
 function orFormHtml(F, inp, sel, amt, head, notes, err, acts) {
@@ -4540,13 +4640,14 @@ function orFormHtml(F, inp, sel, amt, head, notes, err, acts) {
     ${inp("plPrice", sev ? "Paid for all of them (USD)" : "Paid for the order (USD)", F.price, amt)}${inp("plTax", "Sales tax", F.tax, amt)}${inp("plShip", "Shipping", F.ship, amt)}${inp("plFees", "Other fees", F.fees, amt)}
     ${sel("plWhere", "Where", BUY_WHERES.concat("Other").map(w => [w, w]), F.where)}${inp("orWho", "Seller (optional)", F.who, 'maxlength="40"')}`}
     ${inp("plDate", "Date", F.date, 'type="date"')}
-    ${lot ? inp("orSealed", `Sealed packs (${stock.n} in stock)`, F.sealed, 'type="number" min="0" max="999" step="1" inputmode="numeric"') : gift || sev ? "" : inp("orPacks", "Packs in the order", F.packs, 'type="number" min="0" max="999" step="1" inputmode="numeric"') + inp("orSealed", "Of those, still sealed", F.sealed, 'type="number" min="0" max="999" step="1" inputmode="numeric"')}</div>
-    ${sev && !F.id ? `<p class="pnote">For physical cards. Digital cards sent to your wallet show up under Sends and receives in P/L, where you enter the price for all of them.</p>` : ""}
+    ${lot ? inp("orSealed", `Sealed packs (${stock.n} in stock)`, F.sealed, 'type="number" min="0" max="999" step="1" inputmode="numeric"') : gift || sev ? "" : inp("orPacks", F.pot ? "Packs in the order (0 if not sure)" : "Packs in the order", F.packs, 'type="number" min="0" max="999" step="1" inputmode="numeric"') + (F.pot ? "" : inp("orSealed", "Of those, still sealed", F.sealed, 'type="number" min="0" max="999" step="1" inputmode="numeric"'))}</div>
+    ${F.type === "order" && !lot && !sev ? `<label class="gcheck orpot"><input type="checkbox" id="orPot"${F.pot ? " checked" : ""}> I opened them and don't know which cards came from this order <small>(share its cost with your other opened packs)</small></label>` : ""}
+    ${F.pot ? `<div class="plgrid">${notes}</div>${err}<div class="plfoot"><p class="pnote" id="plTotal">${orTotal(F)}</p>${acts}</div>` : `    ${sev && !F.id ? `<p class="pnote">For physical cards. Digital cards sent to your wallet show up under Sends and receives in P/L, where you enter the price for all of them.</p>` : ""}
     <p class="hside">${lot ? "Cards in the lot" : gift ? "Cards you gave" : sev ? "Cards you bought" : "Cards you kept, sprinkles included"}${orCount(F) ? ` <b>${orCount(F)}</b>` : ""}</p>${gift && !F.cards.length ? `<button type="button" class="btn small" id="orAllCU">One of every Common and Uncommon (${CU.length}, Base)</button>` : ""}
     ${big ? `<p class="pnote">${F.cards.length} different cards. <button type="button" class="linkish" id="orBig">${F.open ? "Hide" : "Show"} them</button> · <button type="button" class="linkish" id="orNone">Clear</button></p>` : ""}${!big || F.open ? F.cards.map(line).join("") : ""}
     <label class="orfind">Add a card <input id="orFind" value="${esc(F.find)}" placeholder="Number or name (${lot ? "your spares" : "promos"} shown)" autocomplete="off"></label><div class="hart orhits" id="orHits">${orFindHtml(F)}</div>
     <div class="plgrid"><label class="wide gcheck"><input type="checkbox" id="orCount"${F.count && can ? " checked" : ""}${can ? "" : " disabled"}> ${gift || lot ? "Take them off my physical cards" : "Add them to my physical cards"} <small>${gift || lot ? "(leave off if they're not in your counts)" : "(leave off if you've already marked them)"}</small></label>
-    ${gift || lot ? "" : `<label class="wide gcheck"><input type="checkbox" id="plWay"${F.way ? " checked" : ""}> Not here yet: show it under "On the way"</label>`}${notes}</div>${err}<div class="plfoot"><p class="pnote" id="${lot ? "plKeep" : "plTotal"}">${lot ? saleKeepLine("pl", F, null) : orTotal(F)}</p>${acts}</div>`;
+    ${gift || lot ? "" : `<label class="wide gcheck"><input type="checkbox" id="plWay"${F.way ? " checked" : ""}> Not here yet: show it under "On the way"</label>`}${notes}</div>${err}<div class="plfoot"><p class="pnote" id="${lot ? "plKeep" : "plTotal"}">${lot ? saleKeepLine("pl", F, null) : orTotal(F)}</p>${acts}</div>`}`;
 }
 function orCheck(F) {
   const bad = v => v !== "" && v != null && !(Number(v) >= 0), whole = v => /^\d+$/.test(String(v || 0));
@@ -4554,14 +4655,14 @@ function orCheck(F) {
   if (F.cards.some(c => !(parseInt(c.qty, 10) >= 1))) return "Each card needs how many.";
   if (F.type === "gift") { const no = F.count && canEditPhys() && F.cards.find(c => physFin(c.finish) && orHave(F, c.num, c.finish) < parseInt(c.qty, 10)); return !F.cards.length ? "Add the cards you gave." : no ? `You don't have ${parseInt(no.qty, 10) > 1 ? no.qty + " of " : ""}${cardNo(no.num)} ${no.finish} marked. Untick "Take them off my physical cards", or mark them first.` : ""; }
   if (F.sell) { const n = parseInt(F.sealed, 10) || 0, st = packStock(F).n; return F.price === "" ? "Enter what it sold for." : !whole(F.sealed) ? "Packs must be whole numbers." : n > st ? `Only ${st} pack${st === 1 ? "" : "s"} in stock. Add the buy or open a box first.` : F.cards.length || n ? "" : "Add the cards or packs you sold."; }
-  if (F.price === "") return "Enter what you paid."; if (!whole(F.packs) || !whole(F.sealed)) return "Packs must be whole numbers."; if ((+F.sealed || 0) > (+F.packs || 0)) return "More sealed packs than packs in the order.";
+  if (F.price === "") return "Enter what you paid."; if (!whole(F.packs) || !whole(F.sealed)) return "Packs must be whole numbers."; if (F.pot) return F.cards.length ? "Take the cards off this order first, or untick \"don't know which cards\"." : ""; if ((+F.sealed || 0) > (+F.packs || 0)) return "More sealed packs than packs in the order.";
   return F.cards.length || (+F.packs > 0 && F.what !== "several") ? "" : F.what === "several" ? "Add the cards you bought." : "Add a pack or a card.";
 }
 const orUndo = m => { if (m.phys && m.type === "gift") m.cards.forEach(([n, f, q]) => physFin(f) && physAdd(n, f, q)); else if (m.phys) physAdd(m.num, m.finish, -plSign(m) * m.qty); };
 function orSave() {
   const G = state.g, F = G.plForm, L = G.ledger; G.plErr = orCheck(F); if (G.plErr) return renderPlBox();
   const gift = F.type === "gift", old = F.id ? L.manual.filter(m => gift ? m.id === F.id : m.order === F.id) : [], can = canEditPhys(), wasPhys = old.some(m => m.phys), count = can ? F.count : wasPhys, phys = f => count && physFin(f);
-  const split = gift ? [] : orParts(F);   // before the old counts are taken back
+  if (F.pot) F.sealed = 0; const split = gift ? [] : orParts(F);   // before the old counts are taken back
   if (can) old.forEach(orUndo);
   const note = F.note.trim(), ref = F.ref.trim(), more = Object.assign(ref ? { ref } : {}, { who: F.who.trim() }), base = { date: F.date, kind: "physical", cur: "USD", copy: null, sets: 0, note }; let rows;
   if (gift) {
@@ -4575,7 +4676,7 @@ function orSave() {
       if (p.tax) e.tax = p.tax; if (p.ship) e.ship = p.ship; if (p.each != null) e.val = r2(p.each * p.qty); if (p.extra) e.extra = p.extra; if (p.goal === PL_BASE && !sell) e.base = true; if (F.way && !sell) e.way = true;
       if (p.num && phys(p.finish) && (can ? !sell || physHave(p.num, p.finish) >= p.qty : o && o.phys)) { e.phys = true; if (can) physAdd(p.num, p.finish, sell ? -p.qty : p.qty); } return e;
     });
-    if (!rows.length) rows = [Object.assign({ id: `${id}-0-${stamp}` }, base, { type: "cost", num: null, finish: null, qty: 1, price: plNum(F.price), usd: plNum(F.price), fees: r2(tot), goal: null, item: `${F.packs} pack${+F.packs === 1 ? "" : "s"} ripped, nothing kept`, market: "" }, link, plNum(F.tax) ? { tax: plNum(F.tax) } : {}, plNum(F.ship) ? { ship: plNum(F.ship) } : {})];
+    if (!rows.length) rows = [Object.assign({ id: `${id}-0-${stamp}` }, base, { type: "cost", num: null, finish: null, qty: 1, price: plNum(F.price), usd: plNum(F.price), fees: r2(tot), goal: null, item: F.pot ? "Opened packs" : `${F.packs} pack${+F.packs === 1 ? "" : "s"} ripped, nothing kept`, market: F.pot ? market : "" }, link, F.pot ? { pot: true } : {}, plNum(F.tax) ? { tax: plNum(F.tax) } : {}, plNum(F.ship) ? { ship: plNum(F.ship) } : {})];
   }
   const gone = new Set(old.map(m => m.id)); L.manual = L.manual.filter(m => !gone.has(m.id)).concat(rows);
   G.plDone = gift ? `Gift logged: ${orCount(F)} card${orCount(F) === 1 ? "" : "s"}${F.who.trim() ? ` for ${F.who.trim()}` : ""}.` : F.sell ? `Sale saved: ${money(plNum(F.price))}, you keep ${money(plNum(F.price) - plNum(F.mfees) - plNum(F.yours))}.` : `${F.what === "several" ? "Buy" : "Order"} saved: ${money(plNum(F.price) + plNum(F.tax) + plNum(F.ship) + plNum(F.fees))}${orCount(F) ? ` across ${orCount(F)} card${orCount(F) === 1 ? "" : "s"}` : ""}.`; if (state.cp) state.cp.saved = G.plDone;
@@ -4583,8 +4684,8 @@ function orSave() {
 }
 function orEdit(m) {
   const s = v => v ? String(r2(v)) : "", F = orBlank(m.order ? "order" : "gift"), R = m.order ? state.g.ledger.manual.filter(x => x.order === m.order) : [m], sum = k => R.reduce((t, x) => t + (x[k] || 0), 0);
-  Object.assign(F, { id: m.order || m.id, date: m.date, note: m.note || "", ref: m.ref || "", who: m.who || "", count: R.some(x => x.phys), countSet: true, waySet: true, way: R.some(x => x.way), ship: s(m.order ? sum("ship") : m.fees) });
-  if (m.order) { const pk = R.find(x => x.type === "buy" && !x.num); Object.assign(F, { price: String(r2(sum("price"))), tax: s(sum("tax")), fees: s(r2(sum("fees") - sum("tax") - sum("ship"))), what: m.packs ? "order" : "several", where: m.market || "Other", packs: m.packs || 0, sealed: pk ? pk.qty : 0, cards: R.filter(x => x.num).map(x => { const v = x.val == null ? null : r2(x.val / x.qty), w = orWorth(x.num, x.finish); return { num: x.num, finish: x.finish, qty: x.qty, goal: x.base ? PL_BASE : x.goal || "", val: v == null || (w != null && Math.abs(v - w) < .005) ? "" : String(v) }; }) }); }   // keeps the values used when it was saved
+  Object.assign(F, { id: m.order || m.id, date: m.date, note: m.note || "", ref: m.ref || "", who: m.who || "", count: R.some(x => x.phys), countSet: true, waySet: true, way: R.some(x => x.way), pot: !!m.pot, ship: s(m.order ? sum("ship") : m.fees) });
+  if (m.order) { const pk = R.find(x => x.type === "buy" && !x.num); Object.assign(F, { price: String(r2(sum("price"))), tax: s(sum("tax")), fees: s(r2(sum("fees") - sum("tax") - sum("ship"))), what: m.packs || m.pot ? "order" : "several", where: m.market || "Other", packs: m.packs || 0, sealed: pk ? pk.qty : 0, cards: R.filter(x => x.num).map(x => { const v = x.val == null ? null : r2(x.val / x.qty), w = orWorth(x.num, x.finish); return { num: x.num, finish: x.finish, qty: x.qty, goal: x.base ? PL_BASE : x.goal || "", val: v == null || (w != null && Math.abs(v - w) < .005) ? "" : String(v) }; }) }); }   // keeps the values used when it was saved
   if (m.order && m.type === "sell") Object.assign(F, { sell: true, what: "lot", packs: 0, sealed: (R.find(x => !x.num) || {}).qty || 0, extra: s(sum("extra")), yours: s(sum("ship")), mfees: s(sum("fees") - sum("ship")), mEdited: true, tax: "", ship: "", fees: "" });
   if (!m.order) F.cards = m.cards.map(([num, finish, qty]) => ({ num, finish, qty, val: "" }));
   plShow(F);
@@ -4607,7 +4708,7 @@ document.addEventListener("change", e => {
   const F = state.g.plForm, t = e.target, d = t.dataset || {}; if (!F || !F.cards || !t.closest || !t.closest("#plBox")) return;
   if (t.id === "plWhat") return plSwitchTo(t.value);
   if (t.id === "orCount") F.countSet = true;
-  if (d.orfin != null) { F.cards[d.orfin].finish = t.value; F.cards[d.orfin].val = ""; } else if (d.orqty != null) F.cards[d.orqty].qty = t.value; else if (d.orval != null) F.cards[d.orval].val = t.value; else if (d.orgoal != null) F.cards[d.orgoal].goal = t.value; else if (!["plDate", "plWhere", "orCount"].includes(t.id)) return;
+  if (d.orfin != null) { F.cards[d.orfin].finish = t.value; F.cards[d.orfin].val = ""; } else if (d.orqty != null) F.cards[d.orqty].qty = t.value; else if (d.orval != null) F.cards[d.orval].val = t.value; else if (d.orgoal != null) F.cards[d.orgoal].goal = t.value; else if (!["plDate", "plWhere", "orCount", "orPot"].includes(t.id)) return;
   plReadForm(); if (F.sell) liveFees("pl"); orAuto(F); renderPlBox();
 });
 
@@ -5138,7 +5239,7 @@ function cpYours(cp) {
     return `<section class="cpx">${head("")}<div class="cpfacts">${PROMO_FOIL_ONLY.has(n) ? "" : cpFact("Physical Base", b)}${cpFact("Physical Foil", f)}</div>${sets.map(g => cpSetRow(cp, g)).join("")}${cp.saved ? `<p class="gdnote" role="status">${esc(cp.saved)}</p>` : ""}${cpBuys(cp, mine)}${mine ? `<div class="cpbuy"><span></span>${cpGot(cp)}</div>` : ""}</section>`;
   }
   const d = digCount(n, fin), ph = fin === "Base" ? p.b : fin === "Foil" ? p.f : 0, total = d + ph, spare = Math.max(0, total - 1);
-  const buys = mine && G.ledger ? plEntries().filter(e => e.type === "buy" && !e.hidden && e.num === n && e.finish === fin && e.usd != null) : [], qty = buys.reduce((t, e) => t + e.qty, 0), paid = qty ? buys.reduce((t, e) => t + e.usd + (e.fees || 0), 0) / qty : null;
+  const buys = mine && G.ledger ? plEntries().filter(e => e.type === "buy" && !e.hidden && e.num === n && e.finish === fin && e.usd != null) : [], sp = mine && G.ledger ? splitCost(n, fin) : { q: 0, cost: 0 }, qty = buys.reduce((t, e) => t + e.qty, sp.q), paid = qty ? buys.reduce((t, e) => t + e.usd + (e.fees || 0), sp.cost) / qty : null;
   const sets = mine ? G.list.filter(g => g.cards.some(x => x.num === n)) : [], fits = sets.filter(g => fin !== "Base" && cpFits(g.cards.find(x => x.num === n).finish, fin));
   const gap = mine && buyGap(n, fin), need = fits.map(g => ({ g, x: gStats(g).rows.find(r => r.num === n) })).filter(o => o.x && o.x.left > 0);
   return `<section class="cpx">${head(mine ? `<small>Only you see your sets, Target and cost</small>` : "")}<div class="cpfacts">${cpFact("Digital " + F, `${d}${cp.own && cp.mine && total && d ? ` <small>${total > 1 ? "1 " : ""}kept for your Main Collection</small>` : ""}`)}${fin === "Base" || fin === "Foil" ? cpFact("Physical " + F, ph) : ""}${cpFact(cp.mine ? "Spare" : "Extra copies", spare)}${mine ? cpFact("You paid", paid != null ? `${money(paid)}${qty > 1 ? ` <small>average of ${qty}</small>` : ""}` : `<span class="soft">${G.ledger ? "Not recorded" : "Checking…"}</span>`) : ""}</div>
@@ -5154,8 +5255,8 @@ function cpGot(cp) {
   return `<button type="button" class="btn" data-bought="${cp.num}" data-want="${esc(isPromoNum(cp.num) && g ? g.cards.find(x => x.num === cp.num).finish : cp.fin)}"${g ? ` data-forset="${esc(g.id)}"` : ""}>I bought it</button>`;
 }
 function cpBuys(cp, mine) {
-  const L = mine && state.g.ledger ? plEntries().filter(e => !e.hidden && e.num === cp.num && (isPromoNum(cp.num) || e.finish === cp.fin)) : []; if (!L.length) return "";
-  return `<div class="cplog"><b>Your records</b>${L.slice(0, 6).map(e => `<div><span>${e.type === "sell" ? "Sold" : "Bought"} ${niceDay(e.date)}${e.market ? " · " + esc(e.market) : ""}${isPromoNum(cp.num) && e.finish ? " · " + esc(e.finish) : ""}${e.qty > 1 ? ` · ×${e.qty}` : ""} · <b>${money(e.type === "sell" ? e.usd - (e.fees || 0) : e.usd + (e.fees || 0))}</b>${e.way ? " · 📦 on the way" : ""}${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${e.way ? `${wayBtns(e, "linkish")} · ` : ""}<button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button></span></div>`).join("")}${L.length > 6 ? `<small>${L.length - 6} more in P/L.</small>` : ""}</div>`;
+  const L = mine && state.g.ledger ? plEntries().filter(e => !e.hidden && e.num === cp.num && (isPromoNum(cp.num) || e.finish === cp.fin)) : [], S = mine && state.g.ledger ? splitsOf().flatMap(s => s.cards.filter(c => c[0] === cp.num && (isPromoNum(cp.num) || c[1] === cp.fin)).map(c => ({ s, c }))) : []; if (!L.length && !S.length) return "";
+  return `<div class="cplog"><b>Your records</b>${S.map(({ s, c }) => `<div><span>${c[4] < 0 ? "From packs you opened" : `From ${esc(spName(s.pots[c[4]]))}${s.pots[c[4]].name === BOX_POT ? " you opened" : " packs you opened"}`}${isPromoNum(cp.num) ? ` · ${esc(c[1])}` : ""}${c[2] > 1 ? ` · ×${c[2]}` : ""} · <b>${money(c[3])}</b><small>cost locked ${niceDay(s.date)}</small></span></div>`).join("")}${L.slice(0, 6).map(e => `<div><span>${e.type === "sell" ? "Sold" : "Bought"} ${niceDay(e.date)}${e.market ? " · " + esc(e.market) : ""}${isPromoNum(cp.num) && e.finish ? " · " + esc(e.finish) : ""}${e.qty > 1 ? ` · ×${e.qty}` : ""} · <b>${money(e.type === "sell" ? e.usd - (e.fees || 0) : e.usd + (e.fees || 0))}</b>${e.way ? " · 📦 on the way" : ""}${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${e.way ? `${wayBtns(e, "linkish")} · ` : ""}<button type="button" class="linkish" data-pledit="${esc(e.id)}">Edit</button></span></div>`).join("")}${L.length > 6 ? `<small>${L.length - 6} more in P/L.</small>` : ""}</div>`;
 }
 const cpFits = (want, fin) => want === "any" ? fin !== "Base" : want === "Ice" ? fin === ICE : want === fin;
 function cpSetRow(cp, g) {

@@ -97,6 +97,17 @@ check(r.status === 409 && r.body.manual.length === 2 && r.body.updated === newer
 check((await call("PUT", "/ledger", { manual: [{ ...sale, type: "trade" }], assign: {} }, tok)).status === 400, "bad ledger → 400");
 check(cleanManual([{ ...sale, market: "x".repeat(80), note: "y".repeat(300) }])[0].market.length === 40, "long text is trimmed");
 
+console.log("shared costs of opened packs (Dec 29)");
+{
+  const pot = { ...sale, id: "o1-0-a", type: "cost", kind: "physical", num: null, finish: null, qty: 1, price: 40.69, cur: "USD", usd: 40.69, fees: 0, goal: null, copy: null, sets: 0, order: "o1", packs: 0, who: "x", pot: true, market: "Whatnot", item: "Opened packs" };
+  const split = { ...pot, id: "sp1", type: "split", price: 0, usd: 0, order: undefined, pot: undefined, packs: undefined, market: "", item: "Shared costs", pots: [{ name: "Sealed boxes", ids: ["op"], cost: 800, cu: 107, given: [["g1", 85, 60.01]] }, { name: "Whatnot", ids: ["o1-0-a"], cost: 40.69, cu: 3, given: [] }], cards: [[84, "Base", 1, 700, 0], ["prm-01", "Base", 2, 30.5, 1], [1, "Base", 5, 50.18, -1]] };
+  const one = x => cleanManual([x]), bad = (o, why) => check(one({ ...split, ...o }) === null, "refused: " + why);
+  let r = one(pot); check(r && r[0].pot === true && r[0].packs === 0 && r[0].market === "Whatnot", "an order of opened packs keeps its mark", r); check(one({ ...pot, type: "buy" }) === null && one({ ...pot, order: undefined }) === null, "only on an order's cost line");
+  r = one(split); check(r && r[0].cards.length === 3 && r[0].pots[0].given[0][2] === 60.01 && r[0].pots[1].cu === 3, "locked costs are kept", r); check(JSON.stringify(one(r[0])) === JSON.stringify(r), "saving it again changes nothing");
+  bad({ cards: [[84, "Base", 1, 700.01, 0], ...split.cards.slice(1)] }, "a cent off"); bad({ usd: 5, price: 5 }, "with money of its own"); bad({ cards: [[121, "Base", 1, 700, 0], ...split.cards.slice(1)] }, "no such card"); bad({ cards: [[84, "Serialized", 1, 700, 0], ...split.cards.slice(1)] }, "not a physical finish");
+  bad({ cards: [[84, "Base", 1, 700, 2], ...split.cards.slice(1)] }, "a pot that isn't there"); bad({ pots: [split.pots[0], { ...split.pots[1], ids: ["op"] }] }, "one entry in two pots"); bad({ pots: [] }, "no pots"); bad({ cards: null }, "no cards"); bad({ cuv: -1 }, "a negative price"); check(one({ ...split, cuv: 0.5 })[0].cuv === 0.5, "his own price for commons is kept");
+}
+
 console.log("Main Collection first (Dec 27)");
 {
   const e2 = { PHYS: kv(), RP_ID: env.RP_ID, ORIGIN: env.ORIGIN }; e2.PHYS.m.set("owner:signkey", env.PHYS.m.get("owner:signkey"));
