@@ -2757,7 +2757,7 @@ function askAnswerHtml(A) {
     ${a.trade && ((a.trade.gave || []).length || (a.trade.got || []).length) ? `<div class="row"><button type="button" class="btn small" id="askLogTrade">Log this trade</button><span class="pnote">Opens the trade form in P/L, filled in from this answer. Check it before saving.</span></div>` : ""}
     <div class="askcost">Claude (Sonnet)${A.usage ? ` · ${(A.usage.input / 1000).toFixed(1)}k tokens in, ${(A.usage.output / 1000).toFixed(1)}k out ≈ ${(cost * 100).toFixed(1)}¢` : ""} · Prices by MudwaterCards.com and OpenSea · not financial advice</div></div>`;
 }
-const ASK_ERR = { "not set up": "Ask isn't switched on yet: the Claude API key still needs to go into Cloudflare.", "out of credits": "Your Claude API credits have run out. Add credits in the Claude Console (Settings → Billing).", "busy": "Claude is busy right now. Try again in a minute.", "sign in": "Your sign-in expired. Sign in again." };
+const ASK_ERR = { "not set up": "Ask isn't switched on yet: the Claude API key still needs to go into Cloudflare.", "out of credits": "Your Claude API credits have run out. Add credits in the Claude Console (Settings → Billing).", "busy": "Claude is busy right now. Try again in a minute.", "answer too long": "That answer ran too long and was cut off. Ask about fewer cards at a time, or say \"top 5 only\".", "sign in": "Your sign-in expired. Sign in again." };
 async function askRun() {
   const G = state.g, ta = $("#askQ"), q = ((ta && ta.value) || G.askQ || "").trim();
   if (!q || !state.C || (G.ask && G.ask.busy)) return;

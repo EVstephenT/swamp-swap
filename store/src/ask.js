@@ -13,7 +13,7 @@ import { signedIn } from "./goals.js";
 
 export const ASK_MODEL = "claude-sonnet-5-6";
 const API = "https://api.anthropic.com/v1/messages", VERSION = "2026-10-21";
-const MAX_QUESTION = 2000, MAX_CONTEXT = 150000, MAX_TOKENS = 2000;
+const MAX_QUESTION = 2000, MAX_CONTEXT = 150000, MAX_TOKENS = 8000;   // thinking counts toward this: at 2000 a wide question ("propose some spares to add") was cut off (Dec 31)
 
 const SYSTEM = `You answer questions for Stephen ("Stitches"), a collector of BAYC Mudwater cards (120 cards, numbered #1-#120,
 in Base, Foil and Serialized finishes, plus 8 Cracked Ice 1/1s; digital on Solana, many also as physical cards) and the
@@ -41,7 +41,9 @@ How to answer:
   floors for digital; say which you used), and give a clear verdict. Mention thin data (values from few sales).
 - Show money as $12.34 and SOL as 0.54 SOL. Keep notes short and practical. This isn't financial advice; don't lecture.
 - verdict: one or two sentences, the direct answer. tone: good / bad / mixed / info.
-- table: the key numbers as columns + rows of short strings (empty columns and rows if a table doesn't help).
+- table: the key numbers as columns + rows of short strings (empty columns and rows if a table doesn't help). At most 12
+  rows: pick the ones that matter most and sum up the rest in a note.
+- When he asks what to offer, propose spares that no custom set needs first, and say so if you suggest one that a set uses.
 - notes: up to 6 short caveats or next steps.
 - trade: for a trade question, the cards in the deal you recommend or that were asked about, from Stephen's side:
   gave = what Stephen gives, got = what he gets. num = card number as text ("60") or promo id ("prm-02"); finish =
@@ -84,7 +86,7 @@ export async function handleAsk(req, env, json) {
       body: JSON.stringify({
         model: ASK_MODEL, max_tokens: MAX_TOKENS, system: SYSTEM,
         messages: [{ role: "user", content: `Data:\n${JSON.stringify(b.context)}\n\nQuestion:\n${question}` }],
-        output_config: { format: { type: "json_schema", schema: SCHEMA } }
+        output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } }
       })
     });
   } catch (e) { return json({ error: "claude unreachable" }, 502); }
