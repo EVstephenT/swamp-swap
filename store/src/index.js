@@ -10,7 +10,7 @@
 //   /history                 -> his wallet history: packs, rips, sends and receives, signed in only (see history.js)
 //   /moves                   -> cards that left the owner's wallet (redemptions; see moves.js)
 //   GET /report, POST /report/run -> the daily market report (report.js; written by the 6:30 am Pacific cron)
-//   POST /ask                -> Ask Swamp Swap: the owner's question + data to Claude, answer back, nothing saved (ask.js)
+//   POST /ask                -> Mudvisor: the owner's question + data to Claude, answer back, nothing saved (ask.js)
 //
 // marks = { "<card number 1-120>": { "b": physical Base copies, "f": physical Foil copies },
 //           "prm-01".."prm-08": { "b": Base, "f": Foil } (ApeFest 2026 promo cards, physical only; Dec 25, 2026;

@@ -1,6 +1,6 @@
 // Daily market report (Dec 26, 2026): every morning at 6:30 am Pacific, Claude (Sonnet) writes a private report for
 // Stephen from public market data and his own holdings, saved as one KV key (1 write a day). Shown on Swamp Swap's
-// Market & Ask page (signed in).
+// Mudvisor's window (signed in).
 //
 // Inputs (all read here; the heavy lifting is done on GitHub, so this run stays far under the 10 ms CPU limit):
 //   market.json   (Swamp Swap site, built on GitHub every 30 min by snapshot-market.mjs): per card + finish, current

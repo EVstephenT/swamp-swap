@@ -28,7 +28,7 @@ globalThis.fetch = async (url, opts) => {
 
 const token = await session();
 const ctx = { cards: [[61, "The Lowrider"]], mentions: [{ text: "lowrider", nums: [61], how: "name" }] };
-console.log("ask");
+console.log("Mudvisor (POST /ask)");
 check((await call("POST", "/ask", { question: "q", context: ctx })).status === 401, "not signed in: 401");
 let r = await call("POST", "/ask", { question: "q", context: ctx }, token);
 check(r.status === 503 && r.body.error === "not set up" && sent.length === 0, "no key set yet: 503, Claude not called");
@@ -40,6 +40,7 @@ check(r.status === 200 && r.body.answer.verdict === "Yes." && r.body.usage.input
 check(s.url === "https://api.anthropic.com/v1/messages" && s.opts.headers.authorization === "Bearer sk-test" && s.opts.headers["anthropic-version"] === "2026-10-21", "Claude API: endpoint, Bearer key, version header");
 check(s.body.model === "claude-sonnet-5-6" && s.body.output_config.format.type === "json_schema" && s.body.max_tokens === 8000 && s.body.output_config.effort === "low" && /lowrider/.test(s.body.messages[0].content) && /"The Lowrider"/.test(s.body.messages[0].content), "Sonnet, JSON schema output, question and data sent", s.body.model);
 check(/never say a card doesn't exist/i.test(s.body.system) && /digital OR physical/.test(s.body.system) && /written by the OTHER person/.test(s.body.system), "instructions cover name matching, the Main Collection rule and pasted offers (who gives what)");
+check(/You are Mudvisor/.test(s.body.system) && /Never call an asking price fair market value/.test(s.body.system) && /never add sold and asking prices into one total/.test(s.body.system) && /Give a range, not one number/.test(s.body.system), "pricing rules: sold and asking kept apart, a range, no asking price called FMV");
 check(env.PHYS.writes === w0, "nothing saved");
 check((await call("POST", "/ask", { question: "", context: ctx }, token)).status === 400 && (await call("POST", "/ask", { question: "x".repeat(2001), context: ctx }, token)).status === 400 && (await call("POST", "/ask", { question: "q" }, token)).status === 400 && (await call("POST", "/ask", "nope", token)).status === 400, "empty / too long question, no data, junk: 400");
 check((await call("GET", "/ask", undefined, token)).status === 405, "GET: 405");

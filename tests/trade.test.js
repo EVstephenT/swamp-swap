@@ -74,7 +74,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   click("#trCancel");
 
   console.log("from an Ask answer");
-  click('[data-gview="ask"]'); await sleep(200);
+  p.w.eval('state.g.view = "ask"; renderGoals()'); await sleep(200);
   p.d.querySelector("#askQ").value = "trade the joyride for elevator ride and neon cowboy?"; click("#askGo"); await sleep(900);
   click("#askLogTrade"); await sleep(400);
   check(p.d.querySelector(".trform") && p.d.querySelector('[data-tr="gave:0:num"]').value === "60" && p.d.querySelector('[data-tr="gave:1:num"]').value === "82" && p.d.querySelector('[data-tr="got:0:num"]').value === "PRM-02", "Log this trade: opens in P/L, filled in from the answer");

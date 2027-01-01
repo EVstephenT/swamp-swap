@@ -1,4 +1,4 @@
-// Ask Swamp Swap (Dec 26): card-name matching (shortened names, nicknames, typos), the data sent, the answer shown,
+// Mudvisor (Dec 26; "Ask Swamp Swap" until Dec 31): card-name matching (shortened names, nicknames, typos), the data sent, the answer shown,
 // errors. Runs the real store code in memory; Claude's API is faked.
 const { sleep, nftsFrom, loadFixture, fakeFetch, fakeStore, fakePasskey, open, check, done } = require("./lib");
 
@@ -46,22 +46,24 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   check(ids("prm 2 or PRM-08").join() === "prm-02,prm-08", "PRM numbers");
   check(men("away game").some(m => m.ids.includes(37) && m.ids.includes("prm-01")), "\"away game\": both #37 and the PRM-01 promo listed");
   check(ids("Fear & Loathing").join() === "prm-07" && ids("fear and loathing").join() === "prm-07", "\"&\" or \"and\" both match Fear & Loathing");
+  check(ids("base: #120, 84, 106 foil: #21, 85,88, 38").join() === "120,21,84,106,85,88,38", "a list of numbers: all seven cards", ids("base: #120, 84, 106 foil: #21, 85,88, 38"));
+  check(ids("#21, 3 copies for $85, 88 each").join() === "21", "amounts and quantities after a card number aren't cards", ids("#21, 3 copies for $85, 88 each"));
   check(men("I still have a few to sell, would you trade?").length === 0, "ordinary words (still, trade, would) don't match cards");
 
   console.log("asking");
-  click('[data-gview="ask"]'); await sleep(200);
-  check(/Ask Swamp Swap/.test(G().textContent) && p.d.querySelector("#askQ") && /Daily market report/.test(G().textContent), "Market & Ask page: question box and the report placeholder");
+  p.w.eval('state.g.view = "ask"; renderGoals()'); await sleep(200);
+  check(/Ask Mudvisor/.test(G().textContent) && p.d.querySelector("#askQ") && /Daily market report/.test(G().textContent), "Mudvisor: question box and the report placeholder");
   p.d.querySelector("#askQ").value = "Can I trade the Joyride promo for a lowrider and neon cowboy?";
   click("#askGo");
   check(/Thinking/.test(G().textContent), "while waiting: Thinking…", G().textContent.slice(0, 400));
   await sleep(600);
-  check(/isn't switched on yet/.test(G().textContent) && claude.length === 0, "no key in Cloudflare yet: says Ask isn't switched on, Claude not called", [claude.length, G().textContent.slice(300, 900), st.calls.filter(c => /ask/.test(c.url)).length]);
+  check(/isn't switched on yet/.test(G().textContent) && claude.length === 0, "no key in Cloudflare yet: says Mudvisor isn't switched on, Claude not called", [claude.length, G().textContent.slice(300, 900), st.calls.filter(c => /ask/.test(c.url)).length]);
   st.env.ANTHROPIC_API_KEY = "sk-test";
   click("#askGo"); await sleep(800);
   const sent = claude[0], ctx = sent && JSON.parse(sent.messages[0].content.split("\n")[1]);
   check(sent && /lowrider/.test(sent.messages[0].content) && ctx.cards.length === 120 && ctx.promos.length === 8 && ctx.solUsd === 50, "question + data for all 120 cards, 8 promos, SOL rate sent");
   const r61 = ctx.cards.find(c => c[0] === 61), exp = p.w.eval(`spareEither(digCount(61, "Base"), physOf(61).b, true, true)`);
-  check(r61[1] === "The Lowrider" && r61[6].B === exp && r61[7].B === 0.061 && r61[8].B.value === 2, "#61 row: name, spare Base (Main Collection rule), floor, physical value", r61);
+  check(r61[1] === "The Lowrider" && r61[6].B === exp && r61[9].B.askSol === 0.061 && r61[9].B.ask === 3.05 && r61[8].B.ask === 2 && r61[8].B.sold === undefined && r61[8].F.sold === 20, "#61 row: name, spare Base (Main Collection rule); an asking price is never sent as sold", r61);
   check(ctx.mentions.some(m => m.ids[0] === 61) && /Understood as:.*lowrider.*#61 The Lowrider/.test(G().textContent), "matched names sent and shown (\"lowrider → #61 The Lowrider\")");
   check(/Yes, give #60 Elevator Ride/.test(G().textContent) && p.d.querySelectorAll(".askans tr").length === 3 && /No spare of #61/.test(G().textContent), "answer: verdict, table, notes");
   check(/18\.0k tokens in, 0\.7k out ≈ 4\.3¢/.test(G().textContent), "token use and cost shown", p.d.querySelector(".askcost") && p.d.querySelector(".askcost").textContent);

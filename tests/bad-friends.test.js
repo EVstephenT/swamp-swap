@@ -54,6 +54,7 @@ const prices = {}; for (let n = 1; n <= 120; n++) { prices[n + "|Base"] = n / 10
     check(N(t) == null && B(t) === n, `"${t}" isn't matched to a Swamp Origins card`, [N(t), B(t)]);
   check(N("4") === 4 && N("#61") === 61 && N("The Boathouse") === 4 && N("boathouse") === 4 && B("4") == null && B("The Boathouse") == null, "Swamp Origins numbers and names still work");
   const m = JSON.parse(M("trade my bad friends #4 and swamp fm for #61?"));
+  check(JSON.parse(M("bad friends #4, 7 for #61, 84?")).flatMap(x => x.ids).join() === "61,84", "a list of Bad Friends numbers isn't read as Swamp Origins cards", JSON.parse(M("bad friends #4, 7 for #61, 84?")));
   check(m.length === 3 && m.filter(x => !x.ids.length && /Bad Friends #(4|14)/.test(x.as[0])).length === 2 && m.some(x => x.ids[0] === 61), "Ask knows which are Bad Friends and which are Swamp Origins", m);
   check(p.w.eval('orFindHtml({ find: "extra dirty", cards: [] })').includes("different set") && !p.w.eval('orFindHtml({ find: "boathouse", cards: [] })').includes("different set"), "the order form says so too");
 

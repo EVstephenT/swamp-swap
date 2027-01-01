@@ -29,7 +29,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   $("#gSetupIn").value = await st.setupCode(); click("#gSetupGo"); await sleep(600);
   p.w.eval(`{ const g = { id: gNewId(), alerts: false, name: "All Skulls", cards: [{ num: ${A}, finish: "any", target: null }, { num: ${B}, finish: "any", target: null }] }; gCopiesOf(g); Object.assign(g, gMissing(g)); state.g.list.push(g); gSave(true); renderGoals(); }`); await sleep(500);
   const gid = ev("state.g.list[0].id");
-  click('[data-gview="ask"]'); await sleep(700);
+  p.w.eval('state.g.view = "ask"; renderGoals()'); await sleep(700);
 
   console.log("needed for / restock follow the finish");
   const tables = [...p.d.querySelectorAll(".rep table")], txt = e => e.textContent.replace(/\s+/g, " ");
@@ -52,7 +52,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   check($(`[data-gpick="${A}"]`).checked && !$(`[data-gpick="${B}"]`).checked && /1 card selected/.test(txt($("#gPickBar"))), "All Skulls: that card is already ticked, the other isn't");
   click(`[data-gsrc="${A}|physical"]`); await sleep(100);
   $(`[data-gpick="${B}"]`).click();
-  click('[data-gview="ask"]'); await sleep(200);
+  p.w.eval('state.g.view = "ask"; renderGoals()'); await sleep(200);
   check(bA().checked && $(`[data-reppick="${B}|Foil"]`).checked && /3 cards selected/.test(txt(bar())) && /\$50\.00/.test(txt(bar())), "price switched to P in All Skulls: the report follows ($15 + $15), and its other card is ticked in Restock ($20)", txt(bar()));
   click(`[data-repsrc="${A}|Foil|digital"]`); await sleep(100);
   check(ev(`state.g.list[0].cards[0].src`) === "digital" && /\$55\.00/.test(txt(bar())), "D in the report changes it in All Skulls too");
@@ -81,7 +81,7 @@ const usd = base => async (u, o) => u.includes("coingecko") ? { ok: true, status
   p.w.eval(`{ const g = state.g.list[0]; g.copies.push(gNewCopy()); Object.assign(g, gMissing(g)); renderGoals(); }`); await sleep(100);
   const r1 = $(`[data-gpick="${S1}"]`);
   check(r1 && /✓ #1/.test(r1.closest(".crow").textContent) && /needed for #2/.test(r1.closest(".crow").textContent) && r1.closest(".crow").querySelector("[data-gsrc]"), "copy #2 created: checkbox and price choice, \"✓ #1 · needed for #2\"", r1 && txt(r1.closest(".crow")));
-  click('[data-gview="ask"]'); await sleep(100); tick($(`[data-reppick="${S1}|Foil"]`));
+  p.w.eval('state.g.view = "ask"; renderGoals()'); await sleep(100); tick($(`[data-reppick="${S1}|Foil"]`));
   check(/also selected in All Skulls/.test(txt(bar())) && ev(`[...state.g.picks]`).includes(`${gid}|${S1}`), "ticked in the report: ticked in All Skulls");
   p.w.eval(`{ const g = state.g.list[0]; g.copies.pop(); Object.assign(g, gMissing(g)); renderGoals(); }`);
   check(ev(`repLinks({ num: ${S1}, fin: "Foil" }).length`) === 0, "copy #2 removed: no longer tied");

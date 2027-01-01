@@ -375,7 +375,13 @@ body.buying { overflow: hidden; }
 .gprog .num, .gcost b { font-family: var(--mono); }
 .gcost { font-size: 14px; }
 .gviews { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.gviews button { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.gviews button, .gviews a { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: none; }
+.gviews { align-items: stretch; } .gviews a { display: inline-flex; align-items: center; justify-content: center; border-left: 1px solid var(--line); color: var(--you); white-space: nowrap; } .gviews a:hover { background: var(--panel-2); }
+/* Mudvisor's own window: only the questions and the market report */
+.mode-mv > .wrap > *:not(#collection):not(.mvhead):not(.mvwait), .mode-mv #collection > *:not(#goals) { display: none !important; }
+.mvhead { display: flex; align-items: center; gap: 12px; } .mvhead > div { flex: 1 1 0; min-width: 0; } .mvhead img { width: 44px; height: 44px; border-radius: 50%; }
+.mvhead h1 { margin: 0; font-size: 26px; line-height: 1.1; } .mvhead p { margin: 2px 0 0; font-size: 13px; color: var(--muted); } .mvhead .crefresh { margin-left: auto; }
+.mvwait { color: var(--muted); } .mvwait:empty { display: none; }
 .ask textarea { width: 100%; min-height: 84px; resize: vertical; background: var(--ink); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; }
 .ask .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .ask .chip { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
@@ -459,7 +465,7 @@ body.buying { overflow: hidden; }
   .plrow .plwhat { grid-area: what; } .plrow .plamt { grid-area: amt; } .plrow .pld { grid-area: date; } .plrow .plact { grid-area: act; text-align: right; } .plrow .plgoal { grid-area: goal; }
   .pltable:not(.dt) th:nth-child(2), .pltable:not(.dt) td:nth-child(2) { display: none; }
   .pltable.dt { font-size: 12.5px; } .pltable.dt th, .pltable.dt td { padding: 7px 3px; } .pltable.dt td:not(:first-child) { font-size: 12px; vertical-align: top; } .pltable.dt th { font-size: 10.5px; letter-spacing: 0; }
-  .gviews { display: flex; width: 100%; } .gviews button { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; }
+  .gviews { display: flex; width: 100%; } .gviews button, .gviews a { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; text-align: center; }
 }
 .gbase .gbrows { display: grid; gap: 6px; }
 .gmoves .mvrow { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
@@ -1656,7 +1662,7 @@ async function copyText(text, btnSel, done) {
 }
 function flash(sel, msg) { const b = $(sel); if (!b.dataset.label) b.dataset.label = b.textContent; b.textContent = msg; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = b.dataset.label; b._t = null; }, 1600); }
 function setResult(msg) { const r = $("#result"); r.textContent = msg; r.hidden = !msg; }
-function setStatus(msg, err) { const s = $("#status"); s.textContent = msg; s.classList.toggle("err", !!err); }
+function setStatus(msg, err) { const s = $("#status"); s.textContent = msg; s.classList.toggle("err", !!err); const w = state.mv && $(".mvwait"); if (w) w.textContent = msg || ""; }
 
 function fillLine() {
   const fill = (from, to) => { const g = spares(from).filter(x => !owns(to, x.num)); return { n: new Set(g.map(x => x.num)).size, opts: g.length }; };
@@ -2435,6 +2441,9 @@ async function gLoad() {
   if (migrate.length) gSave();   // older custom sets: their Sets target becomes copies
   renderGoals();
   if (state.cp) return;   // a card page only reads (and saves a Target when he types one)
+  store.set("pickshi", Date.now() + Math.random());   // another window may have cards selected
+  if (state.mv) return;   // so does Mudvisor's window
+  mvTake();
   gSyncMissing();
   movesLoad();
 }
@@ -2659,7 +2668,7 @@ function gMissing(g) {
   g.cards.forEach((c, i) => { if (need - own[i] > 0) left[c.num] = need - own[i]; });
   return { missing: Object.keys(left).map(parseNum), left };
 }
-// ---------- Ask Swamp Swap (Dec 26, 2026) ----------
+// ---------- Mudvisor (Dec 26, 2026; called "Ask Swamp Swap" until Dec 31) ----------
 // Stephen asks a question; his browser matches card names, builds a compact summary of his collection and prices, and
 // Swamp Store passes both to Claude (Sonnet) and returns { verdict, tone, table, notes }. Nothing is saved.
 // Card names (Stephen, Dec 26: "understand shortened or nick named card titles"): case, punctuation and a leading
@@ -2688,6 +2697,8 @@ function askMentions(question) {
   words.forEach((w, i) => { if (/^(bad|friends?)$/.test(w)) used.add(i); });
   // numbers: #61, card 61, prm-02 / prm 2
   for (const m of q.replace(/ (?:bad friends?|bf) (?:card |no )?#?\d{1,2}(?= )/g, " ").matchAll(/(?:#|card |no )(\d{1,3})\b/g)) { const n = Number(m[1]); if (CARD[n]) add(m[0].trim(), [n], "number"); }
+  // the rest of a list: "#120, 84, 106" and "foil: 85, 88" (only numbers with a comma, "and", "&" or "/" between them)
+  for (const m of String(question).replace(/\b(?:bad friends?|bf)\s*:?\s*(?:cards?\s*|no\.?\s*)?#?\d{1,2}\b(?:\s*(?:,|&|\/|\band\b)\s*#?\d{1,2}\b)*/gi, " ").matchAll(/(?:#|\b(?:base|foils?|cards?)\s*:\s*#?)\d{1,3}(?:\s*(?:,|&|\/|\band\b)\s*#?\d{1,3}(?=\s*(?:,|&|\/|and\b|base\b|foil|serialized\b|[.;:?!)\n]|$)))*/gi)) for (const d of m[0].match(/\d{1,3}/g)) if (CARD[+d] && !out.some(x => x.ids[0] === +d)) add("#" + +d, [+d], "number");
   for (const m of q.matchAll(/\bprm 0?([1-8])\b/g)) add(m[0].trim(), ["prm-0" + m[1]], "number");
   for (const [nick, id] of Object.entries(ASK_NICKNAMES)) if (q.includes(" " + nick + " ")) add(nick, [id], "nickname");
   // whole names, longest first (a card and a promo can share a name: both are listed)
@@ -2715,21 +2726,39 @@ function askMentions(question) {
 }
 // "any" on its own was read as "any copy, Base too" (Dec 27): spell the finish out for Claude
 const askFin = c => c.finish === "any" ? "Foil (Serialized or Cracked Ice also count, Base never)" : c.finish === "Ice" ? "Cracked Ice 1/1" : c.finish;
+// Real sales and asking prices are kept apart (Dec 31: adding up asking prices and calling it FMV was wrong). In USD:
+// sold = what similar copies really went for; ask = the cheapest copy for sale now, which nobody has paid.
+// MudwaterCards' value counts as sold only when it rests on printed sales; on "lowest_listing" it's just an asking price.
+const PROMO_RUN = { "prm-01": [754, 84], "prm-02": [754, 84], "prm-03": [1251, 140], "prm-04": [52, 10], "prm-05": [52, 10], "prm-06": [1250, 140], "prm-07": [377, 42], "prm-08": [0, 3000] };   // printed Base, Foil: Bored Ape Gazette, Dec 9, 2026, from Yuga's site
+const askR = v => v == null || !isFinite(v) ? undefined : Math.round(v * 100) / 100;
+function askPrinted(e) {
+  if (!e) return undefined; const real = e.v != null && e.basis && e.basis !== "lowest_listing", o = {};
+  if (real) { o.sold = askR(e.v); o.basis = e.basis === "few_sales" ? "few printed sales" : "printed sales"; }
+  const ask = e.low ?? (real ? null : e.v); if (ask != null) { o.ask = askR(ask); if (e.venue) o.where = VENUE[e.venue] || e.venue; }
+  return Object.keys(o).length ? o : undefined;
+}
+function askDigital(n, f) {
+  const k = n + "|" + f, rate = state.usd && state.usd.rate, t = typOf(k), l = lastSales.map && lastSales.map[k], fl = prices.get(k), o = {};
+  if (t && t.v != null) { o.soldSol = askR(t.v); if (rate) o.sold = askR(t.v * rate); o.sales = t.n; o.days = t.days; }
+  if (l && rate) o.last = [askR(l[1] * rate), Math.max(0, Math.round((Date.now() / 1000 - l[0]) / 86400))];
+  if (fl != null) { o.askSol = Math.round(fl * 10000) / 10000; if (rate) o.ask = askR(fl * rate); }
+  return Object.keys(o).length ? o : undefined;
+}
+// Spare foils and Bases that his custom sets in progress already use
+const askSetUse = (n, fin) => (state.g.list || []).reduce((t, g) => t + (g.cards.some(c => c.num === n && fitsWanted(fin, c.finish)) ? (g.copies || []).filter(c => c.status !== "sold").length : 0), 0);
 function askContext(mentions) {
-  const fl = k => { const v = prices.get(k); return v == null ? null : Math.round(v * 10000) / 10000; };
-  const pv = (n, f) => { const e = physP.get(n + "|" + f); return e ? { value: e.v, cheapest: e.low, where: e.venue ? VENUE[e.venue] || e.venue : null, basis: e.basis || null } : null; };
   const cards = DATA.cards.map(c => {
-    const n = c.number, d = (state.C.cards.get(n) || {}), p = physOf(n);
+    const n = c.number, d = (state.C.cards.get(n) || {}), p = physOf(n), sB = spareEither(d.Base || 0, p.b, true, true), sF = spareEither(d.Foil || 0, p.f, true, true);
     return [n, c.name, c.rarity, c.set,
       { B: d.Base || 0, F: d.Foil || 0, S: d.Serialized || 0, I: d[ICE] || 0 }, { B: p.b, F: p.f },
-      { B: spareEither(d.Base || 0, p.b, true, true), F: spareEither(d.Foil || 0, p.f, true, true), S: spareDigital(n, "Serialized"), I: spareDigital(n, ICE) },
-      { B: fl(n + "|Base"), F: fl(n + "|Foil"), S: fl(n + "|Serialized") }, { B: pv(n, "Base"), F: pv(n, "Foil") }];
+      { B: sB, F: sF, S: spareDigital(n, "Serialized"), I: spareDigital(n, ICE) }, { B: Math.min(sB, askSetUse(n, "Base")), F: Math.min(sF, askSetUse(n, "Foil")) },
+      { B: askPrinted(physP.get(n + "|Base")), F: askPrinted(physP.get(n + "|Foil")) }, { B: askDigital(n, "Base"), F: askDigital(n, "Foil"), S: askDigital(n, "Serialized") }];
   });
-  const promos = PROMOS.map(p => { const i = promoInfo(p.id) || {}, b = promoCount(p.id, "b"), f = promoCount(p.id, "f"); return { id: p.id.toUpperCase(), name: p.name, rarity: p.rarity, held: { B: b, F: f }, spare: { B: Math.max(0, b - 1), F: Math.max(0, f - 1) }, foilOnly: PROMO_FOIL_ONLY.has(p.id), value: i.v ?? null, cheapest: i.low ?? null, where: i.venue ? VENUE[i.venue] || i.venue : null, basis: i.basis || null }; });
-  const sealed = SEALED.map(x => { const i = (physSnap && physSnap.sealed && physSnap.sealed[x.id]) || {}; return { name: x.name, held: promoCount(x.key), value: i.v ?? null }; });
-  const sets = (state.g.list || []).map(g => ({ name: g.name, cards: g.cards.map(c => cardNo(c.num) + " " + askFin(c)), missing: g.cards.filter(c => (g.missing || []).includes(c.num)).map(c => cardNo(c.num) + " " + askFin(c)), copiesInProgress: (g.copies || []).filter(c => !c.sold).length, copiesSold: (g.copies || []).filter(c => c.sold).length }));
+  const promos = PROMOS.map(p => { const b = promoCount(p.id, "b"), f = promoCount(p.id, "f"), run = PROMO_RUN[p.id]; return { id: p.id.toUpperCase(), name: p.name, rarity: p.rarity, held: { B: b, F: f }, spare: { B: Math.max(0, b - 1), F: Math.max(0, f - 1) }, foilOnly: PROMO_FOIL_ONLY.has(p.id), made: run ? { B: run[0], F: run[1] } : undefined, printed: askPrinted(promoInfo(p.id)) }; });
+  const sealed = SEALED.map(x => ({ name: x.name, held: promoCount(x.key), printed: askPrinted(physSnap && physSnap.sealed && physSnap.sealed[x.id]) }));
+  const sets = (state.g.list || []).map(g => ({ name: g.name, cards: g.cards.map(c => cardNo(c.num) + " " + askFin(c)), missing: g.cards.filter(c => (g.missing || []).includes(c.num)).map(c => cardNo(c.num) + " " + askFin(c)), copiesInProgress: (g.copies || []).filter(c => c.status !== "sold").length, copiesSold: (g.copies || []).filter(c => c.status === "sold").length }));
   return {
-    legend: "cards rows: [number, name, rarity, set, digital {B Base, F Foil, S Serialized, I Cracked Ice}, physical {B, F}, spare beyond his Main Collections {B, F, S, I}, OpenSea floor SOL {B, F, S} (null = no listing), physical USD {B, F} from MudwaterCards.com (value, cheapest copy, where, basis)]",
+    legend: "cards rows: [number, name, rarity, set, digital copies {B Base, F Foil, S Serialized, I Cracked Ice}, printed copies {B, F}, spare beyond his Main Collections {B, F, S, I}, spares his custom sets already use {B, F}, PRINTED prices USD {B, F}: {sold (from real printed sales), basis, ask (cheapest copy for sale now), where}, DIGITAL prices {B, F, S}: {sold USD and soldSol = typical OpenSea sale, sales = how many sales it rests on, days = over how many days, last = [USD, days ago] of the latest sale, ask USD and askSol = OpenSea floor}]. A missing field means no data. Promos: one printed price per promo, not split Base / Foil; made = how many exist.",
     solUsd: state.usd ? Math.round(state.usd.rate * 100) / 100 : null,
     floorsUpdated: state.snap ? state.snap.updated.toISOString() : null,
     cards, promos, sealed, customSets: sets, mentions
@@ -2737,15 +2766,16 @@ function askContext(mentions) {
 }
 function renderAsk() {
   const G = state.g, A = G.ask || {};
-  const chips = ["Can I do this trade?", "What should I start a custom set copy at on Whatnot?", "Which of my spares are worth the most right now?"];
+  const chips = ["What are these worth: ", "Can I do this trade?", "What should I start a custom set copy at on Whatnot?", "Which of my spares are worth the most right now?"];
   let body;
-  if (!state.C) body = `<p class="pnote">Loading your collection… Ask uses your cards, so it needs them first.</p>`;
+  if (!state.C) body = `<p class="pnote">Loading your collection… Mudvisor uses your cards, so it needs them first.</p>`;
   else body = `<textarea id="askQ" placeholder="Ask about a trade, a price, your collection… e.g. paste a trade offer from a chat" aria-label="Your question">${esc(G.askQ || "")}</textarea>
-    <div class="row"><button type="button" class="btn" id="askGo"${A.busy ? " disabled" : ""}>${A.busy ? "Thinking…" : "Ask"}</button>${chips.map(c => `<button type="button" class="chip" data-askq="${esc(c)}">${esc(c)}</button>`).join("")}<span class="pnote">≈ 5¢ a question · ⌘/Ctrl + Enter</span></div>
+    <div class="row"><button type="button" class="btn" id="askGo"${A.busy ? " disabled" : ""}>${A.busy ? "Thinking…" : "Ask"}</button>${chips.map(c => `<button type="button" class="chip" data-askq="${esc(c)}">${esc(c)}</button>`).join("")}<span class="pnote">≈ 5–10¢ a question · ⌘/Ctrl + Enter</span></div>
     ${A.mentions && A.mentions.length ? `<div class="askmen">Understood as: ${A.mentions.map(m => `<b>${esc(m.text)}</b> → ${esc(m.as.join(" or "))}${m.how === "name" || m.how === "number" ? "" : ` <i>(${esc(m.how)})</i>`}`).join(" · ")}</div>` : ""}
     ${A.err ? `<p class="psync err" role="alert">${esc(A.err)}</p>` : ""}
+    ${A.at && A.answer ? `<p class="pnote">Asked ${esc(new Date(A.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</p>` : ""}
     ${A.answer ? askAnswerHtml(A) : ""}`;
-  return `<article class="set ask"><h4>Ask Swamp Swap</h4><p class="pnote">Uses your cards, spares beyond your Main Collections, custom sets, OpenSea floors and MudwaterCards.com values. Read-only: nothing is saved.</p>${body}</article>
+  return `<article class="set ask"><h4>Ask Mudvisor</h4><p class="pnote">Knows your cards, spares and custom sets, what cards really sold for on OpenSea, and printed prices from MudwaterCards.com. It can't buy, sell or change anything. Your last answer stays in this browser until you ask again or sign out.</p>${body}</article>
     ${reportHtml()}`;
 }
 function askAnswerHtml(A) {
@@ -2754,20 +2784,24 @@ function askAnswerHtml(A) {
   return `<div class="askans ${esc(a.tone || "")}" role="status"><p class="askv">${esc(a.verdict || "")}</p>
     ${cols.length && rows.length ? `<table><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${rows.map(r => `<tr>${(Array.isArray(r) ? r : []).map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : ""}
     ${Array.isArray(a.notes) && a.notes.length ? `<ul>${a.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-    ${a.trade && ((a.trade.gave || []).length || (a.trade.got || []).length) ? `<div class="row"><button type="button" class="btn small" id="askLogTrade">Log this trade</button><span class="pnote">Opens the trade form in P/L, filled in from this answer. Check it before saving.</span></div>` : ""}
+    ${a.trade && ((a.trade.gave || []).length || (a.trade.got || []).length) ? `<div class="row"><button type="button" class="btn small" id="askLogTrade">Log this trade</button><span class="pnote">${state.g.mvNote ? state.g.mvNote : `Opens the trade form in P/L${state.mv ? " in your main window" : ""}, filled in from this answer. Check it before saving.`}</span></div>` : ""}
     <div class="askcost">Claude (Sonnet)${A.usage ? ` · ${(A.usage.input / 1000).toFixed(1)}k tokens in, ${(A.usage.output / 1000).toFixed(1)}k out ≈ ${(cost * 100).toFixed(1)}¢` : ""} · Prices by MudwaterCards.com and OpenSea · not financial advice</div></div>`;
 }
-const ASK_ERR = { "not set up": "Ask isn't switched on yet: the Claude API key still needs to go into Cloudflare.", "out of credits": "Your Claude API credits have run out. Add credits in the Claude Console (Settings → Billing).", "busy": "Claude is busy right now. Try again in a minute.", "answer too long": "That answer ran too long and was cut off. Ask about fewer cards at a time, or say \"top 5 only\".", "sign in": "Your sign-in expired. Sign in again." };
+const ASK_ERR = { "not set up": "Mudvisor isn't switched on yet: the Claude API key still needs to go into Cloudflare.", "out of credits": "Your Claude API credits have run out. Add credits in the Claude Console (Settings → Billing).", "busy": "Claude is busy right now. Try again in a minute.", "answer too long": "That answer ran too long and was cut off. Ask about fewer cards at a time, or say \"top 5 only\".", "sign in": "Your sign-in expired. Sign in again." };
 async function askRun() {
   const G = state.g, ta = $("#askQ"), q = ((ta && ta.value) || G.askQ || "").trim();
   if (!q || !state.C || (G.ask && G.ask.busy)) return;
-  G.askQ = q;
+  G.askQ = q; G.mvNote = "";
   const mentions = askMentions(q);
   G.ask = { busy: true, mentions }; renderGoals();
   let r;
+  // This window can stay open all day: cards and prices older than 15 minutes are read again first, then the latest sales
+  if (state.mv && Date.now() - (state.C.at || 0) > 9e5) { await refreshCollection(); if (!state.C || G.status !== "in") return; }
+  try { await Promise.race([lastLoad(), new Promise(ok => setTimeout(ok, 15000))]); } catch (e) {}
   try { r = await gApi("/ask", "POST", { question: q, context: askContext(mentions) }); }
   catch (e) { r = { ok: false, j: {} }; }
-  G.ask = r.ok && r.j.answer ? { mentions, answer: r.j.answer, usage: r.j.usage } : { mentions, err: ASK_ERR[r.j && r.j.error] || "Couldn't get an answer just now. Try again." };
+  G.ask = r.ok && r.j.answer ? { mentions, answer: r.j.answer, usage: r.j.usage, at: Date.now() } : { mentions, err: ASK_ERR[r.j && r.j.error] || "Couldn't get an answer just now. Try again." };
+  if (G.ask.answer) store.set("mudvisor", { q, a: G.ask });
   renderGoals();
 }
 // ---------- Daily market report (Dec 26, 2026) ----------
@@ -2861,6 +2895,7 @@ function repPickBar() {
   return `<span><b>${pk.length}</b> card${pk.length === 1 ? "" : "s"} selected${sets.length ? ` <span class="repalso">· also selected in ${sets.map(esc).join(", ")}</span>` : ""}</span><span class="cpsum">${pickSum(pk.map(i => i.x))}</span>${buyBal(buyFromReport())}<span class="cpact"><button type="button" class="linkish" id="repPickClear">Clear</button>${buyBtn(buyFromReport(), "repBuy")}</span>`;
 }
 function renderRepPick() {
+  pkPush();
   const its = repItems(), bar = $("#repPickBar");
   document.querySelectorAll("#goals input[data-reppick]").forEach(el => { const i = its.find(y => repKey(y.ref) === el.dataset.reppick); el.checked = !!(i && i.on); });
   for (const [id, w] of [["rep", "opp"], ["rst", "rst"]]) { const can = repItems(w).filter(i => i.can); pickRowSync(id, can.length, can.filter(i => i.on).length); }
@@ -3005,15 +3040,83 @@ async function trSave() {
   G.trDone = `Trade saved: you gave ${money(t.gave + t.cout)} and got ${money(t.got + t.cin)} (${(t.result >= 0 ? "+" : "−") + money(Math.abs(t.result))} at the time)${F.phys ? "; physical cards updated" : ""}.`;
   G.trForm = null; G.trErr = ""; renderGoals();
 }
-function trFromAsk() {   // "Log this trade" under an Ask answer
+function trFromAsk() {   // "Log this trade" under a Mudvisor answer: here, or handed to the main window
   const G = state.g, a = G.ask && G.ask.answer; if (!a || !a.trade) return;
-  const conv = x => trRow({ num: /^prm-0[1-8]$/i.test(x.num) ? x.num.toUpperCase() : String(x.num || ""), finish: x.finish === "Cracked Ice 1/1" ? ICE : x.finish || "Base", kind: /^prm/i.test(x.num) ? "physical" : x.kind === "digital" ? "digital" : "physical", qty: x.qty || 1 });
-  G.trForm = Object.assign(trBlank(), { gave: (a.trade.gave || []).map(conv), got: (a.trade.got || []).map(conv) });
+  if (!state.mv) return trOpen(a.trade);
+  const at = Date.now(), home = mvHome(); G.mvNote = "Opening the trade form in your main window…"; store.set("mvtrade", { at, t: a.trade }); renderGoals();
+  setTimeout(() => {
+    const k = store.get("mvtradeok", null), hit = k && k.at === at;
+    if (hit && k.busy) G.mvNote = "Your main window already has a form open. Save or cancel it, then try again.";
+    else if (hit) { G.mvNote = "The trade form is open in your main window."; try { if (window.opener && !window.opener.closed) window.opener.focus(); } catch (e) {} }
+    else G.mvNote = `Your main window isn't open. <a href="${esc(home)}" target="_blank">Open Swamp Swap</a> and the trade form will be waiting.`;
+    renderGoals();
+  }, 1200);
+}
+function trOpen(tr) {
+  const G = state.g, conv = x => trRow({ num: /^prm-0[1-8]$/i.test(x.num) ? x.num.toUpperCase() : String(x.num || ""), finish: x.finish === "Cracked Ice 1/1" ? ICE : x.finish || "Base", kind: /^prm/i.test(x.num) ? "physical" : x.kind === "digital" ? "digital" : "physical", qty: x.qty || 1 });
+  G.trForm = Object.assign(trBlank(), { gave: (tr.gave || []).map(conv), got: (tr.got || []).map(conv) });
   if (!G.trForm.gave.length) G.trForm.gave.push(trRow()); if (!G.trForm.got.length) G.trForm.got.push(trRow());
-  G.trErr = ""; G.trDone = ""; G.view = "pl";
+  G.trErr = ""; G.trDone = ""; G.view = "pl"; G.open = null;
   if (G.plStatus !== "in" && typeof plLoad === "function") plLoad();
   renderGoals();
 }
+// A trade waiting from Mudvisor's window (five minutes at most, taken once)
+function mvTake() {
+  const G = state.g, w = store.get("mvtrade", null), k = store.get("mvtradeok", null);
+  if (state.mv || state.cp || !w || !w.t || Date.now() - w.at > 3e5 || (k && k.at === w.at && !k.busy) || !isGoalsOwner() || G.status !== "in") return;
+  if (G.trForm || G.plForm || G.edit || G.spF || state.buy) return store.set("mvtradeok", { at: w.at, busy: true });
+  store.set("mvtradeok", { at: w.at }); showCTab("goals"); trOpen(w.t);
+}
+// ---------- Mudvisor's window (Stephen, Dec 31, 2026) ----------
+// "I want market and asks to be a link to a separate window … to be use that page for info while easily referencing or working on
+// the other pages." Same page, opened with ?page=mudvisor, showing only the questions and the daily report. It opens beside the
+// main window on a computer, in a new tab on a phone, and a second click brings the same window back instead of reloading it.
+// The two windows talk through this browser's storage: selected cards both ways, the trade form, buying, signing in and out.
+const mvHome = () => location.pathname + "?c=" + GOALS_WALLET, mvUrl = () => mvHome() + "&page=mudvisor";
+let mvWin = null;
+function mvOpen(e) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches)) return;   // an ordinary link then
+  let w = mvWin && !mvWin.closed ? mvWin : null;
+  if (!w) {
+    const S = window.screen || {}, W = Math.min(780, S.availWidth || 780), H = S.availHeight || 900;
+    try { w = window.open("", "mudvisor", `popup,width=${W},height=${H},left=${(S.availLeft || 0) + (S.availWidth || W) - W},top=${S.availTop || 0}`); } catch (x) {}
+    if (!w) return;   // pop-ups blocked: the link opens a tab
+    let blank = false; try { blank = w.location.href === "about:blank"; } catch (x) {}
+    if (blank) w.location.href = new URL(mvUrl(), location.href).href;
+    mvWin = w;
+  }
+  e.preventDefault(); w.focus();
+}
+function mvBoot() {
+  state.mv = true; state.g.view = "ask"; document.title = "Mudvisor · Swamp Swap"; document.body.classList.add("mode-mv");
+  const h = document.createElement("header"); h.className = "mvhead"; h.innerHTML = `<img src="logo.png" alt=""><div><h1 class="brand">Mud<span>visor</span></h1><p>Your Mudwater market desk · part of Swamp Swap</p></div>`;
+  h.appendChild($(".crefresh")); $("#collection").parentNode.prepend(h);
+  const w = document.createElement("p"); w.className = "mvwait"; w.setAttribute("role", "status"); w.textContent = "Reading your cards and prices…"; h.after(w);
+  const m = store.get("mudvisor", null); if (m && m.a && m.a.answer) { state.g.askQ = m.q || ""; state.g.ask = m.a; }
+}
+// Selected cards, shared between open windows. A new window starts empty and asks the others; nothing old is read back.
+const pkSer = () => JSON.stringify([[...state.g.picks].sort(), [...state.g.repPicks].sort(), state.g.repSrc]);
+let pkLast = '[[],[],{}]';
+function pkPush(force) { const s = pkSer(); if (s === pkLast && !force) return; pkLast = s; if (!state.cp) store.set("picks", { s, at: Date.now() + Math.random() }); }
+function pkTake(v) {
+  const G = state.g; if (!v || v.s === pkLast || state.cp) return;
+  let x; try { x = JSON.parse(v.s); } catch (e) { return; }
+  G.picks = new Set(x[0]); G.repPicks = new Set(x[1]); G.repSrc = x[2] || {}; pkLast = v.s;
+  if (G.status !== "in" || !G.list) return;
+  if (G.view === "ask") return renderRepPick();
+  if (G.open) { document.querySelectorAll("#goals input[data-gpick]").forEach(i => { i.checked = G.picks.has(G.open + "|" + i.dataset.gpick); }); renderGoalPick(); }
+}
+window.addEventListener("storage", e => {
+  const G = state.g; let v = null; try { v = JSON.parse(e.newValue); } catch (x) {}
+  if (e.key === "swampswap.picks") pkTake(v);
+  else if (e.key === "swampswap.pickshi") { if (G.picks.size || G.repPicks.size) pkPush(true); }
+  else if (e.key === "swampswap.mvtrade") setTimeout(mvTake, document.hidden ? 350 : 0);
+  else if (e.key === "swampswap.bought") { if (state.C && !state.cp && isGoalsOwner() && !state.buy && !G.trForm && !plTyping()) refreshCollection(); }
+  else if (e.key === "swampswap.gtoken") {
+    if (!v && G.token) { gSignedOut(); G.ask = null; G.askQ = ""; renderGoals(); }
+    else if (v && !G.token) { G.token = v; G.status = "idle"; G.err = ""; renderGoals(); }
+  }
+});
 // Big-move alerts (Dec 26): digital floor moves matter for cards Stephen needs (no Base / Foil, digital or physical:
 // a Main Collection gap) and cards he holds spares of beyond the Main Collection. Only once his collection has loaded.
 function gCares() {
@@ -3120,6 +3223,7 @@ function renderGoals() {
   tab.hidden = !isGoalsOwner();
   if (!isGoalsOwner()) { box.innerHTML = ""; if (!box.hidden) showCTab("cost"); return; }
   const G = state.g;
+  if (state.mv) { G.view = "ask"; G.open = null; }
   if (G.token && G.status === "idle") { G.status = "loading"; gLoad(); return; }
   if (G.status === "out" || !G.token) {
     box.innerHTML = `<article class="set gsign">
@@ -3136,7 +3240,7 @@ function renderGoals() {
   if (G.status === "loading" || !G.list) { box.innerHTML = `<p class="pnote">Loading your custom sets…</p>`; return; }
   if (G.edit) return renderGoalEditor(box);
   const pl = G.view === "pl", dash = G.view === "dash";
-  const top = `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets, Dashboard, P/L or Market & Ask"><button type="button" data-gview="goals" aria-pressed="${!pl && !dash && G.view !== "ask"}">Custom sets</button><button type="button" data-gview="dash" aria-pressed="${dash}">Dashboard</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button><button type="button" data-gview="ask" aria-pressed="${G.view === "ask"}">Market &amp; Ask</button></span>
+  const top = state.mv ? (G.err ? `<p class="psync err" role="alert">${esc(G.err)}</p>` : "") : `<div class="gtop"><span class="gviews" role="group" aria-label="Custom sets, Dashboard, P/L or Mudvisor"><button type="button" data-gview="goals" aria-pressed="${!pl && !dash && G.view !== "ask"}">Custom sets</button><button type="button" data-gview="dash" aria-pressed="${dash}">Dashboard</button><button type="button" data-gview="pl" aria-pressed="${pl}">P/L</button><a class="gvlink" id="mvLink" href="${esc(mvUrl())}" target="mudvisor" title="Ask questions and read the daily market report in their own window">Mudvisor ↗</a></span>
     ${G.view === "ask" || dash ? "" : pl ? `<span class="gplbtns"><button type="button" class="btn small" id="plAddBuy">+ Add buy</button><button type="button" class="btn small" id="plAddSell">+ Add sale</button><button type="button" class="btn small" id="plAddCost">+ Add cost</button><button type="button" class="btn small" id="orNew">+ Add an order</button><button type="button" class="btn small" id="orGift">+ Log a gift</button><button type="button" class="btn small" id="trNew">+ Log a trade</button></span>` : `<button type="button" class="btn" id="gNew">+ New custom set</button>`}
     <span class="gacct"><button type="button" class="linkish" id="gBackup">Backup key</button> · <button type="button" class="linkish" id="gOut" title="Also hides this tab in this browser. To come back: swamp.onehundred8.com/?signin">Sign out</button></span></div>
     ${G.newKey ? `<div class="codebox" role="status"><b>Your backup key</b><div><span class="code">${esc(G.newKey)}</span> <button type="button" class="linkish" id="gCopyKey">Copy</button></div><p>Save it in your password manager or Notes. It signs you in on any browser, so keep it private. Making a new one retires this one.</p><button type="button" class="btn small" id="gKeyDone">Done</button></div>` : ""}
@@ -3242,6 +3346,7 @@ function pickSum(pk) {   // the total for selected cards, each priced as chosen 
 // now (Stephen, Dec 27): with one copy, a card he has enough of has no checkbox; add a copy #2 and it gets one.
 const gPickable = x => (!x.have || x.left > 0) && (x.v != null || (x.est && x.est.e != null));
 function renderGoalPick() {
+  pkPush();
   const bar = $("#gPickBar"), g = state.g.list.find(x => x.id === state.g.open); if (!bar || !g) return;
   const st = gStats(g), can = st.rows.filter(gPickable), pk = can.filter(x => state.g.picks.has(pickKey(g, x.num)));
   pickRowSync("g", can.length, pk.length);
@@ -3586,7 +3691,7 @@ function buyClose() {
   const B = state.buy; if (!B || B.busy) return;
   const got = B.items.some(i => i.st === "bought" || i.st === "unsure"); state.buy = null; renderBuy();
   const b = B.back && document.getElementById(B.back); if (b) b.focus();
-  if (got) { renderGoals(); refreshCollection(); }
+  if (got) { pkPush(); store.set("bought", Date.now()); renderGoals(); refreshCollection(); }
 }
 function renderBuy() {
   let el = $("#buyBox"); const B = state.buy;
@@ -3819,6 +3924,7 @@ document.addEventListener("input", e => {
 document.addEventListener("click", e => {
   const t = e.target; if (!t.closest || !t.closest("#goals")) return;
   const G = state.g, at = sel => t.closest(sel);
+  if (at("#mvLink")) return mvOpen(e);
   if (at("#askGo")) { askRun(); return; }
   if (at("#repRun")) { reportRun(); return; }
   if (at("#rstPickAll") || at("#rstPickNone")) { const on = !!at("#rstPickAll"); repItems("rst").filter(i => i.can).forEach(i => repSetPick(i.ref, on)); return renderRepPick(); }
@@ -3830,7 +3936,7 @@ document.addEventListener("click", e => {
       const cs = links.map(l => l.g.cards.find(c => c.num === ref.num)), off = cs[0].src === k;
       cs.forEach(c => { if (off) delete c.src; else c.src = k; }); gSave();
     } else if (G.repSrc[repKey(ref)] === k) delete G.repSrc[repKey(ref)]; else G.repSrc[repKey(ref)] = k;
-    return renderGoals();
+    pkPush(); return renderGoals();
   }
   if (at("[data-askq]")) { const ta = $("#askQ"); if (ta) { ta.value = at("[data-askq]").dataset.askq; G.askQ = ta.value; ta.focus(); } return; }
   if (at("[data-gview]")) { G.view = at("[data-gview]").dataset.gview; G.open = null; G.plDone = ""; if (G.view === "dash") dashLoad(); if ((G.view === "pl" || G.view === "dash") && G.ledger) { G.ledger = null; G.plStatus = ""; } return renderGoals(); }   // P/L always shows fresh data
@@ -4760,7 +4866,7 @@ document.addEventListener("click", e => {
   if (at("#gSetupGo")) return gSetupPasskey($("#gSetupIn").value);
   if (at("#gKeyShow")) { G.backup = true; renderGoals(); const i = $("#gKeyIn"); if (i) i.focus(); return; }
   if (at("#gKeyGo")) return gUseKey($("#gKeyIn").value);
-  if (at("#gOut")) { gSignedOut(); G.door = false; try { localStorage.removeItem("swampswap.owner"); } catch (e) {} G.open = null; return renderGoals(); }
+  if (at("#gOut")) { gSignedOut(); G.door = false; try { for (const k of ["owner", "mudvisor", "mvtrade", "picks"]) localStorage.removeItem("swampswap." + k); } catch (e) {} G.ask = null; G.askQ = ""; G.open = null; return renderGoals(); }
   if (at("#gBackup")) { gApi("/auth/backup", "POST", {}).then(r => { if (r.ok) { G.newKey = r.j.key; renderGoals(); } }); return; }
   if (at("#gCopyKey")) return copyText(G.newKey, "#gCopyKey", "Copied");
   if (at("#gKeyDone")) { G.newKey = ""; return renderGoals(); }
@@ -4961,7 +5067,7 @@ async function showCollection(fromLink) {
   try {
     await snapReady;
     ensureUsd();
-    state.C = await loadWallet(a, nm || "your");
+    state.C = await loadWallet(a, nm || "your"); state.C.at = Date.now();
     state.nameC = nm || "You";
     const me = store.get("me", null);
     if (!fromLink || (me && me.addr === a)) store.set("me", { name: nm || (me && me.addr === a ? me.name : ""), addr: a });   // a link from someone else doesn't replace you
@@ -4985,7 +5091,7 @@ async function refreshCollection() {
     const inv = await loadWallet(a, state.nameC === "You" ? "your" : state.nameC);
     if (!state.C || state.C.addr !== a) return;
     const before = state.C.total;
-    state.C = inv;
+    state.C = inv; inv.at = Date.now();
     prices.clear(); items.clear(); physP.clear(); solBal.at = 0; DEPTH.clear(); lastSales.at = 0;
     await Promise.all([loadSnapshot(), loadPhysical(), loadPhys(a)]);
     const G = state.g;
@@ -4999,6 +5105,7 @@ async function refreshCollection() {
 function collectionUrl() {
   const u = new URL(location.href.split("?")[0].split("#")[0]);
   if (state.C) { u.searchParams.set("c", state.C.addr); if (state.nameC !== "You") u.searchParams.set("cn", state.nameC); if (state.cset === "bf") u.searchParams.set("set", "bf"); }
+  if (state.mv) u.searchParams.set("page", "mudvisor");
   return u.toString();
 }
 
@@ -5339,6 +5446,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
     state.g.door = true; q.delete("signin"); if (!q.get("c") && !q.get("card")) { q.delete("a"); q.delete("b"); q.set("c", GOALS_WALLET); }
     history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
   }
+  if (q.get("page") === "mudvisor") {   // his own browsers only; anyone else gets the ordinary page
+    q.delete("page"); for (const k of ["a", "b", "card", "set"]) q.delete(k);
+    if (setsHere()) { q.set("c", GOALS_WALLET); mvBoot(); } else history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
+  }
   if (q.get("a")) $("#addrA").value = q.get("a");
   if (q.get("b")) $("#addrB").value = q.get("b");
   if (q.get("an")) $("#nameA").value = q.get("an");
@@ -5355,7 +5466,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && st
   state.pendingOffer = q.get("o") ? decodeOffer(q.get("o")) : null;
   if (q.get("p") === "1") state.physTrade = true;   // offer link made with physical cards included
   if (q.get("a") && q.get("b")) compare(true);
-  else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; if (q.get("set") === "bf" && !state.g.door) state.cset = "bf"; setMode("c"); const shown = showCollection(true); if (state.g.door) shown.then(() => { if (isGoalsOwner()) { showCTab("goals"); renderGoals(); } }); }
+  else if (q.get("c")) { $("#addrA").value = q.get("c"); $("#nameA").value = q.get("cn") || ""; if (q.get("set") === "bf" && !state.g.door) state.cset = "bf"; setMode("c"); const shown = showCollection(true); if (state.g.door || state.mv) shown.then(() => { if (isGoalsOwner()) { showCTab("goals"); renderGoals(); } }); }
 })();
 </script>
 </body>

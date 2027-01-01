@@ -53,6 +53,8 @@ const LAST = { updated: "x", through: 1798420000, from: 1792000000, done: true, 
 const S110 = "12-23:0.2 12-05:0.8 12-03:0.2 12-02:0.197,0.197,0.22,0.27,0.197,0.8 12-01:0.13,0.12 11-29:0.22,0.197,0.27,0.25,0.197 11-28:0.17 11-26:0.169 11-23:0.05,0.1111,0.1111,0.15,0.16,0.1112,0.14 11-22:0.06 11-21:0.04,0.0076,0.0076 11-19:0.122 11-18:0.08,0.0799 11-13:0.087,0.07,0.07 11-09:0.14,0.12,0.11,0.125 11-03:0.1112,0.1112 10-29:0.197 10-25:0.098,0.187,0.1 10-24:0.177,0.25,0.067,0.013,0.127,0.099,0.12 10-20:0.087,0.0867,0.088,0.0119,0.0119 10-18:0.05,0.095,0.05";
 const CARD_SALES = { updated: "x", through: 1798420000, from: 1792000000, done: true, w: ["4cadAAAA", "8ZwjBBBB", "GpTRCCCC", "EbAfDDDD"], active: { Foil: ["4cadAAAA"] }, s: { Foil: S110.split(" ").flatMap((g, i) => { const [d, v] = g.split(":"); return v.split(",").map((x, k) => [Date.parse(`2026-${d}T20:00:00Z`) / 1000, +x, i < 3 && i !== 1 ? 2 : i === 1 ? 0 : 2 + k % 2, i < 3 && i !== 1 ? 0 : 1]); }) } };
 const FACTS = { level: 1, artist: "BAYC", edges: { top: 2, right: 2, bottom: 2, left: 2 }, finishes: { base: { printed: 21877, on_chain: 1406, holders: 748 }, foil: { printed: 2352, on_chain: 258, holders: 197 }, serialized: { printed: 99, on_chain: 0, holders: 0 } } };
+const MV_ANSWER = { q: "what are these worth? base: #120, 84 foil: #21", a: { mentions: [{ text: "#120", ids: [120], how: "number", as: ["#120 The High Priest"] }, { text: "#21", ids: [21], how: "number", as: ["#21 Hot Table"] }], at: Date.parse("2026-12-31T23:30:00Z"), usage: { input: 21000, output: 2400 },
+  answer: { verdict: "Somewhere between $952 and $1,264 (made-up example). Real sales support the low end; the high end is what sellers ask.", tone: "mixed", table: { columns: ["Card", "Sold", "Asking"], rows: [["#120 The High Priest · Base", "$246.00 digital, 4 sales", "$475.80 printed"], ["#84 The Box · Base", "$451.86 printed, few sales", "none listed"], ["#21 Hot Table · Foil", "$253.00 digital, 7 sales", "$788.00 printed"], ["Total", "$950.86 (3 of 3)", "$1,263.80 (2 of 3)"]] }, notes: ["#21: the asking price is over 3 times what it has sold for."], trade: { gave: [{ num: "21", finish: "Foil", kind: "physical", qty: 1 }], got: [] } } } };   // layout sample, not real prices
 const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value: String(Math.round(v * 1e9)) } } });
 
 (async () => {
@@ -211,11 +213,21 @@ const listing = v => ({ price: { current: { currency: "SOL", decimals: 9, value:
     await pg.locator("#goals").screenshot({ path: `${OUT}/${name}-10e-editor-picked-set.png` });
     r.pickedSet = await pg.evaluate(() => document.querySelectorAll("#goals .gtile").length);
     // Market report with two opportunities selected (Dec 27)
-    await pg.click("#gCancel"); await pg.click('[data-gview="ask"]'); await pg.waitForTimeout(500);
+    await pg.click("#gCancel"); await pg.evaluate(() => { state.g.view = "ask"; renderGoals(); }); await pg.waitForTimeout(500);
     for (const b of (await pg.$$("[data-reppick]")).slice(0, 2)) await b.evaluate(e => { e.scrollIntoView({ block: "center" }); e.click(); });   // the floating total can cover a row at 320px until scrolled
     await pg.locator("#goals .rep").screenshot({ path: `${OUT}/${name}-12-report.png` });
     r.noSidewaysRep = await pg.evaluate(() => document.documentElement.scrollWidth <= screen.width);
     r.repBar = await pg.evaluate(() => document.querySelector("#repPickBar").textContent);
+    // Mudvisor's own window (Dec 31), with a kept answer; then back to the custom sets
+    if (name === "desktop") await pg.setViewportSize({ width: 780, height: 1000 });
+    await pg.evaluate(a => localStorage.setItem("swampswap.mudvisor", JSON.stringify(a)), MV_ANSWER);
+    await pg.goto(`https://site.test/?c=${ME}&page=mudvisor`); await pg.waitForSelector("#askQ"); await pg.waitForTimeout(700);
+    await pg.screenshot({ path: `${OUT}/${name}-12b-mudvisor.png`, fullPage: true });
+    r.noSidewaysMudvisor = await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    r.mudvisorShows = await pg.evaluate(() => [...document.querySelectorAll("header, footer, .tabs, .modes, #bench, .ask, .rep, #physSync, #cSummary")].filter(e => e.offsetParent).map(e => e.className || e.tagName));
+    if (name === "desktop") await pg.setViewportSize({ width: 1280, height: 900 });
+    await pg.goto(`https://site.test/?c=${ME}`); await pg.waitForTimeout(1500); await pg.click("#ctab-goals"); await pg.waitForTimeout(600);
+    await pg.screenshot({ path: `${OUT}/${name}-12c-mudvisor-link.png` });
     // Buy on OpenSea (Dec 27): review, then a pretend purchase with the real solana-web3.js (its fingerprint is checked by the
     // browser) and a pretend Phantom, OpenSea and Solana network. One price went up, one card isn't listed any more.
     const AS = ["9mzbHNSoQ5ESwP4pfqeynxjf1psix3PKbsVx2MtDZfhu", "7YLSSNsFG4J3QDTPUJNYo7WCjhReqDN1qrstmPrgie28", "7DD1cddnUv9ywTdc7AWAdzhgUHgPMwGdm6HWXhPwiY5x"], MK = "7Aru291A64wrTkUDaRv6HqxVBre6ivXWL94cUoCtQF9V", CBP = "ComputeBudget111111111111111111111111111111";
